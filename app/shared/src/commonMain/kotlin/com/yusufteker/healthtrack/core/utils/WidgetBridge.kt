@@ -76,7 +76,7 @@ object WidgetDeepLinkBus {
                 return
             }
             tab = when (host) {
-                "FOOD", "WORKOUT", "WEIGHT", "ANALYTICS" -> host
+                "FOOD", "WORKOUT", "WEIGHT", "ANALYTICS", "CHALLENGE" -> host
                 else -> "FOOD"
             }
         }

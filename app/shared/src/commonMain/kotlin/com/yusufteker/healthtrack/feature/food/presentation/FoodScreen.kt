@@ -80,8 +80,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.yusufteker.healthtrack.core.model.ChallengeDto
 import com.yusufteker.healthtrack.core.model.CustomFoodItem
 import com.yusufteker.healthtrack.core.model.Micronutrient
+import com.yusufteker.healthtrack.feature.challenge.presentation.components.ActiveChallengeMiniStrip
 import com.yusufteker.healthtrack.core.utils.WidgetDeepLinkBus
 import com.yusufteker.healthtrack.core.utils.rememberSpeechToTextLauncher
 import com.yusufteker.healthtrack.core.utils.rememberExternalAppLauncher
@@ -129,6 +131,8 @@ fun FoodScreen(
     onNavigateToWeight: (() -> Unit)? = null,
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
+    activeChallenge: ChallengeDto? = null,
+    onOpenChallenge: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val speechLauncher = rememberSpeechToTextLauncher()
@@ -201,6 +205,13 @@ fun FoodScreen(
                 selectedDate = state.selectedDate, onDateSelected = { newDate ->
                     onIntent(FoodIntent.OnDateChanged(newDate))
                 })
+
+            if (activeChallenge != null) {
+                ActiveChallengeMiniStrip(
+                    challenge = activeChallenge,
+                    onClick = { onOpenChallenge?.invoke(activeChallenge.id) }
+                )
+            }
 
             val proteinProgress = state.nutrientBars.firstOrNull { it.key == "protein" }
             val carbsProgress = state.nutrientBars.firstOrNull { it.key == "carbs" }

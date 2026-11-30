@@ -27,10 +27,11 @@ class MainActivity : ComponentActivity() {
             intent?.action == "android.intent.action.VIEW_PERMISSION_USAGE"
 
         val initialTab = resolveTabFromIntent(intent)
+        val initialOpenAnalytics = resolveOpenAnalyticsFromIntent(intent)
         dispatchDeepLinkIfPresent(intent)
 
         setContent {
-            App(initialTab = initialTab)
+            App(initialTab = initialTab, initialOpenAnalytics = initialOpenAnalytics)
         }
 
         if (isHealthRationaleIntent) {
@@ -82,12 +83,21 @@ class MainActivity : ComponentActivity() {
         val data = intent?.data
         val tabParam = data?.getQueryParameter("tab")?.uppercase()
             ?: intent?.getStringExtra("open_tab")?.uppercase()
+            ?: data?.host?.uppercase()
         return when (tabParam) {
             "WORKOUT" -> HealthTab.WORKOUT
             "WEIGHT" -> HealthTab.WEIGHT
-            "ANALYTICS" -> HealthTab.ANALYTICS
+            "CHALLENGE" -> HealthTab.CHALLENGE
             else -> HealthTab.FOOD
         }
+    }
+
+    private fun resolveOpenAnalyticsFromIntent(intent: Intent?): Boolean {
+        val data = intent?.data
+        val tabParam = data?.getQueryParameter("tab")?.uppercase()
+            ?: intent?.getStringExtra("open_tab")?.uppercase()
+            ?: data?.host?.uppercase()
+        return tabParam == "ANALYTICS"
     }
 
     private fun dispatchDeepLinkIfPresent(intent: Intent?) {

@@ -35,6 +35,8 @@ class FriendActivityMonitor(
     val currentBanner: StateFlow<FriendNotificationEvent?> = _currentBanner.asStateFlow()
     private val _pendingFollowRequestsCount = MutableStateFlow(0)
     val pendingFollowRequestsCount: StateFlow<Int> = _pendingFollowRequestsCount.asStateFlow()
+    private val _hasUnreadNotifications = MutableStateFlow(tokenStorage.getHasUnreadNotificationBadge())
+    val hasUnreadNotifications: StateFlow<Boolean> = _hasUnreadNotifications.asStateFlow()
     private val checkMutex = Mutex()
     private var lastCheckMs: Long = 0L
 
@@ -44,10 +46,15 @@ class FriendActivityMonitor(
      */
     suspend fun observeLivePushBus() {
         FriendNotificationBus.liveEvents.collect { event ->
-            if (!isSupportedNotification(event)) return@collect
+            if (event.type == FriendActivityType.MEAL) return@collect
             if (event.type == FriendActivityType.WORKOUT && !tokenStorage.isFriendWorkoutTrackingEnabled(event.actorUserId)) {
                 return@collect
             }
+            markHasUnreadNotification()
+            if (event.type == FriendActivityType.FOLLOW_REQUEST) {
+                _pendingFollowRequestsCount.value = maxOf(_pendingFollowRequestsCount.value, 1)
+            }
+            if (!isSupportedNotification(event)) return@collect
             if (tokenStorage.isLoggedIn()) {
                 enqueueForImmediateDisplay(event)
             } else {
@@ -62,12 +69,19 @@ class FriendActivityMonitor(
      * Returns the supported events that were enqueued for display.
      */
     fun flushPendingPushes(): List<FriendNotificationEvent> {
+        syncUnreadBadgeFromStorage()
         val storedPushes = tokenStorage.getPendingFriendNotifications()
         if (storedPushes.isEmpty()) return emptyList()
         tokenStorage.clearPendingFriendNotifications()
         val eligible = storedPushes
             .filter(::isSupportedNotification)
             .filter { it.type != FriendActivityType.WORKOUT || tokenStorage.isFriendWorkoutTrackingEnabled(it.actorUserId) }
+        if (eligible.isNotEmpty()) {
+            markHasUnreadNotification()
+            if (eligible.any { it.type == FriendActivityType.FOLLOW_REQUEST }) {
+                _pendingFollowRequestsCount.value = maxOf(_pendingFollowRequestsCount.value, 1)
+            }
+        }
         eligible.forEach { enqueueForImmediateDisplay(it) }
         return eligible
     }
@@ -87,6 +101,7 @@ class FriendActivityMonitor(
 
         // 1. Flush any push events persisted while app was closed / in background
         val flushedPushes = flushPendingPushes()
+        syncUnreadBadgeFromStorage()
         val flushedWorkoutActorIds = flushedPushes
             .filter { it.type == FriendActivityType.WORKOUT && it.actorUserId > 0 }
             .map { it.actorUserId }
@@ -159,6 +174,9 @@ class FriendActivityMonitor(
             Napier.d("Friend leaderboard poll skipped: ${err.message}", tag = "FRIEND_NOTIFY")
         }
 
+        if (generatedEvents.isNotEmpty()) {
+            markHasUnreadNotification()
+        }
         generatedEvents.forEach { enqueueForImmediateDisplay(it) }
         return@withLock generatedEvents
     }
@@ -169,6 +187,7 @@ class FriendActivityMonitor(
         val existingQueue = _queue.value
         if (current?.id == event.id || existingQueue.any { it.id == event.id }) return
 
+        markHasUnreadNotification()
         if (current == null) {
             _currentBanner.value = event
         } else {
@@ -190,16 +209,37 @@ class FriendActivityMonitor(
         _pendingFollowRequestsCount.value = count.coerceAtLeast(0)
     }
 
+    fun markHasUnreadNotification() {
+        _hasUnreadNotifications.value = true
+        tokenStorage.setHasUnreadNotificationBadge(true)
+    }
+
+    fun markNotificationsAsRead() {
+        _hasUnreadNotifications.value = false
+        tokenStorage.setHasUnreadNotificationBadge(false)
+    }
+
+    fun syncUnreadBadgeFromStorage() {
+        if (tokenStorage.getHasUnreadNotificationBadge()) {
+            _hasUnreadNotifications.value = true
+        }
+    }
+
     fun clearAll() {
         _queue.value = emptyList()
         _currentBanner.value = null
         _pendingFollowRequestsCount.value = 0
+        _hasUnreadNotifications.value = false
+        tokenStorage.setHasUnreadNotificationBadge(false)
         lastCheckMs = 0L
     }
 
     companion object {
         fun isSupportedNotification(event: FriendNotificationEvent): Boolean {
-            return event.type == FriendActivityType.WORKOUT || event.type == FriendActivityType.FOLLOW_REQUEST
+            return event.type == FriendActivityType.WORKOUT ||
+                event.type == FriendActivityType.FOLLOW_REQUEST ||
+                event.type == FriendActivityType.CHALLENGE_INVITE ||
+                event.type == FriendActivityType.CHALLENGE_UPDATE
         }
 
         fun buildFollowRequestNotification(

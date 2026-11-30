@@ -21,6 +21,8 @@ enum class FriendActivityType {
     STREAK,
     BADGE,
     FOLLOW_REQUEST,
+    CHALLENGE_INVITE,
+    CHALLENGE_UPDATE,
     GENERAL;
 
     companion object {

@@ -32,6 +32,7 @@ fun ProfileScreenRoot(
     onOpenGuestAuth: () -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
     onOpenWidgetPromo: (() -> Unit)? = null,
+    onStartChallenge: ((Int) -> Unit)? = null,
     onLogout: () -> Unit = {},
     onShowToast: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -133,6 +134,7 @@ fun ProfileScreenRoot(
         onOpenGuestAuth = onOpenGuestAuth,
         onReplayOnboarding = onReplayOnboarding,
         onOpenWidgetPromo = onOpenWidgetPromo,
+        onStartChallenge = onStartChallenge,
         onLogout = onLogout,
         hasNotificationPermission = hasNotifPermission,
         onRequestNotificationPermission = {

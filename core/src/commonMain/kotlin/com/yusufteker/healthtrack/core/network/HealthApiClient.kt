@@ -684,4 +684,88 @@ class HealthApiClient(
             throw response.toHttpApiException("Huawei bağlantısı kesilemedi", "Could not disconnect Huawei Health", json)
         }
     }
+
+    // --- Social Challenges ---
+
+    suspend fun getChallengesOverview(): Result<ChallengesOverviewResponseDto> = safeApiCall {
+        val response = httpClient.get("/health/challenges")
+        if (response.status.isSuccess()) {
+            response.body<ChallengesOverviewResponseDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Challenge listesi alınamadı",
+                "Could not load challenges",
+                json
+            )
+        }
+    }
+
+    suspend fun createChallenge(request: CreateChallengeRequestDto): Result<ChallengeDto> = safeApiCall {
+        val response = httpClient.post("/health/challenges") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (response.status.isSuccess()) {
+            response.body<ChallengeDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Challenge oluşturulamadı",
+                "Could not create challenge",
+                json
+            )
+        }
+    }
+
+    suspend fun getChallengeDetail(challengeId: String): Result<ChallengeDetailDto> = safeApiCall {
+        val response = httpClient.get("/health/challenges/$challengeId")
+        if (response.status.isSuccess()) {
+            response.body<ChallengeDetailDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Challenge detayı alınamadı",
+                "Could not load challenge details",
+                json
+            )
+        }
+    }
+
+    suspend fun respondToChallenge(challengeId: String, accept: Boolean): Result<ChallengeDto> = safeApiCall {
+        val response = httpClient.post("/health/challenges/$challengeId/respond") {
+            contentType(ContentType.Application.Json)
+            setBody(RespondChallengeRequestDto(accept = accept))
+        }
+        if (response.status.isSuccess()) {
+            response.body<ChallengeDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Challenge yanıtı gönderilemedi",
+                "Could not respond to challenge invite",
+                json
+            )
+        }
+    }
+
+    suspend fun leaveChallenge(challengeId: String): Result<Unit> = safeApiCall {
+        val response = httpClient.post("/health/challenges/$challengeId/leave")
+        if (!response.status.isSuccess()) {
+            throw response.toHttpApiException(
+                "Challenge'dan ayrılınamadı",
+                "Could not leave challenge",
+                json
+            )
+        }
+    }
+
+    suspend fun nudgeChallenge(challengeId: String): Result<ChallengeNudgeResponseDto> = safeApiCall {
+        val response = httpClient.post("/health/challenges/$challengeId/nudge")
+        if (response.status.isSuccess()) {
+            response.body<ChallengeNudgeResponseDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Hatırlatma gönderilemedi",
+                "Could not send challenge nudge",
+                json
+            )
+        }
+    }
 }

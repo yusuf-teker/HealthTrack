@@ -14,8 +14,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,6 +39,8 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.model.ChallengeStatus
+import com.yusufteker.healthtrack.core.model.ChallengeType
 import com.yusufteker.healthtrack.core.model.CheckAppVersionUseCase
 import com.yusufteker.healthtrack.core.model.DeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.model.DeviceWeightRecord
@@ -53,6 +57,7 @@ import com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency
 import com.yusufteker.healthtrack.core.model.toDeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.sync.ChallengeRepository
 import com.yusufteker.healthtrack.core.sync.DailyRecapBuilder
 import com.yusufteker.healthtrack.core.sync.DailyRecapSnapshot
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
@@ -80,6 +85,7 @@ import com.yusufteker.healthtrack.core.model.WidgetTelemetrySnapshot
 import com.yusufteker.healthtrack.di.appModules
 import com.yusufteker.healthtrack.feature.analytics.presentation.AnalyticsScreenRoot
 import com.yusufteker.healthtrack.feature.auth.presentation.AuthScreenRoot
+import com.yusufteker.healthtrack.feature.challenge.presentation.ChallengeScreenRoot
 import com.yusufteker.healthtrack.feature.food.presentation.FoodScreenRoot
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationScreenRoot
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationSection
@@ -130,7 +136,7 @@ enum class HealthTab(val titleTr: String, val titleEn: String) {
     FOOD("Yemek", "Food"),
     WORKOUT("Spor", "Workout"),
     WEIGHT("Kilo", "Weight"),
-    ANALYTICS("Analiz", "Analytics");
+    CHALLENGE("Challenge", "Challenges");
 
     val title: String
         get() = localizedTitle()
@@ -140,22 +146,28 @@ enum class HealthTab(val titleTr: String, val titleEn: String) {
 }
 
 @Composable
-fun App(initialTab: HealthTab = HealthTab.FOOD) {
+fun App(
+    initialTab: HealthTab = HealthTab.FOOD,
+    initialOpenAnalytics: Boolean = false
+) {
     val isKoinStarted = remember { KoinPlatformTools.defaultContext().getOrNull() != null }
     if (isKoinStarted) {
-        AppContent(initialTab = initialTab)
+        AppContent(initialTab = initialTab, initialOpenAnalytics = initialOpenAnalytics)
     } else {
         KoinApplication(application = {
             modules(appModules)
         }) {
-            AppContent(initialTab = initialTab)
+            AppContent(initialTab = initialTab, initialOpenAnalytics = initialOpenAnalytics)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalUuidApi::class)
 @Composable
-private fun AppContent(initialTab: HealthTab) {
+private fun AppContent(
+    initialTab: HealthTab,
+    initialOpenAnalytics: Boolean = false
+) {
     run {
         val settings: Settings = koinInject()
         remember(settings) { LocalizationManager.init(settings) }
@@ -178,6 +190,7 @@ private fun AppContent(initialTab: HealthTab) {
             val deviceHealthSyncManager: DeviceHealthSyncManager = koinInject()
             val gamificationManager: GamificationManager = koinInject()
             val friendActivityMonitor: FriendActivityMonitor = koinInject()
+            val challengeRepository: ChallengeRepository = koinInject()
             val apiClient: HealthApiClient = koinInject()
             val checkAppVersionUseCase: CheckAppVersionUseCase = koinInject()
             val storeBillingClient: com.yusufteker.healthtrack.core.model.StoreBillingClient = koinInject()
@@ -215,6 +228,10 @@ private fun AppContent(initialTab: HealthTab) {
             val activeMotivationalToast by gamificationManager.currentMotivationalToast.collectAsState()
             val activeFriendBanner by friendActivityMonitor.currentBanner.collectAsState()
             val pendingFollowRequestsCount by friendActivityMonitor.pendingFollowRequestsCount.collectAsState()
+            val hasUnreadNotifications by friendActivityMonitor.hasUnreadNotifications.collectAsState()
+            val hasProfileNotificationBadge = (!session.isGuest && pendingFollowRequestsCount > 0) || hasUnreadNotifications
+            val challengeOverview by challengeRepository.overview.collectAsState()
+            val pendingChallengeInvitesCount by challengeRepository.pendingInviteCount.collectAsState()
             val observedPushToken by PushTokenBus.tokenFlow.collectAsState()
 
             var updateStatus by remember { mutableStateOf<UpdateStatus>(UpdateStatus.UpToDate) }
@@ -263,6 +280,11 @@ private fun AppContent(initialTab: HealthTab) {
             var isProfileScreenOpen by remember(session.hasActiveSession) {
                 mutableStateOf(false)
             }
+            var isAnalyticsScreenOpen by remember(session.hasActiveSession) {
+                mutableStateOf(initialOpenAnalytics)
+            }
+            var pendingChallengeFriendId by remember { mutableStateOf<Int?>(null) }
+            var pendingChallengeDetailId by remember { mutableStateOf<String?>(null) }
             var isNotifPermDialogVisible by remember { mutableStateOf(false) }
 
             val pagerState = rememberPagerState(initialPage = initialTab.ordinal) { HealthTab.entries.size }
@@ -431,11 +453,13 @@ private fun AppContent(initialTab: HealthTab) {
             }
 
             // On app launch / active session, immediately check friend updates & pending pushes
-            LaunchedEffect(session.isAuthenticated, session.userId) {
-                if (session.isAuthenticated && session.userId > 0) {
+            LaunchedEffect(session.isAuthenticated, session.isGuest, session.userId) {
+                if (session.isAuthenticated && !session.isGuest && session.userId > 0) {
                     checkFriendUpdatesAndNotify(force = true)
+                    launch { challengeRepository.refresh(force = true) }
                 } else {
                     friendActivityMonitor.clearAll()
+                    challengeRepository.clear()
                 }
             }
 
@@ -445,6 +469,7 @@ private fun AppContent(initialTab: HealthTab) {
                 !isOnboardingVisible &&
                 !isInitialSetupVisible &&
                 !isProfileScreenOpen &&
+                !isAnalyticsScreenOpen &&
                 !isPremiumScreenOpen &&
                 !isGuestAuthOpen &&
                 gamificationSectionOpen == null
@@ -473,6 +498,7 @@ private fun AppContent(initialTab: HealthTab) {
                 val target = pendingDeepLink ?: return@LaunchedEffect
                 if (!session.hasActiveSession || isOnboardingVisible) return@LaunchedEffect
                 isProfileScreenOpen = false
+                isAnalyticsScreenOpen = false
                 isPremiumScreenOpen = false
                 isGuestAuthOpen = false
                 if (target.tabName == "LEADERBOARD") {
@@ -480,11 +506,17 @@ private fun AppContent(initialTab: HealthTab) {
                     WidgetDeepLinkBus.clearTarget()
                     return@LaunchedEffect
                 }
+                if (target.tabName == "ANALYTICS") {
+                    gamificationSectionOpen = null
+                    isAnalyticsScreenOpen = true
+                    WidgetDeepLinkBus.clearTarget()
+                    return@LaunchedEffect
+                }
                 gamificationSectionOpen = null
                 val targetTab = when (target.tabName) {
                     "WORKOUT" -> HealthTab.WORKOUT
                     "WEIGHT" -> HealthTab.WEIGHT
-                    "ANALYTICS" -> HealthTab.ANALYTICS
+                    "CHALLENGE" -> HealthTab.CHALLENGE
                     else -> HealthTab.FOOD
                 }
                 // Use immediate scrollToPage so HorizontalPager never freezes mid-swipe when a screen consumes the deep link
@@ -616,6 +648,7 @@ private fun AppContent(initialTab: HealthTab) {
                         isWidgetInstalled = installed
                         val canShowModal = !isOnboardingVisible &&
                             !isProfileScreenOpen &&
+                            !isAnalyticsScreenOpen &&
                             !isPremiumScreenOpen &&
                             gamificationSectionOpen == null &&
                             updateStatus == UpdateStatus.UpToDate &&
@@ -687,11 +720,13 @@ private fun AppContent(initialTab: HealthTab) {
                         }
                         startPassiveScaleIfReady()
                         evaluateWidgetReminderAndSync()
+                        friendActivityMonitor.syncUnreadBadgeFromStorage()
                         if (session.hasActiveSession && session.userId != 0) {
-                            if (session.isAuthenticated) {
+                            if (session.isAuthenticated && !session.isGuest) {
                                 coroutineScope.launch {
                                     syncFcmTokenIfNeeded()
                                     checkFriendUpdatesAndNotify(force = true)
+                                    challengeRepository.refresh(force = false)
                                 }
                             }
                             if (tokenStorage.isAutoDeviceSyncEnabled()) {
@@ -744,6 +779,7 @@ private fun AppContent(initialTab: HealthTab) {
                     !isOnboardingVisible &&
                     !isInitialSetupVisible &&
                     !isProfileScreenOpen &&
+                    !isAnalyticsScreenOpen &&
                     !isPremiumScreenOpen &&
                     !isGuestAuthOpen &&
                     gamificationSectionOpen == null &&
@@ -781,6 +817,7 @@ private fun AppContent(initialTab: HealthTab) {
                     !isOnboardingVisible &&
                     !isInitialSetupVisible &&
                     !isProfileScreenOpen &&
+                    !isAnalyticsScreenOpen &&
                     !isPremiumScreenOpen &&
                     !isGuestAuthOpen &&
                     gamificationSectionOpen == null &&
@@ -826,6 +863,7 @@ private fun AppContent(initialTab: HealthTab) {
                     !isOnboardingVisible &&
                     !isInitialSetupVisible &&
                     !isProfileScreenOpen &&
+                    !isAnalyticsScreenOpen &&
                     !isPremiumScreenOpen &&
                     !isGuestAuthOpen &&
                     gamificationSectionOpen == null &&
@@ -982,8 +1020,56 @@ private fun AppContent(initialTab: HealthTab) {
                     GamificationScreenRoot(
                         initialSection = gamificationSectionOpen ?: GamificationSection.OVERVIEW,
                         onBack = { gamificationSectionOpen = null },
+                        onStartChallenge = { friendId ->
+                            gamificationSectionOpen = null
+                            pendingChallengeFriendId = friendId
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                            }
+                        },
                         onShowToast = showToast
                     )
+                } else if (isAnalyticsScreenOpen) {
+                    @Suppress("DEPRECATION")
+                    @OptIn(ExperimentalComposeUiApi::class)
+                    BackHandler(enabled = true) {
+                        isAnalyticsScreenOpen = false
+                    }
+                    Scaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = {
+                                    Text(
+                                        text = str("AI Analiz & Rapor", "AI Analytics & Reports"),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                },
+                                navigationIcon = {
+                                    IconButton(
+                                        onClick = { isAnalyticsScreenOpen = false },
+                                        modifier = Modifier.bounceClick()
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = str("Geri", "Back")
+                                        )
+                                    }
+                                },
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )
+                            )
+                        }
+                    ) { analyticsPadding ->
+                        AnalyticsScreenRoot(
+                            onShowToast = showToast,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(analyticsPadding)
+                                .consumeWindowInsets(analyticsPadding)
+                                .imePadding()
+                        )
+                    }
                 } else if (isProfileScreenOpen) {
                     @Suppress("DEPRECATION")
                     @OptIn(ExperimentalComposeUiApi::class)
@@ -1014,8 +1100,16 @@ private fun AppContent(initialTab: HealthTab) {
                                 isWidgetPromoDialogVisible = true
                             }
                         } else null,
+                        onStartChallenge = { friendId ->
+                            isProfileScreenOpen = false
+                            pendingChallengeFriendId = friendId
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                            }
+                        },
                         onLogout = {
                             isProfileScreenOpen = false
+                            isAnalyticsScreenOpen = false
                             isPremiumScreenOpen = false
                             isGuestAuthOpen = false
                             gamificationSectionOpen = null
@@ -1023,6 +1117,7 @@ private fun AppContent(initialTab: HealthTab) {
                             dailyRecapPopupData = null
                             gamificationManager.clearAllCelebrations()
                             friendActivityMonitor.clearAll()
+                            challengeRepository.clear()
                             coroutineScope.launch {
                                 lastRegisteredFcmKey = null
                                 if (session.isAuthenticated) {
@@ -1135,7 +1230,7 @@ private fun AppContent(initialTab: HealthTab) {
                                             text = if (session.isGuest) {
                                                 str("Misafir", "Guest")
                                             } else if (session.name.isNotBlank()) {
-                                                session.name
+                                                session.name.trim().substringBefore(" ").ifBlank { session.name.trim() }
                                             } else {
                                                 "@${session.username}"
                                             },
@@ -1149,7 +1244,7 @@ private fun AppContent(initialTab: HealthTab) {
                                     }
                                 },
                                 actions = {
-                                    // Parıldayan Seri & Seviye Hapı (Gamify Overview)
+                                    // Parıldayan Seri & Seviye Hapı (Arena: Rozetler)
                                     ShimmeringStreakPill(
                                         streakDays = gamificationSummary.currentStreakDays,
                                         isActiveToday = gamificationSummary.isActiveToday,
@@ -1157,11 +1252,22 @@ private fun AppContent(initialTab: HealthTab) {
                                         onClick = { gamificationSectionOpen = GamificationSection.OVERVIEW },
                                         modifier = Modifier.padding(end = 2.dp)
                                     )
-                                    // Lider Tablosu (Genel & Arkadaşlar) — Misafir modunda gizli
+                                    // AI Analiz & Rapor (Tam ekran modal)
+                                    IconButton(
+                                        onClick = { isAnalyticsScreenOpen = true },
+                                        modifier = Modifier.size(38.dp).bounceClick()
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesome,
+                                            contentDescription = str("AI Analiz & Rapor", "AI Analytics & Reports"),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    // Liderlik Tablosu (Genel & Arkadaşlar) — Misafir modunda gizli
                                     if (!session.isGuest) {
                                         IconButton(
                                             onClick = { gamificationSectionOpen = GamificationSection.LEADERBOARD },
-                                            modifier = Modifier.bounceClick()
+                                            modifier = Modifier.size(38.dp).bounceClick()
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.EmojiEvents,
@@ -1170,28 +1276,33 @@ private fun AppContent(initialTab: HealthTab) {
                                             )
                                         }
                                     }
-                                    // Profil Butonu (Bekleyen arkadaşlık isteği varsa rozetle gösterilir)
+                                    // Profil Butonu (Bildirim veya bekleyen arkadaşlık isteği varsa kırmızı nokta rozetle gösterilir)
                                     IconButton(
-                                        onClick = { isProfileScreenOpen = true },
-                                        modifier = Modifier.bounceClick()
+                                        onClick = {
+                                            friendActivityMonitor.markNotificationsAsRead()
+                                            isProfileScreenOpen = true
+                                        },
+                                        modifier = Modifier.size(38.dp).bounceClick()
                                     ) {
-                                        BadgedBox(
-                                            badge = {
-                                                if (!session.isGuest && pendingFollowRequestsCount > 0) {
-                                                    Badge(containerColor = MaterialTheme.colorScheme.error) {
-                                                        Text(
-                                                            text = if (pendingFollowRequestsCount > 9) "9+" else pendingFollowRequestsCount.toString(),
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        ) {
+                                        Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Person,
                                                 contentDescription = str("Profil & Ayarlar", "Profile & Settings"),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                            if (hasProfileNotificationBadge) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .offset(x = 2.dp, y = (-2).dp)
+                                                        .size(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(MaterialTheme.colorScheme.surface)
+                                                        .padding(1.5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xFFEF4444))
+                                                )
+                                            }
                                         }
                                     }
                                 },
@@ -1271,14 +1382,32 @@ private fun AppContent(initialTab: HealthTab) {
                                             )
                                         )
                                         NavigationBarItem(
-                                            selected = selectedTab == HealthTab.ANALYTICS,
+                                            selected = selectedTab == HealthTab.CHALLENGE,
                                             onClick = {
                                                 coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(HealthTab.ANALYTICS.ordinal)
+                                                    pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
                                                 }
                                             },
-                                            icon = { Icon(Icons.Default.AutoAwesome, contentDescription = str("Analiz & Rapor", "Analytics & Reports")) },
-                                            label = { Text(HealthTab.ANALYTICS.localizedTitle(currentLanguage)) },
+                                            icon = {
+                                                BadgedBox(
+                                                    badge = {
+                                                        if (!session.isGuest && pendingChallengeInvitesCount > 0) {
+                                                            Badge(containerColor = MaterialTheme.colorScheme.error) {
+                                                                Text(
+                                                                    text = if (pendingChallengeInvitesCount > 9) "9+" else pendingChallengeInvitesCount.toString(),
+                                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.MilitaryTech,
+                                                        contentDescription = HealthTab.CHALLENGE.localizedTitle(currentLanguage)
+                                                    )
+                                                }
+                                            },
+                                            label = { Text(HealthTab.CHALLENGE.localizedTitle(currentLanguage)) },
                                             colors = NavigationBarItemDefaults.colors(
                                                 indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                                 selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -1299,6 +1428,16 @@ private fun AppContent(initialTab: HealthTab) {
                                 .imePadding()
                                 .clearFocusOnTap()
                         ) {
+                            val activeCalorieChallenge = remember(challengeOverview) {
+                                challengeOverview?.activeChallenges?.firstOrNull {
+                                    it.status == ChallengeStatus.ACTIVE.id && it.type == ChallengeType.CALORIE_LIMIT.id
+                                }
+                            }
+                            val activeWorkoutChallenge = remember(challengeOverview) {
+                                challengeOverview?.activeChallenges?.firstOrNull {
+                                    it.status == ChallengeStatus.ACTIVE.id && it.type == ChallengeType.WORKOUT_DAYS.id
+                                }
+                            }
                             HorizontalPager(
                                 state = pagerState,
                                 modifier = Modifier.fillMaxSize(),
@@ -1318,6 +1457,13 @@ private fun AppContent(initialTab: HealthTab) {
                                             }
                                         } else null,
                                         onOpenGuestAuth = { isGuestAuthOpen = true },
+                                        activeChallenge = activeCalorieChallenge,
+                                        onOpenChallenge = { chId ->
+                                            pendingChallengeDetailId = chId
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                                            }
+                                        },
                                         onShowToast = showToast
                                     )
                                     HealthTab.WORKOUT -> WorkoutScreenRoot(
@@ -1328,10 +1474,24 @@ private fun AppContent(initialTab: HealthTab) {
                                             }
                                         } else null,
                                         onOpenGuestAuth = { isGuestAuthOpen = true },
+                                        activeChallenge = activeWorkoutChallenge,
+                                        onOpenChallenge = { chId ->
+                                            pendingChallengeDetailId = chId
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                                            }
+                                        },
                                         onShowToast = showToast
                                     )
                                     HealthTab.WEIGHT -> WeightScreenRoot(onShowToast = showToast)
-                                    HealthTab.ANALYTICS -> AnalyticsScreenRoot(onShowToast = showToast)
+                                    HealthTab.CHALLENGE -> ChallengeScreenRoot(
+                                        pendingFriendIdToChallenge = pendingChallengeFriendId,
+                                        onConsumePendingFriendId = { pendingChallengeFriendId = null },
+                                        pendingChallengeIdToOpen = pendingChallengeDetailId,
+                                        onConsumePendingChallengeId = { pendingChallengeDetailId = null },
+                                        onOpenGuestAuth = { isGuestAuthOpen = true },
+                                        onShowToast = showToast
+                                    )
                                 }
                             }
                         }
@@ -1339,7 +1499,7 @@ private fun AppContent(initialTab: HealthTab) {
                 }
                 }
 
-                if (!session.hasActiveSession || isGuestAuthOpen || isInitialSetupVisible || isPremiumScreenOpen || isProfileScreenOpen || gamificationSectionOpen != null) {
+                if (!session.hasActiveSession || isGuestAuthOpen || isInitialSetupVisible || isPremiumScreenOpen || isProfileScreenOpen || isAnalyticsScreenOpen || gamificationSectionOpen != null) {
                     HealthSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier
@@ -1355,13 +1515,29 @@ private fun AppContent(initialTab: HealthTab) {
                     FriendActivityBannerHost(
                         event = activeFriendBanner,
                         onOpenLeaderboard = {
+                            friendActivityMonitor.markNotificationsAsRead()
                             isPremiumScreenOpen = false
-                            if (activeFriendBanner?.type == FriendActivityType.FOLLOW_REQUEST) {
-                                gamificationSectionOpen = null
-                                isProfileScreenOpen = true
-                            } else {
-                                isProfileScreenOpen = false
-                                gamificationSectionOpen = GamificationSection.LEADERBOARD
+                            when (activeFriendBanner?.type) {
+                                FriendActivityType.FOLLOW_REQUEST -> {
+                                    gamificationSectionOpen = null
+                                    isAnalyticsScreenOpen = false
+                                    isProfileScreenOpen = true
+                                }
+                                FriendActivityType.CHALLENGE_INVITE,
+                                FriendActivityType.CHALLENGE_UPDATE -> {
+                                    isProfileScreenOpen = false
+                                    isAnalyticsScreenOpen = false
+                                    gamificationSectionOpen = null
+                                    coroutineScope.launch {
+                                        challengeRepository.refresh(force = true)
+                                        pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                                    }
+                                }
+                                else -> {
+                                    isProfileScreenOpen = false
+                                    isAnalyticsScreenOpen = false
+                                    gamificationSectionOpen = GamificationSection.LEADERBOARD
+                                }
                             }
                         },
                         onDismiss = { friendActivityMonitor.dismissCurrentBanner() },
@@ -1574,9 +1750,7 @@ private fun AppContent(initialTab: HealthTab) {
                         onOpenAnalyticsClick = {
                             tokenStorage.markWeeklySummarySeen(activeWeeklySummary.weekMondayIso, session.userId)
                             weeklySummaryPopupData = null
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(HealthTab.ANALYTICS.ordinal)
-                            }
+                            isAnalyticsScreenOpen = true
                         },
                         onDismiss = {
                             tokenStorage.markWeeklySummarySeen(activeWeeklySummary.weekMondayIso, session.userId)

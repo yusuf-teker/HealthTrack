@@ -407,9 +407,10 @@ fun FoodAiReviewBottomSheet(
                                 enabled = !isConfirming && !isSavingInventory,
                                 modifier = Modifier
                                     .weight(1.3f)
-                                    .height(46.dp)
+                                    .heightIn(min = 46.dp)
                                     .bounceClick(),
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.5f))
                             ) {
                                 if (isConfirming) {
@@ -419,7 +420,15 @@ fun FoodAiReviewBottomSheet(
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(str("Ekleniyor...", "Adding..."), color = HealthColors.Primary, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = str("Ekleniyor...", "Adding..."),
+                                        color = HealthColors.Primary,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 } else {
                                     Icon(
                                         imageVector = Icons.Default.Restaurant,
@@ -428,7 +437,15 @@ fun FoodAiReviewBottomSheet(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(str("Günlüğe de Ekle", "Also Add to Log"), color = HealthColors.Primary, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = str("Günlüğe de Ekle", "Also Add to Log"),
+                                        color = HealthColors.Primary,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -502,13 +519,19 @@ fun FoodAiReviewBottomSheet(
                                 onClick = onDismiss,
                                 enabled = !isConfirming && !isSavingInventory,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
+                                    .weight(0.95f)
+                                    .heightIn(min = 46.dp)
                                     .bounceClick(),
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
-                                Text(str("Vazgeç", "Cancel"), color = MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    text = str("Vazgeç", "Cancel"),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
 
                             if (onSaveToInventory != null) {
@@ -521,10 +544,11 @@ fun FoodAiReviewBottomSheet(
                                     },
                                     enabled = !isSavingInventory && !isConfirming,
                                     modifier = Modifier
-                                        .weight(1.4f)
-                                        .height(46.dp)
+                                        .weight(1.55f)
+                                        .heightIn(min = 46.dp)
                                         .bounceClick(),
                                     shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.5f))
                                 ) {
                                     if (isSavingInventory) {
@@ -534,7 +558,15 @@ fun FoodAiReviewBottomSheet(
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(str("Kaydediliyor...", "Saving..."), color = HealthColors.Primary, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = str("Kaydediliyor...", "Saving..."),
+                                            color = HealthColors.Primary,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     } else {
                                         Icon(
                                             imageVector = Icons.Default.BookmarkAdd,
@@ -543,7 +575,15 @@ fun FoodAiReviewBottomSheet(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(str("Envantere de Ekle", "Also Add to Inventory"), color = HealthColors.Primary, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = str("Envantere de Ekle", "Add to Inventory"),
+                                            color = HealthColors.Primary,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }

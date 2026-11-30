@@ -252,3 +252,107 @@ fun calculateDaysBetween(earlierDateIso: String, laterDateIso: String): Int {
         0
     }
 }
+
+data class CalendarDayCell(
+    val dayNumber: Int,
+    val dateIso: String,
+    val isCurrentMonth: Boolean
+)
+
+data class CalendarMonthGrid(
+    val year: Int,
+    val month: Int,
+    val monthTitle: String,
+    val weekdayHeaders: List<String>,
+    val weeks: List<List<CalendarDayCell>>
+)
+
+/**
+ * Parses an ISO date (YYYY-MM-DD) into a (year, month 1..12) pair,
+ * falling back to today's date (or 2026-01 as final guard) on parse failure.
+ */
+fun parseYearMonth(isoDate: String): Pair<Int, Int> {
+    return try {
+        val parsed = LocalDate.parse(isoDate.trim())
+        parsed.year to (parsed.month.ordinal + 1)
+    } catch (_: Exception) {
+        try {
+            val today = LocalDate.parse(getTodayIso())
+            today.year to (today.month.ordinal + 1)
+        } catch (_: Exception) {
+            2026 to 1
+        }
+    }
+}
+
+/**
+ * Shifts a (year, month 1..12) pair by [deltaMonths] (positive or negative).
+ */
+fun shiftYearMonth(year: Int, month: Int, deltaMonths: Int): Pair<Int, Int> {
+    val safeMonth = month.coerceIn(1, 12)
+    val shifted = LocalDate(year, safeMonth, 1).plus(deltaMonths, DateTimeUnit.MONTH)
+    return shifted.year to (shifted.month.ordinal + 1)
+}
+
+/**
+ * Returns localized short month names (Jan..Dec / Oca..Ara) in order 1..12.
+ */
+fun getLocalizedMonthNamesShort(
+    language: AppLanguage = LocalizationManager.currentLanguage
+): List<String> {
+    return if (language == AppLanguage.TR) {
+        TURKISH_MONTHS_SHORT.drop(1)
+    } else {
+        ENGLISH_MONTHS_SHORT.drop(1)
+    }
+}
+
+/**
+ * Returns Monday-first localized weekday headers.
+ */
+fun getLocalizedWeekdayHeaders(
+    language: AppLanguage = LocalizationManager.currentLanguage
+): List<String> {
+    return if (language == AppLanguage.TR) {
+        listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
+    } else {
+        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    }
+}
+
+/**
+ * Builds a Monday-first calendar month grid including leading/trailing days from adjacent months.
+ */
+fun buildCalendarMonthGrid(
+    year: Int,
+    month: Int,
+    language: AppLanguage = LocalizationManager.currentLanguage
+): CalendarMonthGrid {
+    val safeMonth = month.coerceIn(1, 12)
+    val firstOfMonth = LocalDate(year, safeMonth, 1)
+    val leadingDays = firstOfMonth.dayOfWeek.ordinal // Monday = 0 .. Sunday = 6
+    val nextMonthFirst = firstOfMonth.plus(1, DateTimeUnit.MONTH)
+    val daysInMonth = (nextMonthFirst.toEpochDays() - firstOfMonth.toEpochDays()).toInt()
+    val totalCells = ((leadingDays + daysInMonth + 6) / 7) * 7
+    val gridStart = firstOfMonth.plus(-leadingDays, DateTimeUnit.DAY)
+
+    val cells = (0 until totalCells).map { offset ->
+        val d = gridStart.plus(offset, DateTimeUnit.DAY)
+        CalendarDayCell(
+            dayNumber = d.day,
+            dateIso = d.toString(),
+            isCurrentMonth = d.year == year && (d.month.ordinal + 1) == safeMonth
+        )
+    }
+
+    val months = if (language == AppLanguage.TR) TURKISH_MONTHS else ENGLISH_MONTHS
+    val monthTitle = "${months.getOrElse(safeMonth) { "" }} $year"
+
+    return CalendarMonthGrid(
+        year = year,
+        month = safeMonth,
+        monthTitle = monthTitle,
+        weekdayHeaders = getLocalizedWeekdayHeaders(language),
+        weeks = cells.chunked(7)
+    )
+}

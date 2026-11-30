@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yusufteker.healthtrack.core.model.ChallengeDto
 import com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy
@@ -18,6 +19,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun WorkoutScreenRoot(
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
+    activeChallenge: ChallengeDto? = null,
+    onOpenChallenge: ((String) -> Unit)? = null,
     onShowToast: (String) -> Unit = {},
     viewModel: WorkoutViewModel = koinViewModel(),
     modifier: Modifier = Modifier
@@ -58,6 +61,8 @@ fun WorkoutScreenRoot(
         onIntent = viewModel::onIntent,
         onOpenPremiumOffer = onOpenPremiumOffer,
         onOpenGuestAuth = onOpenGuestAuth,
+        activeChallenge = activeChallenge,
+        onOpenChallenge = onOpenChallenge,
         modifier = modifier
     )
 }

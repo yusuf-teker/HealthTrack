@@ -25,7 +25,8 @@ class SyncEngine(
     private val database: HealthDatabase,
     private val apiClient: HealthApiClient,
     private val tokenStorage: TokenStorage,
-    private val gamificationManager: GamificationManager? = null
+    private val gamificationManager: GamificationManager? = null,
+    private val challengeRepository: ChallengeRepository? = null
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val isoDateRegex = Regex("""^\d{4}-\d{2}-\d{2}$""")
@@ -337,6 +338,11 @@ class SyncEngine(
                 _syncState.value = SyncState.Success(
                     trEn("Veriler başarıyla senkronize edildi.", "Data synced successfully.")
                 )
+                if (foodsToPush.isNotEmpty() || workoutsToPush.isNotEmpty() ||
+                    reconcileFoods.isNotEmpty() || reconcileWorkouts.isNotEmpty()
+                ) {
+                    runCatching { challengeRepository?.refresh(force = true) }
+                }
                 Napier.i("SYNC: Senkronizasyon başarıyla tamamlandı.", tag = "SYNC_LOG")
                 return@withLock true
             }

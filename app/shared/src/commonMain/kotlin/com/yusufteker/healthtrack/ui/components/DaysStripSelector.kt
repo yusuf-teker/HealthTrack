@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
@@ -18,11 +19,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.utils.WeekDayItem
@@ -56,6 +61,7 @@ fun DaysStripSelector(
     val todayIso = remember { getTodayIso() }
     val isSelectedToday = selectedDate == todayIso
     val weekDays = remember(selectedDate, lang) { getWeekDaysForDate(selectedDate, lang) }
+    var showCalendarDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -75,6 +81,7 @@ fun DaysStripSelector(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier.weight(1f, fill = false),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -82,7 +89,13 @@ fun DaysStripSelector(
                     text = formatMonthYearHeader(selectedDate, lang),
                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showCalendarDialog = true }
+                        .padding(horizontal = 2.dp, vertical = 1.dp)
                 )
 
                 // Today Pill Indicator / Quick Return Button
@@ -109,13 +122,33 @@ fun DaysStripSelector(
                         text = if (isSelectedToday) str("BUGÜN", "TODAY") else str("Bugüne Git", "Go to Today"),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         fontWeight = FontWeight.Bold,
-                        color = pillTextColor
+                        color = pillTextColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
-            // Compact Chevrons (Shift day-by-day)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Calendar Picker & Compact Chevrons (Shift day-by-day)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { showCalendarDialog = true },
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(HealthColors.Primary.copy(alpha = if (isDark) 0.18f else 0.14f))
+                        .bounceClick()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = str("Takvimden Tarih Seç", "Select Date from Calendar"),
+                        modifier = Modifier.size(15.dp),
+                        tint = HealthColors.Primary
+                    )
+                }
                 IconButton(
                     onClick = {
                         val prev = shiftDateIso(selectedDate, -1)
@@ -257,5 +290,17 @@ fun DaysStripSelector(
                 }
             }
         }
+    }
+
+    if (showCalendarDialog) {
+        HealthDatePickerDialog(
+            selectedDate = selectedDate,
+            markedDates = markedDates,
+            onDateSelected = { newDate ->
+                showCalendarDialog = false
+                onDateSelected(newDate)
+            },
+            onDismiss = { showCalendarDialog = false }
+        )
     }
 }

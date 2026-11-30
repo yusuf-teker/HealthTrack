@@ -230,6 +230,8 @@ private fun activityVisuals(event: FriendNotificationEvent): Pair<Color, ImageVe
         FriendActivityType.STREAK -> Color(0xFFF97316) to Icons.Rounded.LocalFireDepartment
         FriendActivityType.BADGE -> Color(0xFFFACC15) to Icons.Rounded.EmojiEvents
         FriendActivityType.FOLLOW_REQUEST -> Color(0xFFA855F7) to Icons.Rounded.PersonAdd
+        FriendActivityType.CHALLENGE_INVITE -> Color(0xFFF59E0B) to Icons.Rounded.EmojiEvents
+        FriendActivityType.CHALLENGE_UPDATE -> Color(0xFF10B981) to Icons.Rounded.EmojiEvents
         FriendActivityType.GENERAL -> HealthColors.Primary to Icons.Rounded.AutoAwesome
     }
 }

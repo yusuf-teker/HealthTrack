@@ -153,6 +153,53 @@ fun DaysStripSelectorPreview() {
 
 @Preview
 @Composable
+fun DaysStripSelectorLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            DaysStripSelector(
+                selectedDate = "2026-11-06",
+                onDateSelected = {},
+                onPrevWeek = {},
+                onNextWeek = {},
+                markedDates = setOf("2026-11-02", "2026-11-04", "2026-11-06")
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun HealthDatePickerDialogDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        HealthDatePickerDialog(
+            selectedDate = "2026-11-06",
+            onDateSelected = {},
+            onDismiss = {},
+            markedDates = setOf("2026-11-02", "2026-11-04", "2026-11-06", "2026-11-10")
+        )
+    }
+}
+
+@Preview
+@Composable
+fun HealthDatePickerDialogLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        HealthDatePickerDialog(
+            selectedDate = "2026-11-06",
+            onDateSelected = {},
+            onDismiss = {},
+            markedDates = setOf("2026-11-02", "2026-11-04", "2026-11-06", "2026-11-10")
+        )
+    }
+}
+
+@Preview
+@Composable
 fun GlassCardPreview() {
     HealthTrackTheme(darkTheme = true) {
         Column(

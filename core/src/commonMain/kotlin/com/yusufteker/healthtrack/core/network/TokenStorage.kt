@@ -567,6 +567,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_LAST_WIDGET_REMINDER_DATE = "ht_last_widget_reminder_date"
         private const val KEY_WIDGET_REMINDER_ENABLED = "ht_widget_reminder_enabled"
         const val KEY_PENDING_FRIEND_NOTIFS = "ht_pending_friend_notifs"
+        const val KEY_HAS_UNREAD_NOTIF_BADGE = "ht_has_unread_notif_badge"
         private const val KEY_FRIEND_BASELINE_PREFIX = "ht_friend_baseline"
         private const val KEY_FRIEND_BASELINE_LAST_DATE = "ht_friend_baseline_last_date"
         private const val KEY_SEEN_FOLLOW_REQUESTS = "ht_seen_follow_requests"
@@ -741,6 +742,17 @@ class TokenStorage(private val settings: Settings = Settings()) {
 
     fun clearPendingFriendNotifications() {
         settings.remove(KEY_PENDING_FRIEND_NOTIFS)
+    }
+
+    fun getHasUnreadNotificationBadge(): Boolean =
+        settings.getBoolean(KEY_HAS_UNREAD_NOTIF_BADGE, false)
+
+    fun setHasUnreadNotificationBadge(hasUnread: Boolean) {
+        if (hasUnread) {
+            settings.putBoolean(KEY_HAS_UNREAD_NOTIF_BADGE, true)
+        } else {
+            settings.remove(KEY_HAS_UNREAD_NOTIF_BADGE)
+        }
     }
 
     fun getFriendActivityBaseline(userId: Int, dateIso: String): List<FriendBaselineEntry>? {

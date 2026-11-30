@@ -12,6 +12,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun GamificationScreenRoot(
     initialSection: GamificationSection = GamificationSection.OVERVIEW,
     onBack: () -> Unit,
+    onStartChallenge: ((Int) -> Unit)? = null,
     onShowToast: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: GamificationViewModel = koinViewModel()
@@ -40,6 +41,7 @@ fun GamificationScreenRoot(
         state = state,
         onIntent = viewModel::onIntent,
         onBack = onBack,
+        onStartChallenge = onStartChallenge,
         modifier = modifier
     )
 }

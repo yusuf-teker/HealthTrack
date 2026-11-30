@@ -75,6 +75,7 @@ fun ProfileScreen(
     onOpenGuestAuth: () -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
     onOpenWidgetPromo: (() -> Unit)? = null,
+    onStartChallenge: ((Int) -> Unit)? = null,
     onLogout: () -> Unit = {},
     hasNotificationPermission: Boolean = true,
     onRequestNotificationPermission: () -> Unit = {},
@@ -144,6 +145,12 @@ fun ProfileScreen(
                 {
                     onIntent(ProfileIntent.OnToggleFollowUser(targetFriend.id))
                     onIntent(ProfileIntent.OnSelectFriendProfile(null))
+                }
+            } else null,
+            onStartChallenge = if (onStartChallenge != null) {
+                {
+                    onIntent(ProfileIntent.OnSelectFriendProfile(null))
+                    onStartChallenge(targetFriend.id)
                 }
             } else null,
             onDismiss = { onIntent(ProfileIntent.OnSelectFriendProfile(null)) }

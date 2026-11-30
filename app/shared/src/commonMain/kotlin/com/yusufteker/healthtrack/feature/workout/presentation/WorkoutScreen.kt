@@ -67,6 +67,8 @@ import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
 import com.yusufteker.healthtrack.ui.components.CrossedBarbellPlusIcon
 import com.yusufteker.healthtrack.ui.components.DaysStripSelector
+import com.yusufteker.healthtrack.core.model.ChallengeDto
+import com.yusufteker.healthtrack.feature.challenge.presentation.components.ActiveChallengeMiniStrip
 import com.yusufteker.healthtrack.ui.components.DeviceConnectionGuideDialog
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.HealthToastHost
@@ -89,6 +91,8 @@ fun WorkoutScreen(
     onIntent: (WorkoutIntent) -> Unit,
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
+    activeChallenge: ChallengeDto? = null,
+    onOpenChallenge: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val speechLauncher = rememberSpeechToTextLauncher()
@@ -232,6 +236,13 @@ fun WorkoutScreen(
                 },
                 markedDates = markedWorkoutDates
             )
+
+            if (activeChallenge != null) {
+                ActiveChallengeMiniStrip(
+                    challenge = activeChallenge,
+                    onClick = { onOpenChallenge?.invoke(activeChallenge.id) }
+                )
+            }
 
             // ── Radial Strain & Calorie Burn Gauge (Hero Card) ──
             WorkoutStrainHeroCard(

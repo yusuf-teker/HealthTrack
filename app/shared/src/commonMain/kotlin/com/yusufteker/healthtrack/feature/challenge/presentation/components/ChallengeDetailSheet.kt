@@ -1,0 +1,488 @@
+package com.yusufteker.healthtrack.feature.challenge.presentation.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.model.*
+import com.yusufteker.healthtrack.core.utils.getTodayIso
+import com.yusufteker.healthtrack.feature.challenge.presentation.ChallengeIntent
+import com.yusufteker.healthtrack.theme.HealthColors
+import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
+import com.yusufteker.healthtrack.theme.appLang
+import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.ui.components.AvatarImage
+import com.yusufteker.healthtrack.ui.components.GlassCard
+import com.yusufteker.healthtrack.ui.components.GradientText
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChallengeDetailSheet(
+    detail: ChallengeDetailDto,
+    isNudging: Boolean,
+    isLeaving: Boolean,
+    onIntent: (ChallengeIntent) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        ChallengeDetailSheetContent(
+            detail = detail,
+            isNudging = isNudging,
+            isLeaving = isLeaving,
+            onIntent = onIntent,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@Composable
+fun ChallengeDetailSheetContent(
+    detail: ChallengeDetailDto,
+    isNudging: Boolean,
+    isLeaving: Boolean,
+    onIntent: (ChallengeIntent) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lang = appLang()
+    val isDark = LocalIsDarkTheme.current
+    val todayIso = remember { getTodayIso() }
+    val ch = detail.challenge
+    val isWorkout = ch.typeEnum == ChallengeType.WORKOUT_DAYS
+    val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
+    var showLeaveConfirm by remember { mutableStateOf(false) }
+
+    if (showLeaveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLeaveConfirm = false },
+            modifier = Modifier.imePadding(),
+            title = {
+                Text(
+                    text = if (ch.statusEnum == ChallengeStatus.PENDING) {
+                        str("Daveti İptal Et", "Cancel Invite")
+                    } else {
+                        str("Challenge'dan Ayrıl", "Leave Challenge")
+                    }
+                )
+            },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = str(
+                            "Bu challenge'dan ayrılmak istediğine emin misin? Eğer 2'den az katılımcı kalırsa challenge sonlandırılır.",
+                            "Are you sure you want to leave? If fewer than 2 accepted participants remain, the challenge will be cancelled."
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLeaveConfirm = false
+                        onIntent(ChallengeIntent.OnLeaveOrCancelChallenge(ch.id))
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(str("Evet, Ayrıl", "Yes, Leave"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLeaveConfirm = false }) {
+                    Text(str("Vazgeç", "Cancel"))
+                }
+            }
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                GradientText(
+                    text = ch.localizedTitle(lang),
+                    colors = listOf(accent, HealthColors.PrimaryGlow),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+                )
+                Text(
+                    text = "${ch.localizedRuleSummary(lang)} • ${ch.localizedDurationLabel(lang)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Rounded.Close, contentDescription = str("Kapat", "Close"))
+            }
+        }
+
+        // Status & Week Progress Banner
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = accent.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.3f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when (ch.statusEnum) {
+                        ChallengeStatus.ACTIVE -> str(
+                            "${ch.currentRoundNumber}/${ch.durationWeeks}. Hafta",
+                            "Week ${ch.currentRoundNumber}/${ch.durationWeeks}"
+                        )
+                        ChallengeStatus.COMPLETED -> str("Tamamlandı 🏆", "Completed 🏆")
+                        else -> ch.statusEnum.localizedTitle(lang)
+                    },
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = accent
+                )
+                if (ch.statusEnum == ChallengeStatus.ACTIVE) {
+                    Text(
+                        text = str(
+                            "Bu turda ${ch.daysRemainingInRound} gün kaldı",
+                            "${ch.daysRemainingInRound}d left in round"
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (ch.statusEnum == ChallengeStatus.COMPLETED) {
+                    val winnerName = ch.participants.firstOrNull { it.userId == ch.winnerUserId }?.name
+                    Text(
+                        text = when {
+                            ch.isTie -> str("Ortak Şampiyonluk 🤝", "Shared Victory 🤝")
+                            winnerName != null -> str("Şampiyon: $winnerName", "Champion: $winnerName")
+                            else -> ""
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFFFACC15)
+                    )
+                }
+            }
+        }
+
+        if (!ch.note.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "💬 ${ch.note}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        // Current Round 7-Day Matrix (Active challenges)
+        val acceptedParticipants = ch.participants.filter { it.inviteStatus == "ACCEPTED" }
+        if (ch.statusEnum == ChallengeStatus.ACTIVE && acceptedParticipants.any { it.currentRoundDays.isNotEmpty() }) {
+            Text(
+                text = str("Bu Haftanın Günlük Takibi", "This Week's 7-Day Tracker"),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+            )
+
+            acceptedParticipants.forEach { p ->
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            AvatarImage(
+                                profileImageUrl = p.profileImageUrl,
+                                fallbackInitial = p.name,
+                                modifier = Modifier.size(34.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (p.isCurrentUser) "${p.name} (${str("Sen", "You")})" else p.name,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = str(
+                                        "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} gün • Toplam ${p.roundPoints} tur puanı",
+                                        "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} days • ${p.roundPoints} round pts"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (p.hasMetCurrentRoundTarget) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (p.hasMetCurrentRoundTarget) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFF10B981).copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = str("Hedef ✓", "Target ✓"),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF10B981),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            p.currentRoundDays.forEach { day ->
+                                val isMissedPast = !day.isFuture && !day.isQualified && day.date < todayIso
+                                val isTodayPending = !day.isFuture && !day.isQualified && day.date == todayIso
+                                val bg = when {
+                                    day.isQualified -> Color(0xFF10B981).copy(alpha = 0.20f)
+                                    isMissedPast -> Color(0xFFEF4444).copy(alpha = 0.14f)
+                                    isTodayPending -> accent.copy(alpha = 0.12f)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(bg)
+                                        .padding(vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = str("G${day.dayIndex}", "D${day.dayIndex}"),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when {
+                                                    day.isQualified -> Color(0xFF10B981)
+                                                    isMissedPast -> Color(0xFFEF4444)
+                                                    day.isFuture -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                                    else -> Color.Transparent
+                                                }
+                                            )
+                                            .then(
+                                                if (isTodayPending) {
+                                                    Modifier.border(1.5.dp, accent.copy(alpha = 0.7f), CircleShape)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        when {
+                                            day.isQualified -> Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            isMissedPast -> Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = when {
+                                            day.isFuture -> "·"
+                                            isWorkout -> "${day.actualValue}${str("dk", "m")}"
+                                            day.actualValue > 0 -> "${day.actualValue}"
+                                            else -> "0"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = when {
+                                            day.isQualified -> Color(0xFF10B981)
+                                            isMissedPast -> Color(0xFFEF4444)
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Round History Timeline
+        if (detail.rounds.isNotEmpty()) {
+            Text(
+                text = str("Haftalık Tur Geçmişi", "Weekly Round History"),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                detail.rounds.sortedByDescending { it.roundNumber }.forEach { round ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = str("${round.roundNumber}. Hafta", "Week ${round.roundNumber}"),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+                                )
+                                Text(
+                                    text = "${round.startDate} → ${round.endDate}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            round.results.forEach { res ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = res.name,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                        if (res.isWeekStar) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Star,
+                                                contentDescription = null,
+                                                tint = Color(0xFFFACC15),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = str(
+                                            "${res.qualifiedDays}/${res.targetDays} gün • ${if (res.earnedPoint > 0) "+1 puan ✓" else "0 puan"}",
+                                            "${res.qualifiedDays}/${res.targetDays}d • ${if (res.earnedPoint > 0) "+1 pt ✓" else "0 pts"}"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (res.earnedPoint > 0) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Actions (Nudge / Leave)
+        if (ch.statusEnum == ChallengeStatus.ACTIVE || ch.statusEnum == ChallengeStatus.PENDING) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (ch.statusEnum == ChallengeStatus.ACTIVE) {
+                    Button(
+                        onClick = { onIntent(ChallengeIntent.OnNudgeChallenge(ch.id)) },
+                        enabled = !isNudging,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent,
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        if (isNudging) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(str("Dürt", "Nudge"), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = { showLeaveConfirm = true },
+                    enabled = !isLeaving,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Rounded.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (ch.statusEnum == ChallengeStatus.PENDING) str("İptal Et", "Cancel") else str("Ayrıl", "Leave"),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}

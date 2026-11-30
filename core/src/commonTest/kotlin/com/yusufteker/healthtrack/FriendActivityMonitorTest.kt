@@ -3,14 +3,19 @@ package com.yusufteker.healthtrack
 import com.russhwolf.settings.MapSettings
 import com.yusufteker.healthtrack.core.model.FriendActivityType
 import com.yusufteker.healthtrack.core.model.FriendBaselineEntry
+import com.yusufteker.healthtrack.core.model.FriendNotificationBus
 import com.yusufteker.healthtrack.core.model.FriendNotificationEvent
 import com.yusufteker.healthtrack.core.model.FriendNotificationJsonCodec
 import com.yusufteker.healthtrack.core.model.LeaderboardEntryDto
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -205,6 +210,149 @@ class FriendActivityMonitorTest {
         assertTrue(events[0].titleTr.contains("Ece"))
         assertTrue(events[0].titleTr.contains("35 dk"))
         assertTrue(events[0].messageTr.contains("+340 kcal"))
+    }
+
+    @Test
+    fun tokenStoragePersistsAndClearsUnreadNotificationBadge() {
+        val storage = TokenStorage(MapSettings())
+        assertFalse(storage.getHasUnreadNotificationBadge())
+
+        storage.setHasUnreadNotificationBadge(true)
+        assertTrue(storage.getHasUnreadNotificationBadge())
+
+        storage.setHasUnreadNotificationBadge(false)
+        assertFalse(storage.getHasUnreadNotificationBadge())
+    }
+
+    @Test
+    fun monitorInitializesAndUpdatesUnreadBadgeOnPushFlushAndRead() = runTest {
+        val settings = MapSettings()
+        val storage = TokenStorage(settings)
+        storage.saveSession(10, "Test", "test", "token", "refresh")
+        storage.setHasUnreadNotificationBadge(true)
+        val apiClient = HealthApiClient(storage, baseUrl = "http://127.0.0.1:0")
+
+        // Initializes from persisted flag
+        val initialMonitor = FriendActivityMonitor(apiClient, storage)
+        assertTrue(initialMonitor.hasUnreadNotifications.value)
+
+        // markNotificationsAsRead clears unread flag without wiping pendingFollowRequestsCount
+        initialMonitor.updatePendingFollowRequestsCount(2)
+        initialMonitor.markNotificationsAsRead()
+        assertFalse(initialMonitor.hasUnreadNotifications.value)
+        assertFalse(storage.getHasUnreadNotificationBadge())
+        assertEquals(2, initialMonitor.pendingFollowRequestsCount.value)
+
+        // clearAll clears both unread state (memory & storage) and pendingFollowRequestsCount
+        initialMonitor.markHasUnreadNotification()
+        assertTrue(initialMonitor.hasUnreadNotifications.value)
+        initialMonitor.clearAll()
+        assertFalse(initialMonitor.hasUnreadNotifications.value)
+        assertFalse(storage.getHasUnreadNotificationBadge())
+        assertEquals(0, initialMonitor.pendingFollowRequestsCount.value)
+
+        // enqueueForImmediateDisplay sets unread badge
+        val workoutEvent = FriendNotificationEvent(
+            id = "ev_w",
+            actorUserId = 20,
+            actorName = "Mert",
+            type = FriendActivityType.WORKOUT,
+            titleTr = "T",
+            titleEn = "T",
+            messageTr = "M",
+            messageEn = "M"
+        )
+        initialMonitor.enqueueForImmediateDisplay(workoutEvent)
+        assertTrue(initialMonitor.hasUnreadNotifications.value)
+        assertTrue(storage.getHasUnreadNotificationBadge())
+        initialMonitor.clearAll()
+
+        // flushPendingPushes sets unread badge and pendingFollowRequestsCount for FOLLOW_REQUEST
+        storage.enqueuePendingFriendNotification(
+            FriendNotificationEvent(
+                id = "ev_req_flush",
+                actorUserId = 21,
+                actorName = "Deniz",
+                type = FriendActivityType.FOLLOW_REQUEST,
+                titleTr = "T",
+                titleEn = "T",
+                messageTr = "M",
+                messageEn = "M"
+            )
+        )
+        val flushed = initialMonitor.flushPendingPushes()
+        assertEquals(1, flushed.size)
+        assertTrue(initialMonitor.hasUnreadNotifications.value)
+        assertEquals(1, initialMonitor.pendingFollowRequestsCount.value)
+        initialMonitor.clearAll()
+
+        // Live push bus: ignores MEAL & muted WORKOUT, marks unread for WORKOUT / GENERAL / FOLLOW_REQUEST
+        storage.setFriendWorkoutTrackingEnabled(30, enabled = false)
+        val collectorJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            initialMonitor.observeLivePushBus()
+        }
+
+        FriendNotificationBus.emitLive(
+            FriendNotificationEvent(
+                id = "live_meal",
+                actorUserId = 31,
+                actorName = "A",
+                type = FriendActivityType.MEAL,
+                titleTr = "T",
+                titleEn = "T",
+                messageTr = "M",
+                messageEn = "M"
+            )
+        )
+        FriendNotificationBus.emitLive(
+            FriendNotificationEvent(
+                id = "live_muted_workout",
+                actorUserId = 30,
+                actorName = "Muted",
+                type = FriendActivityType.WORKOUT,
+                titleTr = "T",
+                titleEn = "T",
+                messageTr = "M",
+                messageEn = "M"
+            )
+        )
+        testScheduler.advanceUntilIdle()
+        assertFalse(initialMonitor.hasUnreadNotifications.value)
+
+        FriendNotificationBus.emitLive(
+            FriendNotificationEvent(
+                id = "live_general",
+                actorUserId = 32,
+                actorName = "HealthTrack",
+                type = FriendActivityType.GENERAL,
+                titleTr = "T",
+                titleEn = "T",
+                messageTr = "M",
+                messageEn = "M"
+            )
+        )
+        testScheduler.advanceUntilIdle()
+        assertTrue(initialMonitor.hasUnreadNotifications.value)
+        assertTrue(storage.getHasUnreadNotificationBadge())
+
+        initialMonitor.markNotificationsAsRead()
+        FriendNotificationBus.emitLive(
+            FriendNotificationEvent(
+                id = "live_follow_req",
+                actorUserId = 33,
+                actorName = "Can",
+                type = FriendActivityType.FOLLOW_REQUEST,
+                titleTr = "T",
+                titleEn = "T",
+                messageTr = "M",
+                messageEn = "M"
+            )
+        )
+        testScheduler.advanceUntilIdle()
+        assertTrue(initialMonitor.hasUnreadNotifications.value)
+        assertEquals(1, initialMonitor.pendingFollowRequestsCount.value)
+
+        collectorJob.cancel()
     }
 }
 

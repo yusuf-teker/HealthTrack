@@ -2,7 +2,9 @@ package com.yusufteker.healthtrack.ui.components
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -27,6 +29,8 @@ fun Modifier.onHorizontalSwipe(
 ): Modifier = composed {
     val density = LocalDensity.current
     val thresholdPx = remember(density, threshold) { with(density) { threshold.toPx() } }
+    val currentOnSwipeLeft by rememberUpdatedState(onSwipeLeft)
+    val currentOnSwipeRight by rememberUpdatedState(onSwipeRight)
 
     pointerInput(Unit) {
         awaitEachGesture {
@@ -61,9 +65,9 @@ fun Modifier.onHorizontalSwipe(
                 if (change.changedToUp()) {
                     if (isHorizontal && !isVertical && !childConsumed && abs(totalX) >= thresholdPx) {
                         if (totalX > 0) {
-                            onSwipeRight()
+                            currentOnSwipeRight()
                         } else {
-                            onSwipeLeft()
+                            currentOnSwipeLeft()
                         }
                     }
                     break

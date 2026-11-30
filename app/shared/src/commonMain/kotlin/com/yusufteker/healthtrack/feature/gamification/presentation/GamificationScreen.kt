@@ -117,6 +117,7 @@ fun GamificationScreen(
     state: GamificationState,
     onIntent: (GamificationIntent) -> Unit,
     onBack: () -> Unit,
+    onStartChallenge: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val lang = appLang()
@@ -166,6 +167,12 @@ fun GamificationScreen(
                 {
                     onIntent(GamificationIntent.OnToggleFollowUser(targetFriend.id))
                     onIntent(GamificationIntent.OnSelectFriendProfile(null))
+                }
+            } else null,
+            onStartChallenge = if (onStartChallenge != null) {
+                {
+                    onIntent(GamificationIntent.OnSelectFriendProfile(null))
+                    onStartChallenge(targetFriend.id)
                 }
             } else null,
             onDismiss = { onIntent(GamificationIntent.OnSelectFriendProfile(null)) }

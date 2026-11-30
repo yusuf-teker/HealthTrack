@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
@@ -1385,6 +1386,7 @@ fun PlanoraFriendProfileSheet(
     onToggleWorkoutTracking: () -> Unit,
     onFollow: (() -> Unit)? = null,
     onUnfollow: (() -> Unit)? = null,
+    onStartChallenge: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1405,6 +1407,7 @@ fun PlanoraFriendProfileSheet(
             onToggleWorkoutTracking = onToggleWorkoutTracking,
             onFollow = onFollow,
             onUnfollow = onUnfollow,
+            onStartChallenge = onStartChallenge,
             onDismiss = onDismiss
         )
     }
@@ -1421,6 +1424,7 @@ fun PlanoraFriendProfileSheetContent(
     onToggleWorkoutTracking: () -> Unit,
     onFollow: (() -> Unit)? = null,
     onUnfollow: (() -> Unit)? = null,
+    onStartChallenge: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1924,6 +1928,29 @@ fun PlanoraFriendProfileSheetContent(
                             uncheckedThumbColor = MaterialTheme.colorScheme.outline,
                             uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
+                    )
+                }
+            }
+
+            if (onStartChallenge != null && canViewHealthDetails) {
+                Button(
+                    onClick = onStartChallenge,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFF59E0B),
+                        contentColor = Color.Black
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = str("⚔️ Challenge Başlat", "⚔️ Start Challenge"),
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
