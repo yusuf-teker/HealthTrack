@@ -2,7 +2,9 @@ package com.yusufteker.healthtrack.feature.gamification.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.LeaderboardCategory
 import com.yusufteker.healthtrack.core.model.LeaderboardEntryDto
 import com.yusufteker.healthtrack.core.model.LeaderboardPeriod
@@ -32,6 +34,7 @@ class GamificationViewModel(
     private var summaryJob: Job? = null
     private var leaderboardJob: Job? = null
     private var searchJob: Job? = null
+    private var friendProfileJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -42,6 +45,10 @@ class GamificationViewModel(
                         isGuest = session.isGuest,
                         userName = if (session.name.isNotBlank()) session.name else session.username,
                         selectedSection = if (session.isGuest) GamificationSection.OVERVIEW else it.selectedSection,
+                        selectedFriendProfile = null,
+                        selectedFriendHealthProfile = null,
+                        isLoadingFriendProfile = false,
+                        friendProfileError = null,
                         mutedWorkoutFriendIds = tokenStorage.getMutedWorkoutFriendIds(session.userId)
                     )
                 }
@@ -129,7 +136,7 @@ class GamificationViewModel(
                 _state.update { it.copy(isSearchSheetOpen = intent.open) }
             }
             is GamificationIntent.OnSelectFriendProfile -> {
-                _state.update { it.copy(selectedFriendProfile = intent.user) }
+                selectFriendProfile(intent.user)
             }
             is GamificationIntent.OnToggleFriendWorkoutTracking -> {
                 toggleFriendWorkoutTracking(intent.friendUserId)
@@ -414,6 +421,59 @@ class GamificationViewModel(
                 .onFailure { err ->
                     _state.update {
                         it.copy(errorMessage = formatActionableApiError(err, "İstek reddi", "Reject request"))
+                    }
+                }
+        }
+    }
+
+    private fun selectFriendProfile(user: FriendUserDto?) {
+        friendProfileJob?.cancel()
+        if (user == null) {
+            _state.update {
+                it.copy(
+                    selectedFriendProfile = null,
+                    selectedFriendHealthProfile = null,
+                    isLoadingFriendProfile = false,
+                    friendProfileError = null
+                )
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                selectedFriendProfile = user,
+                selectedFriendHealthProfile = null,
+                isLoadingFriendProfile = true,
+                friendProfileError = null
+            )
+        }
+        if (_state.value.isGuest) {
+            _state.update { it.copy(isLoadingFriendProfile = false) }
+            return
+        }
+        friendProfileJob = viewModelScope.launch {
+            val lang = LocalizationManager.currentLanguage
+            apiClient.getFriendHealthProfile(user.id)
+                .onSuccess { profile ->
+                    _state.update {
+                        it.copy(
+                            selectedFriendHealthProfile = profile,
+                            isLoadingFriendProfile = false,
+                            friendProfileError = null
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _state.update {
+                        it.copy(
+                            isLoadingFriendProfile = false,
+                            friendProfileError = formatActionableApiError(
+                                err,
+                                "Arkadaş profili yükleme",
+                                "Load friend profile",
+                                language = lang
+                            )
+                        )
                     }
                 }
         }

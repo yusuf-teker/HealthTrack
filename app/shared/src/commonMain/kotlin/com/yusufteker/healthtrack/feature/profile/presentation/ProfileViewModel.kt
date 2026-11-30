@@ -7,6 +7,7 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.NutritionGoal
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WeightEntry
@@ -55,6 +56,7 @@ class ProfileViewModel(
     private var goalObservationJob: Job? = null
     private var streakObservationJob: Job? = null
     private var socialSearchJob: Job? = null
+    private var friendProfileJob: Job? = null
 
     init {
         observeSession()
@@ -489,6 +491,7 @@ class ProfileViewModel(
             is ProfileIntent.OnToggleFollowUser -> toggleFollowUser(intent.userId)
             is ProfileIntent.OnRemoveFollower -> removeFollower(intent.userId)
             is ProfileIntent.OnToggleFriendWorkoutTracking -> toggleFriendWorkoutTracking(intent.friendUserId)
+            is ProfileIntent.OnSelectFriendProfile -> selectFriendProfile(intent.user)
             is ProfileIntent.OnAcceptFollowRequest -> acceptFollowRequest(intent.requestId)
             is ProfileIntent.OnRejectFollowRequest -> rejectFollowRequest(intent.requestId)
             ProfileIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
@@ -738,6 +741,59 @@ class ProfileViewModel(
                 .onFailure { err ->
                     _state.update {
                         it.copy(errorMessage = formatActionableApiError(err, "İstek reddi", "Reject request", language = lang))
+                    }
+                }
+        }
+    }
+
+    private fun selectFriendProfile(user: FriendUserDto?) {
+        friendProfileJob?.cancel()
+        if (user == null) {
+            _state.update {
+                it.copy(
+                    selectedFriendProfile = null,
+                    selectedFriendHealthProfile = null,
+                    isLoadingFriendProfile = false,
+                    friendProfileError = null
+                )
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                selectedFriendProfile = user,
+                selectedFriendHealthProfile = null,
+                isLoadingFriendProfile = true,
+                friendProfileError = null
+            )
+        }
+        if (_state.value.isGuest) {
+            _state.update { it.copy(isLoadingFriendProfile = false) }
+            return
+        }
+        friendProfileJob = viewModelScope.launch {
+            val lang = LocalizationManager.currentLanguage
+            apiClient.getFriendHealthProfile(user.id)
+                .onSuccess { profile ->
+                    _state.update {
+                        it.copy(
+                            selectedFriendHealthProfile = profile,
+                            isLoadingFriendProfile = false,
+                            friendProfileError = null
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _state.update {
+                        it.copy(
+                            isLoadingFriendProfile = false,
+                            friendProfileError = formatActionableApiError(
+                                err,
+                                "Arkadaş profili yükleme",
+                                "Load friend profile",
+                                language = lang
+                            )
+                        )
                     }
                 }
         }

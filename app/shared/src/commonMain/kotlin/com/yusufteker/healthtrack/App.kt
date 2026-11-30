@@ -52,6 +52,8 @@ import com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency
 import com.yusufteker.healthtrack.core.model.toDeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.sync.DailyRecapBuilder
+import com.yusufteker.healthtrack.core.sync.DailyRecapSnapshot
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
 import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
 import com.yusufteker.healthtrack.core.sync.GamificationManager
@@ -94,6 +96,7 @@ import com.yusufteker.healthtrack.theme.HealthTrackTheme
 import com.yusufteker.healthtrack.theme.LocalBottomBarVisibility
 import com.yusufteker.healthtrack.theme.str
 import com.yusufteker.healthtrack.ui.components.ConfettiCelebrationOverlay
+import com.yusufteker.healthtrack.ui.components.DailyRecapPopupDialog
 import com.yusufteker.healthtrack.ui.components.ForceUpdateDialog
 import com.yusufteker.healthtrack.ui.components.FriendActivityBannerHost
 import com.yusufteker.healthtrack.ui.components.GradientText
@@ -179,6 +182,7 @@ private fun AppContent(initialTab: HealthTab) {
             val storeBillingClient: com.yusufteker.healthtrack.core.model.StoreBillingClient = koinInject()
             val widgetSnapshotBuilder: WidgetSnapshotBuilder = koinInject()
             val weeklySummaryBuilder: WeeklySummaryBuilder = koinInject()
+            val dailyRecapBuilder: DailyRecapBuilder = koinInject()
             val deviceHealthBridge = rememberDeviceHealthBridge()
             val passiveBleScaleBridge = rememberBleScaleBridge()
             val passiveBleState by passiveBleScaleBridge.state.collectAsState()
@@ -194,6 +198,7 @@ private fun AppContent(initialTab: HealthTab) {
             var isWidgetPromoDialogVisible by remember { mutableStateOf(false) }
             var isWidgetInstalled by remember { mutableStateOf(false) }
             var weeklySummaryPopupData by remember { mutableStateOf<WeeklySummarySnapshot?>(null) }
+            var dailyRecapPopupData by remember { mutableStateOf<DailyRecapSnapshot?>(null) }
             val isIosPlatform = remember {
                 val pName = getPlatform().name
                 pName.contains("iOS", ignoreCase = true) || pName.contains("iPad", ignoreCase = true)
@@ -612,6 +617,8 @@ private fun AppContent(initialTab: HealthTab) {
                             !isPremiumScreenOpen &&
                             gamificationSectionOpen == null &&
                             updateStatus == UpdateStatus.UpToDate &&
+                            dailyRecapPopupData == null &&
+                            weeklySummaryPopupData == null &&
                             widgetBridge.isWidgetSupportedOnPlatform &&
                             tokenStorage.shouldShowDailyWidgetReminder(today, installed)
                         if (canShowModal) {
@@ -740,6 +747,8 @@ private fun AppContent(initialTab: HealthTab) {
                     gamificationSectionOpen == null &&
                     updateStatus == UpdateStatus.UpToDate &&
                     !isWidgetPromoDialogVisible &&
+                    weeklySummaryPopupData == null &&
+                    dailyRecapPopupData == null &&
                     !hasNotificationPermission
                 if (canShowNotifPrompt) {
                     val nowMs = currentTimeMillis()
@@ -747,6 +756,49 @@ private fun AppContent(initialTab: HealthTab) {
                     if (nowMs - tokenStorage.getLastNotifPermPromptMs() >= cooldownMs) {
                         tokenStorage.setLastNotifPermPromptMs(nowMs)
                         isNotifPermDialogVisible = true
+                    }
+                }
+            }
+
+            // One-time Daily Yesterday Recap Popup (strictly once per day on first launch)
+            LaunchedEffect(
+                session.hasActiveSession,
+                session.userId,
+                isOnboardingVisible,
+                isInitialSetupVisible,
+                isProfileScreenOpen,
+                isPremiumScreenOpen,
+                isGuestAuthOpen,
+                gamificationSectionOpen,
+                updateStatus,
+                isAutoBlePopupOpen,
+                weeklySummaryPopupData
+            ) {
+                val canEvaluateDailyRecap = session.hasActiveSession &&
+                    session.userId != 0 &&
+                    !isOnboardingVisible &&
+                    !isInitialSetupVisible &&
+                    !isProfileScreenOpen &&
+                    !isPremiumScreenOpen &&
+                    !isGuestAuthOpen &&
+                    gamificationSectionOpen == null &&
+                    updateStatus == UpdateStatus.UpToDate &&
+                    !isAutoBlePopupOpen &&
+                    weeklySummaryPopupData == null &&
+                    dailyRecapPopupData == null
+                if (canEvaluateDailyRecap) {
+                    val today = getTodayIso()
+                    if (tokenStorage.shouldShowDailyRecapPopup(session.userId, today)) {
+                        val recap = withContext(Dispatchers.Default) {
+                            dailyRecapBuilder.buildDailyRecap(
+                                userId = session.userId,
+                                todayIso = today
+                            )
+                        }
+                        if (recap != null) {
+                            tokenStorage.markDailyRecapSeen(today, session.userId)
+                            dailyRecapPopupData = recap
+                        }
                     }
                 }
             }
@@ -764,7 +816,8 @@ private fun AppContent(initialTab: HealthTab) {
                 updateStatus,
                 isWidgetPromoDialogVisible,
                 isNotifPermDialogVisible,
-                isAutoBlePopupOpen
+                isAutoBlePopupOpen,
+                dailyRecapPopupData
             ) {
                 val canEvaluateWeeklyPopup = session.hasActiveSession &&
                     session.userId != 0 &&
@@ -778,6 +831,7 @@ private fun AppContent(initialTab: HealthTab) {
                     !isWidgetPromoDialogVisible &&
                     !isNotifPermDialogVisible &&
                     !isAutoBlePopupOpen &&
+                    dailyRecapPopupData == null &&
                     weeklySummaryPopupData == null
                 if (canEvaluateWeeklyPopup) {
                     val computed = withContext(Dispatchers.Default) {
@@ -964,6 +1018,7 @@ private fun AppContent(initialTab: HealthTab) {
                             isGuestAuthOpen = false
                             gamificationSectionOpen = null
                             weeklySummaryPopupData = null
+                            dailyRecapPopupData = null
                             gamificationManager.clearAllCelebrations()
                             friendActivityMonitor.clearAll()
                             coroutineScope.launch {
@@ -1469,6 +1524,25 @@ private fun AppContent(initialTab: HealthTab) {
                             }
                         },
                         onLaterClick = { isNotifPermDialogVisible = false }
+                    )
+                }
+
+                // One-time Daily Yesterday Recap Popup (max 1x per day on first launch)
+                val activeDailyRecap = dailyRecapPopupData
+                if (activeDailyRecap != null) {
+                    DailyRecapPopupDialog(
+                        recap = activeDailyRecap,
+                        onOpenWorkoutClick = {
+                            tokenStorage.markDailyRecapSeen(activeDailyRecap.todayIso, session.userId)
+                            dailyRecapPopupData = null
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(HealthTab.WORKOUT.ordinal)
+                            }
+                        },
+                        onDismiss = {
+                            tokenStorage.markDailyRecapSeen(activeDailyRecap.todayIso, session.userId)
+                            dailyRecapPopupData = null
+                        }
                     )
                 }
 

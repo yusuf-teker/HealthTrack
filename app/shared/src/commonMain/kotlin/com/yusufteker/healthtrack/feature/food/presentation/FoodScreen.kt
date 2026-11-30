@@ -40,7 +40,9 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -773,7 +775,7 @@ fun FoodScreen(
                     onIntent(FoodIntent.OnDismissCustomFoodAiError)
                 },
                 onDismiss = { onIntent(FoodIntent.OnCloseAddCustomFoodDialog) },
-                onSave = { name, brand, portionUnit, cal, prot, carb, fat, fib, cat, makeFav, iconKey, micros, ingredients ->
+                onSave = { name, brand, portionUnit, cal, prot, carb, fat, fib, cat, makeFav, iconKey, micros, ingredients, addToTodayMeal ->
                     onIntent(
                         FoodIntent.OnSaveCustomFood(
                             name = name,
@@ -788,7 +790,8 @@ fun FoodScreen(
                             makeFavorite = makeFav,
                             iconKey = iconKey,
                             micronutrients = micros,
-                            ingredients = ingredients
+                            ingredients = ingredients,
+                            addToTodayMeal = addToTodayMeal
                         )
                     )
                 })
@@ -865,6 +868,97 @@ fun FoodScreen(
                     onIntent(FoodIntent.OnAnalyzePhotoOrLabel(prompt, base64, target))
                 },
                 onDismiss = { onIntent(FoodIntent.OnClosePhotoScanSheet) }
+            )
+        }
+
+        // ── Calorie Limit Exceeded Warning Dialog ──
+        state.calorieLimitWarning?.let { warning ->
+            val warningRed = Color(0xFFEF4444)
+            val warningAmber = Color(0xFFF59E0B)
+            AlertDialog(
+                onDismissRequest = { onIntent(FoodIntent.OnDismissCalorieLimitWarning) },
+                modifier = Modifier.imePadding(),
+                icon = {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(warningRed.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = warningRed,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = if (warning.isToday) {
+                            str("Bugünlük Kalori Sınırını Aştın!", "Daily Calorie Limit Exceeded!")
+                        } else {
+                            str("Günlük Kalori Sınırını Aştın!", "Daily Calorie Limit Exceeded!")
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        textAlign = TextAlign.Center
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = warningAmber.copy(alpha = 0.15f),
+                            border = BorderStroke(1.dp, warningRed.copy(alpha = 0.4f))
+                        ) {
+                            Text(
+                                text = "${warning.consumedCalories} / ${warning.targetCalories} kcal (+${warning.exceededByCalories} kcal)",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = warningRed,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                        Text(
+                            text = if (warning.isToday) {
+                                str(
+                                    "Bugünlük kalori sınırını ${warning.exceededByCalories} kcal aştın. Hedefini korumak için bugün daha fazla bir şey yememeye çalış, bol su içmeyi unutma.",
+                                    "You've exceeded today's calorie limit by ${warning.exceededByCalories} kcal. Try not to eat anything else today to stay on track, and stay hydrated."
+                                )
+                            } else {
+                                str(
+                                    "Bu günün kalori sınırını ${warning.exceededByCalories} kcal aştın. Porsiyonları dengelemek için kayıtlarını gözden geçirebilirsin.",
+                                    "You exceeded this day's calorie limit by ${warning.exceededByCalories} kcal."
+                                )
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { onIntent(FoodIntent.OnDismissCalorieLimitWarning) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = warningRed,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth().bounceClick()
+                    ) {
+                        Text(
+                            text = str("Anladım", "Got It"),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             )
         }
     }

@@ -76,7 +76,8 @@ fun AddCustomFoodDialog(
         makeFavorite: Boolean,
         iconKey: String?,
         micronutrients: List<Micronutrient>,
-        ingredients: List<CustomFoodIngredient>
+        ingredients: List<CustomFoodIngredient>,
+        addToTodayMeal: Boolean
     ) -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -110,6 +111,7 @@ fun AddCustomFoodDialog(
     var fiberText by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(FoodCategory.PROTEIN) }
     var makeFavorite by remember { mutableStateOf(true) }
+    var addToTodayMeal by remember { mutableStateOf(true) }
 
     // Multi-ingredient state (starts empty, no pre-filled suggestions)
     val draftIngredients = remember {
@@ -190,9 +192,6 @@ fun AddCustomFoodDialog(
                     }
                 }
             }
-        }
-        if (micros.any { it.amount > 0.0 }) {
-            isMicrosExpanded = true
         }
     }
 
@@ -2046,6 +2045,41 @@ fun AddCustomFoodDialog(
                         )
                     }
 
+                    // Direct Add to Today's Meals Toggle
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isDark) HealthColors.SurfaceContainerHigh.copy(alpha = 0.4f) else HealthColors.SurfaceVariantLight.copy(alpha = 0.6f))
+                            .clickable { addToTodayMeal = !addToTodayMeal }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Restaurant,
+                                contentDescription = null,
+                                tint = if (addToTodayMeal) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = str("Bugünkü Yediklerime de Ekle", "Also Add to Today's Meals"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Switch(
+                            checked = addToTodayMeal,
+                            onCheckedChange = { addToTodayMeal = it }
+                        )
+                    }
+
                     // Save Button
                     Button(
                         onClick = {
@@ -2164,7 +2198,8 @@ fun AddCustomFoodDialog(
                                     makeFavorite,
                                     selectedIconKey ?: "coffee",
                                     microsList,
-                                    builtIngredients
+                                    builtIngredients,
+                                    addToTodayMeal
                                 )
                             } else {
                                 val trimmedPortion = portionUnit.trim()
@@ -2203,7 +2238,8 @@ fun AddCustomFoodDialog(
                                     makeFavorite,
                                     selectedIconKey,
                                     microsList,
-                                    emptyList()
+                                    emptyList(),
+                                    addToTodayMeal
                                 )
                             }
                         },
@@ -2220,10 +2256,11 @@ fun AddCustomFoodDialog(
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isMixMode) {
-                                str("Karışımı Envantere Kaydet", "Save Mix to Inventory")
-                            } else {
-                                str("Ürünü Envantere Kaydet", "Save Product to Inventory")
+                            text = when {
+                                isMixMode && addToTodayMeal -> str("Envantere Kaydet ve Öğüne Ekle", "Save Mix & Add to Meal")
+                                isMixMode -> str("Karışımı Envantere Kaydet", "Save Mix to Inventory")
+                                addToTodayMeal -> str("Envantere Kaydet ve Öğüne Ekle", "Save & Add to Meal")
+                                else -> str("Ürünü Envantere Kaydet", "Save Product to Inventory")
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold

@@ -17,9 +17,15 @@ import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.model.BadgeId
 import com.yusufteker.healthtrack.core.model.CelebrationEvent
 import com.yusufteker.healthtrack.core.model.CelebrationType
+import com.yusufteker.healthtrack.core.model.FriendHealthProfileDto
+import com.yusufteker.healthtrack.core.model.FriendUserDto
+import com.yusufteker.healthtrack.core.model.FriendWeightPointDto
+import com.yusufteker.healthtrack.core.model.FriendWeightSummaryDto
+import com.yusufteker.healthtrack.core.model.FriendWorkoutActivityDto
 import com.yusufteker.healthtrack.core.model.MotivationalToastEvent
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WidgetTelemetrySnapshot
+import com.yusufteker.healthtrack.core.sync.DailyRecapSnapshot
 import com.yusufteker.healthtrack.core.sync.WeeklySummarySnapshot
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
 import com.yusufteker.healthtrack.ui.components.*
@@ -655,5 +661,150 @@ fun WeeklySummaryPopupLightPreview() {
             onOpenAnalyticsClick = {},
             onDismiss = {}
         )
+    }
+}
+
+@Preview
+@Composable
+fun DailyRecapPopupOverAndInactiveDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        DailyRecapPopupDialog(
+            recap = DailyRecapSnapshot.sampleOverAndInactive(),
+            onOpenWorkoutClick = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun DailyRecapPopupOverAndInactiveLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        DailyRecapPopupDialog(
+            recap = DailyRecapSnapshot.sampleOverAndInactive(),
+            onOpenWorkoutClick = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun DailyRecapPopupHealthyAndActiveDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        DailyRecapPopupDialog(
+            recap = DailyRecapSnapshot.sampleHealthyAndActive(),
+            onOpenWorkoutClick = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun DailyRecapPopupHealthyAndActiveLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        DailyRecapPopupDialog(
+            recap = DailyRecapSnapshot.sampleHealthyAndActive(),
+            onOpenWorkoutClick = {},
+            onDismiss = {}
+        )
+    }
+}
+
+private val sampleFriendUser = FriendUserDto(
+    id = 42,
+    name = "Ege Kaya",
+    username = "egekaya",
+    isFollowedByMe = true
+)
+
+private val sampleFriendHealthProfile = FriendHealthProfileDto(
+    userId = 42,
+    isFriend = true,
+    weightSummary = FriendWeightSummaryDto(
+        latestWeightKg = 76.4,
+        latestWeightDate = "2026-11-28",
+        targetWeightKg = 74.0,
+        changeLast30DaysKg = -1.6,
+        recentWeights = listOf(
+            FriendWeightPointDto("2026-11-05", 78.0),
+            FriendWeightPointDto("2026-11-11", 77.5),
+            FriendWeightPointDto("2026-11-17", 77.1),
+            FriendWeightPointDto("2026-11-23", 76.8),
+            FriendWeightPointDto("2026-11-28", 76.4)
+        )
+    ),
+    weeklyWorkoutCount = 4,
+    weeklyCaloriesBurned = 1840,
+    weeklyDurationMinutes = 205,
+    streakDays = 6,
+    recentActivities = listOf(
+        FriendWorkoutActivityDto(
+            id = "a1",
+            date = "2026-11-28",
+            rawText = "Sabah sahilde 40 dk tempolu koşu yaptım",
+            sportType = SportType.RUNNING.name,
+            caloriesBurned = 460,
+            durationMinutes = 40
+        ),
+        FriendWorkoutActivityDto(
+            id = "a2",
+            date = "2026-11-26",
+            rawText = "Salonda 55 dk üst vücut ağırlık antrenmanı",
+            sportType = SportType.FITNESS.name,
+            caloriesBurned = 390,
+            durationMinutes = 55
+        ),
+        FriendWorkoutActivityDto(
+            id = "a3",
+            date = "2026-11-24",
+            rawText = "Akşam 60 dk tekli tenis maçı",
+            sportType = SportType.TENNIS.name,
+            caloriesBurned = 520,
+            durationMinutes = 60
+        )
+    )
+)
+
+@Preview
+@Composable
+fun PlanoraFriendProfileSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
+            PlanoraFriendProfileSheetContent(
+                user = sampleFriendUser,
+                isWorkoutTrackingEnabled = true,
+                healthProfile = sampleFriendHealthProfile,
+                onToggleWorkoutTracking = {},
+                onUnfollow = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun PlanoraFriendProfileSheetLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
+            PlanoraFriendProfileSheetContent(
+                user = sampleFriendUser,
+                isWorkoutTrackingEnabled = false,
+                healthProfile = sampleFriendHealthProfile,
+                onToggleWorkoutTracking = {},
+                onUnfollow = {},
+                onDismiss = {}
+            )
+        }
     }
 }

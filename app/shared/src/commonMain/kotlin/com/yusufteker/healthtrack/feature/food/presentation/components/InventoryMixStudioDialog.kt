@@ -204,14 +204,14 @@ fun InventoryMixStudioDialog(
     }
 
     // Per-ingredient selected amount & enabled state
-    val selectedAmounts = remember(selectedItemId) {
+    val selectedAmounts = remember(selectedItemId, effectiveIngredients) {
         mutableStateMapOf<String, Double>().apply {
             effectiveIngredients.forEach { ing ->
                 put(ing.id.ifBlank { ing.name }, ing.defaultAmount)
             }
         }
     }
-    val enabledIngredients = remember(selectedItemId) {
+    val enabledIngredients = remember(selectedItemId, effectiveIngredients) {
         mutableStateMapOf<String, Boolean>().apply {
             effectiveIngredients.forEach { ing ->
                 put(ing.id.ifBlank { ing.name }, true)
@@ -457,7 +457,29 @@ fun InventoryMixStudioDialog(
                             items(customFoods, key = { it.id }) { item ->
                                 InventoryGridItemCard(
                                     item = item,
-                                    onSelect = { selectedItemId = item.id }
+                                    onSelect = { selectedItemId = item.id },
+                                    onQuickAdd = {
+                                        val quickFoodItem = FoodItem(
+                                            name = item.name,
+                                            formattedPortion = item.portionUnit.ifBlank { trEn("1 Porsiyon", "1 Serving", lang) },
+                                            calories = item.calories,
+                                            proteinG = item.proteinG,
+                                            carbsG = item.carbsG,
+                                            fatG = item.fatG,
+                                            fiberG = item.fiberG,
+                                            micronutrients = item.micronutrients,
+                                            iconKey = item.iconKey
+                                        )
+                                        onAddItemsToMeal(
+                                            listOf(quickFoodItem),
+                                            trEn(
+                                                "${item.name} (${item.calories} kcal) öğüne eklendi.",
+                                                "${item.name} (${item.calories} kcal) added to meal.",
+                                                lang
+                                            )
+                                        )
+                                        onDismiss()
+                                    }
                                 )
                             }
                         }
@@ -1111,6 +1133,7 @@ fun InventoryMixStudioDialog(
 private fun InventoryGridItemCard(
     item: CustomFoodItem,
     onSelect: () -> Unit,
+    onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -1252,6 +1275,35 @@ private fun InventoryGridItemCard(
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     fontWeight = FontWeight.Bold,
                     color = HealthColors.NutrientLipids
+                )
+            }
+
+            // Direct 1-tap add to today's meals
+            Button(
+                onClick = onQuickAdd,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+                    .bounceClick(),
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = HealthColors.Primary,
+                    contentColor = HealthColors.OnPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = str("Ekle", "Add"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

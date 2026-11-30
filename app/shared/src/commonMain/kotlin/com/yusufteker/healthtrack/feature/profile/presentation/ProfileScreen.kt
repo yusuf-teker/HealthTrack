@@ -98,7 +98,6 @@ fun ProfileScreen(
     var showHuaweiDisconnectDialog by remember { mutableStateOf(false) }
     var followListTabToOpen by remember { mutableStateOf<Int?>(null) }
     var showSearchUsersSheet by remember { mutableStateOf(false) }
-    var selectedFriendForProfileSheet by remember { mutableStateOf<FriendUserDto?>(null) }
     val uriHandler = LocalUriHandler.current
 
     if (followListTabToOpen != null) {
@@ -110,7 +109,7 @@ fun ProfileScreen(
             isLoading = state.isLoadingSocial,
             pendingActionUserIds = state.pendingActionUserIds,
             mutedWorkoutUserIds = state.mutedWorkoutFriendIds,
-            onUserClick = { friend -> selectedFriendForProfileSheet = friend },
+            onUserClick = { friend -> onIntent(ProfileIntent.OnSelectFriendProfile(friend)) },
             onRemoveFollower = { userId -> onIntent(ProfileIntent.OnRemoveFollower(userId)) },
             onUnfollow = { userId -> onIntent(ProfileIntent.OnToggleFollowUser(userId)) },
             onAcceptRequest = { reqId -> onIntent(ProfileIntent.OnAcceptFollowRequest(reqId)) },
@@ -123,21 +122,30 @@ fun ProfileScreen(
         )
     }
 
-    if (selectedFriendForProfileSheet != null) {
-        val targetFriend = selectedFriendForProfileSheet!!
+    if (state.selectedFriendProfile != null) {
+        val targetFriend = state.selectedFriendProfile
         PlanoraFriendProfileSheet(
             user = targetFriend,
             isWorkoutTrackingEnabled = !state.mutedWorkoutFriendIds.contains(targetFriend.id),
+            healthProfile = state.selectedFriendHealthProfile,
+            isLoadingProfile = state.isLoadingFriendProfile,
+            profileError = state.friendProfileError,
             onToggleWorkoutTracking = {
                 onIntent(ProfileIntent.OnToggleFriendWorkoutTracking(targetFriend.id))
             },
+            onFollow = if (!targetFriend.isFollowedByMe) {
+                {
+                    onIntent(ProfileIntent.OnToggleFollowUser(targetFriend.id))
+                    onIntent(ProfileIntent.OnSelectFriendProfile(null))
+                }
+            } else null,
             onUnfollow = if (targetFriend.isFollowedByMe) {
                 {
                     onIntent(ProfileIntent.OnToggleFollowUser(targetFriend.id))
-                    selectedFriendForProfileSheet = null
+                    onIntent(ProfileIntent.OnSelectFriendProfile(null))
                 }
             } else null,
-            onDismiss = { selectedFriendForProfileSheet = null }
+            onDismiss = { onIntent(ProfileIntent.OnSelectFriendProfile(null)) }
         )
     }
 
@@ -243,63 +251,48 @@ fun ProfileScreen(
                 }
             }
 
-            // ── HealthTrack Premium Banner (hidden until store billing is connected unless user already has active Premium) ──
-            if (!state.isGuest && (state.isPremium || onOpenPremium != null)) {
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (onOpenPremium != null) {
-                            Modifier.bounceClick().clickable(onClick = onOpenPremium)
-                        } else {
-                            Modifier
-                        }
-                    )
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // ── HealthTrack Premium Upgrade Banner (hidden for active Premium users and guests) ──
+            if (!state.isGuest && !state.isPremium && onOpenPremium != null) {
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bounceClick()
+                        .clickable(onClick = onOpenPremium)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFF59E0B).copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.WorkspacePremium,
-                            contentDescription = null,
-                            tint = Color(0xFFF59E0B),
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (state.isPremium) {
-                                str("HealthTrack Premium Aktif", "HealthTrack Premium Active")
-                            } else {
-                                str("HealthTrack Premium'a Geç", "Upgrade to HealthTrack Premium")
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (state.isPremium) {
-                                val until = state.premiumUntil?.take(10)
-                                if (until != null) str("Bitiş: $until", "Expires: $until") else str("Süresiz / Aktif Üyelik", "Lifetime / Active Membership")
-                            } else {
-                                str(
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFF59E0B).copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = str("HealthTrack Premium'a Geç", "Upgrade to HealthTrack Premium"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = str(
                                     "Günlük 3 AI analiz sınırını kaldır • Yemek, fotoğraf ve spor AI",
                                     "Remove the 3/day AI limit • Meal, photo & workout AI"
-                                )
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (onOpenPremium != null) {
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
@@ -307,7 +300,6 @@ fun ProfileScreen(
                         )
                     }
                 }
-            }
             }
 
             // ── Segmented Tab Selector ──

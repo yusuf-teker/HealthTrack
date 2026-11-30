@@ -55,6 +55,7 @@ fun FoodAiResultDto.evaluateMealHealth(): MealHealthEvaluation = MealHealthEvalu
 
 @Serializable
 data class WorkoutAiResultDto(
+    val title: String? = null,
     val summary: String,
     val caloriesBurned: Int,
     val durationMinutes: Int,
@@ -630,6 +631,19 @@ class HealthApiClient(
             body["isMuted"] ?: false
         } else {
             throw response.toHttpApiException("Spor bildirim tercihi güncellenemedi", "Could not update workout notification preference", json)
+        }
+    }
+
+    suspend fun getFriendHealthProfile(targetUserId: Int): Result<FriendHealthProfileDto> = safeApiCall {
+        val response = httpClient.get("/health/friends/$targetUserId/profile")
+        if (response.status.isSuccess()) {
+            response.body()
+        } else {
+            throw response.toHttpApiException(
+                "Arkadaş sağlık profili alınamadı",
+                "Could not load friend health profile",
+                json
+            )
         }
     }
 

@@ -9,6 +9,7 @@ import com.yusufteker.healthtrack.core.model.StoreBillingClient
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.sync.DailyMealPlanEngine
+import com.yusufteker.healthtrack.core.sync.DailyRecapBuilder
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
 import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
 import com.yusufteker.healthtrack.core.sync.GamificationManager
@@ -31,6 +32,7 @@ val coreModule = module {
     single { DailyMealPlanEngine(get()) }
     single { WidgetSnapshotBuilder(get(), get(), get()) }
     single { WeeklySummaryBuilder(get(), get()) }
+    single { DailyRecapBuilder(get(), get()) }
     single { CheckAppVersionUseCase() }
     single<StoreBillingClient> { PendingStoreBillingClient() }
 }

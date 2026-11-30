@@ -27,6 +27,13 @@ enum class SmartMealFilterType {
     HIGH_PROTEIN
 }
 
+data class CalorieLimitWarning(
+    val consumedCalories: Int,
+    val targetCalories: Int,
+    val exceededByCalories: Int,
+    val isToday: Boolean
+)
+
 data class FoodState(
     val selectedDate: String = getTodayIso(),
     val rawText: String = "",
@@ -105,7 +112,8 @@ data class FoodState(
     // ── AI Kota & Oturum ──
     val aiQuota: HealthAiQuotaDto? = null,
     val hasCustomGeminiKey: Boolean = false,
-    val isGuest: Boolean = false
+    val isGuest: Boolean = false,
+    val calorieLimitWarning: CalorieLimitWarning? = null
 )
 
 enum class FoodScanTarget {
@@ -165,7 +173,8 @@ sealed interface FoodIntent {
         val ingredients: List<CustomFoodIngredient> = emptyList(),
         val baseAmount: Double = 1.0,
         val baseUnitLabel: String = "",
-        val presetLevels: List<Double> = emptyList()
+        val presetLevels: List<Double> = emptyList(),
+        val addToTodayMeal: Boolean = true
     ) : FoodIntent
     data class OnDeleteCustomFood(val id: String) : FoodIntent
     data class OnUpdateCustomFoodMeta(
@@ -223,6 +232,7 @@ sealed interface FoodIntent {
     data object OnRegenerateDailyMealPlan : FoodIntent
     data class OnAddSuggestedMealSlot(val slot: MealSlotSuggestion) : FoodIntent
     data object OnAddEntireDailyMealPlan : FoodIntent
+    data object OnDismissCalorieLimitWarning : FoodIntent
 }
 
 sealed interface FoodEffect {

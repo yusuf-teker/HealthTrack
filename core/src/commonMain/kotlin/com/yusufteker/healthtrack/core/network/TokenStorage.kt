@@ -243,6 +243,21 @@ class TokenStorage(private val settings: Settings = Settings()) {
         return getLastSeenWeeklySummaryMonday(userId) != prevWeekMondayIso
     }
 
+    fun getLastSeenDailyRecapDate(userId: Int = getUserId()): String? {
+        if (userId == 0) return null
+        return settings.getStringOrNull("${KEY_LAST_SEEN_DAILY_RECAP_DATE}_$userId")
+    }
+
+    fun markDailyRecapSeen(todayIso: String, userId: Int = getUserId()) {
+        if (userId == 0 || todayIso.isBlank()) return
+        settings.putString("${KEY_LAST_SEEN_DAILY_RECAP_DATE}_$userId", todayIso)
+    }
+
+    fun shouldShowDailyRecapPopup(userId: Int, todayIso: String): Boolean {
+        if (!hasActiveSession() || userId == 0 || todayIso.isBlank()) return false
+        return getLastSeenDailyRecapDate(userId) != todayIso
+    }
+
     fun getLastWidgetReminderDate(): String? = settings.getStringOrNull(KEY_LAST_WIDGET_REMINDER_DATE)
     fun setLastWidgetReminderDate(dateIso: String) {
         settings.putString(KEY_LAST_WIDGET_REMINDER_DATE, dateIso)
@@ -538,6 +553,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_LAST_LOCAL_REMINDER_SENT_MS = "ht_last_local_reminder_sent_ms"
         private const val KEY_LAST_APP_ACTIVE_MS = "ht_last_app_active_ms"
         private const val KEY_LAST_SEEN_WEEKLY_SUMMARY_MONDAY = "ht_last_seen_weekly_summary_monday"
+        private const val KEY_LAST_SEEN_DAILY_RECAP_DATE = "ht_last_seen_daily_recap_date"
         private const val KEY_CUSTOM_GEMINI_API_KEY = "ht_custom_gemini_api_key"
         private const val KEY_IS_PREMIUM = "ht_is_premium"
         private const val KEY_PREMIUM_UNTIL = "ht_premium_until"

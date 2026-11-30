@@ -6,8 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency
+import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy
+import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.rememberDailyReminderNotifier
 import kotlinx.coroutines.Dispatchers
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -20,12 +24,24 @@ fun WorkoutScreenRoot(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val dailyReminderNotifier = rememberDailyReminderNotifier()
+    val tokenStorage: TokenStorage = koinInject()
 
-    LaunchedEffect(state.reminderFrequency) {
+    LaunchedEffect(state.reminderFrequency, state.allWorkouts) {
         if (state.reminderFrequency == WorkoutReminderFrequency.OFF) {
             dailyReminderNotifier.cancelEveningWorkoutReminder()
         } else {
-            dailyReminderNotifier.scheduleEveningWorkoutReminder(hour = 18, minute = 0)
+            val today = getTodayIso()
+            val hasWorkoutToday = state.allWorkouts.any {
+                it.date == today && !it.isDailySteps && !it.isDeleted
+            }
+            dailyReminderNotifier.scheduleEveningWorkoutReminder(
+                hour = tokenStorage.getWorkoutReminderHour(),
+                minute = tokenStorage.getWorkoutReminderMinute(),
+                skipToday = hasWorkoutToday,
+                minDaysDelay = SmartNotificationAntiSpamPolicy.requiredBackoffDays(
+                    tokenStorage.getIgnoredWorkoutNotificationCount()
+                )
+            )
         }
     }
 

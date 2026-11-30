@@ -149,6 +149,9 @@ fun GamificationScreen(
         PlanoraFriendProfileSheet(
             user = targetFriend,
             isWorkoutTrackingEnabled = !state.mutedWorkoutFriendIds.contains(targetFriend.id),
+            healthProfile = state.selectedFriendHealthProfile,
+            isLoadingProfile = state.isLoadingFriendProfile,
+            profileError = state.friendProfileError,
             onToggleWorkoutTracking = {
                 onIntent(GamificationIntent.OnToggleFriendWorkoutTracking(targetFriend.id))
             },

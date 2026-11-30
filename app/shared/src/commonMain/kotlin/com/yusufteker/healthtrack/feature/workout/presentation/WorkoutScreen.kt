@@ -54,6 +54,7 @@ import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
 import com.yusufteker.healthtrack.core.model.HealthPlatformStatus
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.model.displayTitle
 import com.yusufteker.healthtrack.core.utils.formatDayMonthYear
 import com.yusufteker.healthtrack.core.utils.formatDisplayDateTr
 import com.yusufteker.healthtrack.core.utils.getTodayIso
@@ -122,7 +123,21 @@ fun WorkoutScreen(
     val isSelectedToday = state.selectedDate == todayIso
     val lang = appLang()
     val markedWorkoutDates = remember(state.allWorkouts) {
-        state.allWorkouts.map { it.date }.toSet()
+        state.allWorkouts
+            .filter { !it.isDailySteps && !it.isDeleted }
+            .map { it.date }
+            .toSet()
+    }
+    var pendingManualSaveCollapse by remember { mutableStateOf(false) }
+    LaunchedEffect(state.workouts.size, state.errorMessage, state.manualCalories, state.manualDuration) {
+        if (pendingManualSaveCollapse && state.errorMessage == null &&
+            state.manualCalories.isBlank() && state.manualDuration.isBlank()
+        ) {
+            showManualFields = false
+            pendingManualSaveCollapse = false
+        } else if (pendingManualSaveCollapse && state.errorMessage != null) {
+            pendingManualSaveCollapse = false
+        }
     }
 
     val workoutAiFocusRequester = remember { FocusRequester() }
@@ -166,10 +181,11 @@ fun WorkoutScreen(
                 )
             },
             text = {
+                val displayTitle = workout.displayTitle(lang)
                 Text(
                     text = str(
-                        "\"${workout.rawText}\" (${workout.caloriesBurned} kcal) kaydını silmek istediğinize emin misiniz?",
-                        "Are you sure you want to delete \"${workout.rawText}\" (${workout.caloriesBurned} kcal)?"
+                        "\"$displayTitle\" (${workout.caloriesBurned} kcal) kaydını silmek istediğinize emin misiniz?",
+                        "Are you sure you want to delete \"$displayTitle\" (${workout.caloriesBurned} kcal)?"
                     )
                 )
             },
@@ -469,16 +485,16 @@ fun WorkoutScreen(
                     str("+ 20 dk HIIT", "+ 20 min HIIT") to str("20 dk HIIT kardiyo", "20 min HIIT cardio"),
                     str("+ 40 dk Yürüyüş", "+ 40 min Walk") to str("40 dk tempolu yürüyüş", "40 min brisk walk")
                 )
-                val recentChips = remember(state.allWorkouts) {
+                val recentChips = remember(state.allWorkouts, lang) {
                     state.allWorkouts
                         .filter { !it.isDeleted && !it.isDailySteps && it.rawText.isNotBlank() }
                         .sortedWith(compareByDescending<WorkoutLog> { it.date }.thenByDescending { it.updatedAt })
-                        .map { it.rawText.trim() }
+                        .map { it.displayTitle(lang).trim() }
                         .distinctBy { it.lowercase() }
                         .take(4)
-                        .map { raw ->
-                            val short = if (raw.length > 22) "${raw.take(22)}…" else raw
-                            "+ $short" to raw
+                        .map { clean ->
+                            val short = if (clean.length > 22) "${clean.take(22)}…" else clean
+                            "+ $short" to clean
                         }
                 }
                 val combinedChips = remember(recentChips, defaultChips) {
@@ -670,8 +686,8 @@ fun WorkoutScreen(
                         Button(
                             onClick = {
                                 dismissKeyboard()
+                                pendingManualSaveCollapse = true
                                 onIntent(WorkoutIntent.OnSaveManualClicked)
-                                showManualFields = false
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1228,9 +1244,10 @@ private fun LuxuryWorkoutItem(
                     )
                 }
 
+                val lang = appLang()
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = workout.rawText,
+                        text = workout.displayTitle(lang),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,

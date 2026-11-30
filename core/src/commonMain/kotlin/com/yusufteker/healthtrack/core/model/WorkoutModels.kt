@@ -349,6 +349,46 @@ enum class SportType(
             }
         }
 
+        fun detectAllOrdered(rawText: String): List<SportType> {
+            val lower = normalizeForSportMatch(rawText)
+            if (lower.isBlank()) return emptyList()
+
+            val orderedMatches = mutableListOf<Pair<Int, SportType>>()
+            fun recordFirst(sport: SportType, index: Int?) {
+                if (index != null && index >= 0) {
+                    orderedMatches.add(index to sport)
+                }
+            }
+            fun firstKeywordIndex(vararg keywords: String): Int? =
+                keywords.mapNotNull { kw -> lower.indexOf(kw).takeIf { it >= 0 } }.minOrNull()
+            fun firstIndex(regex: Regex? = null, vararg keywords: String): Int? {
+                val kwIdx = firstKeywordIndex(*keywords)
+                val rxIdx = regex?.find(lower)?.range?.first
+                return listOfNotNull(kwIdx, rxIdx).minOrNull()
+            }
+
+            if (matchesTennis(lower)) recordFirst(TENNIS, firstIndex(kortRegex, "tenis", "tennis", "raket", "padel", "squash", "badminton"))
+            if (matchesBasketball(lower)) recordFirst(BASKETBALL, firstIndex(potaRegex, "basketbol", "basketball", "basket"))
+            if (matchesFootball(lower)) recordFirst(FOOTBALL, firstIndex(kaleRegex, "futbol", "football", "soccer", "hali saha"))
+            if (matchesVolleyball(lower)) recordFirst(VOLLEYBALL, firstIndex(null, "voleybol", "volleyball", "plaj voleybolu", "smac"))
+            if (matchesBoxing(lower)) recordFirst(BOXING, firstIndex(null, "boks", "boxing", "kickboks", "kickbox", "mma", "muay thai", "dovus", "karate", "taekwondo", "tekvando", "judo", "gures"))
+            if (matchesRowing(lower)) recordFirst(ROWING, firstIndex(null, "kurek", "rowing", "ergometre", "ergometer"))
+            if (matchesHiit(lower)) recordFirst(HIIT, firstIndex(null, "hiit", "crossfit", "tabata", "kardiyo", "cardio", "circuit", "ip atlama", "jump rope", "burpee"))
+            if (matchesCalisthenics(lower)) recordFirst(CALISTHENICS, firstIndex(null, "kalistenik", "calisthenics", "street workout", "barfiks", "pull-up", "pullup", "sinav", "push-up", "pushup", "dips", "plank", "cimnastik", "gymnastics"))
+            if (matchesDance(lower)) recordFirst(DANCE, firstIndex(null, "dans", "dance", "zumba", "aerobik", "aerobics", "step aerobik", "salsa", "hip hop"))
+            if (matchesFitness(lower)) recordFirst(FITNESS, firstIndex(gymRegex, "fitness", "agirlik", "dambil", "dumbell", "dumbbell", "bodybuilding", "hipertrofi", "strength", "weight training", "weights", "bench", "squat", "deadlift"))
+            if (matchesRunning(lower)) recordFirst(RUNNING, firstIndex(runningStemRegex, "kosu", "running", "jogging", "treadmill", "kosu bandi", "run"))
+            if (matchesCycling(lower)) recordFirst(CYCLING, firstIndex(null, "bisiklet", "cycling", "eliptik", "elliptical", "pedal", "spin"))
+            if (matchesSwimming(lower)) recordFirst(SWIMMING, firstIndex(null, "yuzme", "swimming", "swim", "havuz"))
+            if (matchesWalking(lower)) recordFirst(WALKING, firstIndex(null, "yuruyus", "walking", "yuru", "trekking", "hiking"))
+            if (matchesYogaPilates(lower)) recordFirst(YOGA_PILATES, firstIndex(null, "yoga", "pilates", "esneme", "stretching"))
+
+            return orderedMatches
+                .sortedBy { it.first }
+                .map { it.second }
+                .distinct()
+        }
+
         fun fromWorkout(workout: WorkoutLog): SportType {
             val fromRaw = fromRawText(workout.rawText)
             if (fromRaw != OTHER) return fromRaw
@@ -425,6 +465,102 @@ data class WorkoutLog(
             id.contains("daily_steps") ||
             rawText.contains("Adım • Günlük Hareket", ignoreCase = true) ||
             rawText.contains("Steps • Daily Activity", ignoreCase = true)
+}
+
+fun WorkoutLog.displayTitle(
+    language: AppLanguage = LocalizationManager.currentLanguage
+): String {
+    if (isDailySteps) return rawText.trim()
+    return WorkoutTitleFormatter.formatDisplayTitle(
+        rawText = rawText,
+        durationMinutes = durationMinutes,
+        aiAnalysis = aiAnalysis,
+        language = language
+    )
+}
+
+object WorkoutTitleFormatter {
+    private val fillerTokens = setOf(
+        "yaptim", "gittim", "kostum", "oynadim", "calistim", "bastim", "yurudum",
+        "yuzdum", "surdum", "cektim", "ettim", "bugun", "dun", "sabah", "aksam",
+        "oglen", "gece", "biraz", "falan", "filan", "sonra", "once", "ve", "ile",
+        "salonda", "evde", "parkta", "disarida", "yaklasik", "kadar", "saat",
+        "icin", "gibi", "cok", "iyi", "guzel", "tam", "super", "harika", "ben",
+        "i", "did", "went", "played", "worked", "out", "today", "yesterday",
+        "morning", "evening", "some", "then", "about", "around", "at", "the",
+        "gym", "home", "for", "and", "with", "a", "an", "my"
+    )
+
+    private val fillerPhraseRegex = Regex(
+        """\b(yaptim|gittim|kostum|oynadim|calistim|bastim|yurudum|yuzdum|surdum|cektim|bugun|dun|biraz|falan|sonra|salonda|evde|yaklasik|kadar|i did|went|played|worked out|today|yesterday|some|then|about|around|at the gym)\b"""
+    )
+
+    fun formatDisplayTitle(
+        rawText: String,
+        durationMinutes: Int = 0,
+        aiAnalysis: String? = null,
+        language: AppLanguage = LocalizationManager.currentLanguage
+    ): String {
+        val cleanedRaw = rawText.trim().replace(Regex("""\s+"""), " ")
+        if (cleanedRaw.isBlank()) {
+            val base = trEn("Antrenman", "Workout", language)
+            return if (durationMinutes > 0) "$durationMinutes ${trEn("dk", "min", language)} $base" else base
+        }
+
+        val lowerRaw = cleanedRaw.lowercase()
+        if (lowerRaw.contains("adım • günlük hareket") || lowerRaw.contains("steps • daily activity")) {
+            return cleanedRaw
+        }
+
+        val normalized = SportType.normalizeForSportMatch(cleanedRaw)
+        val hasConversationalProse = fillerPhraseRegex.containsMatchIn(normalized)
+        val hasMultipleClauses = cleanedRaw.contains(',') || cleanedRaw.contains('.') || cleanedRaw.contains(';')
+        val isTooLong = cleanedRaw.length > 38
+        val isAllLowerMessy = cleanedRaw.length > 14 &&
+            cleanedRaw.none { it.isUpperCase() } &&
+            (cleanedRaw.count { it == ' ' } >= 2)
+
+        val isAlreadyClean = !hasConversationalProse && !hasMultipleClauses && !isTooLong && !isAllLowerMessy
+        if (isAlreadyClean) {
+            val firstChar = cleanedRaw.first()
+            return if (firstChar.isLowerCase()) {
+                firstChar.uppercaseChar() + cleanedRaw.substring(1)
+            } else {
+                cleanedRaw
+            }
+        }
+
+        val detectedSports = SportType.detectAllOrdered(cleanedRaw).ifEmpty {
+            aiAnalysis?.takeIf { it.isNotBlank() }?.let { SportType.detectAllOrdered(it) }.orEmpty()
+        }
+
+        val minUnit = trEn("dk", "min", language)
+        if (detectedSports.isNotEmpty()) {
+            val sportLabel = detectedSports.take(3).joinToString(" & ") { it.localizedTitle(language) }
+            return if (durationMinutes > 0) "$durationMinutes $minUnit $sportLabel" else sportLabel
+        }
+
+        val strippedWords = cleanedRaw
+            .split(Regex("""[\s,;]+"""))
+            .map { it.trim('.', '!', '?') }
+            .filter { token ->
+                token.isNotBlank() && SportType.normalizeForSportMatch(token) !in fillerTokens
+            }
+
+        val candidate = strippedWords.joinToString(" ").trim()
+        if (candidate.isBlank()) {
+            val fallback = trEn("Antrenman", "Workout", language)
+            return if (durationMinutes > 0) "$durationMinutes $minUnit $fallback" else fallback
+        }
+
+        val capitalized = candidate.first().uppercaseChar() + candidate.substring(1)
+        val truncated = if (capitalized.length > 38) "${capitalized.take(37).trimEnd()}…" else capitalized
+        return if (durationMinutes > 0 && !Regex("""\b\d+\s*(?:dk|dakika|min)\b""", RegexOption.IGNORE_CASE).containsMatchIn(truncated)) {
+            "$durationMinutes $minUnit $truncated"
+        } else {
+            truncated
+        }
+    }
 }
 
 @Serializable

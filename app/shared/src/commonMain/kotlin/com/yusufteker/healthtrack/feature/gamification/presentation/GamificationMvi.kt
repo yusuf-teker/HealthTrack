@@ -45,6 +45,9 @@ data class GamificationState(
     val isLoadingFollowRequests: Boolean = false,
     val pendingActionUserIds: Set<Int> = emptySet(),
     val selectedFriendProfile: FriendUserDto? = null,
+    val selectedFriendHealthProfile: FriendHealthProfileDto? = null,
+    val isLoadingFriendProfile: Boolean = false,
+    val friendProfileError: String? = null,
     val mutedWorkoutFriendIds: Set<Int> = emptySet(),
     val infoMessage: String? = null,
     val errorMessage: String? = null

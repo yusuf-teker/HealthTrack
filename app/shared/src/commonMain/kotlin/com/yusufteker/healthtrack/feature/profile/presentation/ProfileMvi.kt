@@ -6,6 +6,7 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.DeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FollowRequestItemDto
+import com.yusufteker.healthtrack.core.model.FriendHealthProfileDto
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.NutritionGoal
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
@@ -63,6 +64,10 @@ data class ProfileState(
     val isSearchingFriends: Boolean = false,
     val pendingActionUserIds: Set<Int> = emptySet(),
     val mutedWorkoutFriendIds: Set<Int> = emptySet(),
+    val selectedFriendProfile: FriendUserDto? = null,
+    val selectedFriendHealthProfile: FriendHealthProfileDto? = null,
+    val isLoadingFriendProfile: Boolean = false,
+    val friendProfileError: String? = null,
     val lastDeviceSyncSummary: String? = null,
     val infoMessage: String? = null,
     val errorMessage: String? = null
@@ -130,6 +135,7 @@ sealed interface ProfileIntent {
     data class OnToggleFollowUser(val userId: Int) : ProfileIntent
     data class OnRemoveFollower(val userId: Int) : ProfileIntent
     data class OnToggleFriendWorkoutTracking(val friendUserId: Int) : ProfileIntent
+    data class OnSelectFriendProfile(val user: FriendUserDto?) : ProfileIntent
     data class OnAcceptFollowRequest(val requestId: Int) : ProfileIntent
     data class OnRejectFollowRequest(val requestId: Int) : ProfileIntent
     data object OnDismissInfoMessage : ProfileIntent

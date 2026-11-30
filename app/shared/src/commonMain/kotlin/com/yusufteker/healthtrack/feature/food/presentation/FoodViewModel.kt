@@ -414,6 +414,7 @@ class FoodViewModel(
             is FoodIntent.OnRegenerateDailyMealPlan -> generateDailyMealPlan(force = true)
             is FoodIntent.OnAddSuggestedMealSlot -> addSuggestedMealSlot(intent.slot)
             is FoodIntent.OnAddEntireDailyMealPlan -> addEntireDailyMealPlan()
+            is FoodIntent.OnDismissCalorieLimitWarning -> _state.update { it.copy(calorieLimitWarning = null) }
         }
     }
 
@@ -642,11 +643,37 @@ class FoodViewModel(
             if (intent.makeFavorite) {
                 database.toggleFavoriteFood(userId, customId)
             }
+            if (intent.addToTodayMeal) {
+                addItem(
+                    name = newItem.name,
+                    portion = newItem.portionUnit,
+                    calories = newItem.calories,
+                    proteinG = newItem.proteinG,
+                    carbsG = newItem.carbsG,
+                    fatG = newItem.fatG,
+                    fiberG = newItem.fiberG,
+                    micronutrients = newItem.micronutrients,
+                    iconKey = newItem.iconKey
+                )
+            }
             _state.update { it.copy(isAddCustomFoodDialogOpen = false) }
-            val label = if (newItem.isMix) {
-                trEn("${newItem.name} karışımı envanterinize eklendi.", "${newItem.name} mix added to your inventory.")
-            } else {
-                trEn("${newItem.name} envanterinize eklendi.", "${newItem.name} added to your inventory.")
+            val label = when {
+                intent.addToTodayMeal && newItem.isMix -> trEn(
+                    "${newItem.name} envantere ve öğünlerine eklendi.",
+                    "${newItem.name} saved to inventory and added to meals."
+                )
+                intent.addToTodayMeal -> trEn(
+                    "${newItem.name} envantere ve öğünlerine eklendi.",
+                    "${newItem.name} saved to inventory and added to meals."
+                )
+                newItem.isMix -> trEn(
+                    "${newItem.name} karışımı envanterinize eklendi.",
+                    "${newItem.name} mix added to your inventory."
+                )
+                else -> trEn(
+                    "${newItem.name} envanterinize eklendi.",
+                    "${newItem.name} added to your inventory."
+                )
             }
             _effects.send(FoodEffect.ShowToast(label))
         }
@@ -924,6 +951,7 @@ class FoodViewModel(
 
         viewModelScope.launch {
             try {
+                val previousCalories = _state.value.totalCalories
                 val baseItems = existingLog?.items?.takeIf { it.isNotEmpty() } ?: _state.value.items
                 val incomingItems = aiResult.items.map { item ->
                     if (item.id.isBlank()) item.copy(id = Uuid.random().toString()) else item
@@ -968,6 +996,7 @@ class FoodViewModel(
                         )
                     )
                 }
+                checkCalorieLimitExceeded(previousCalories = previousCalories, newCalories = totalCals)
                 updateSmartMealsAndSynergy()
                 launch { syncEngine.sync() }
             } catch (e: Exception) {
@@ -1027,6 +1056,7 @@ class FoodViewModel(
         micronutrients: List<Micronutrient> = emptyList(),
         iconKey: String? = null
     ) {
+        val previousCalories = _state.value.totalCalories
         val newItem = FoodItem(
             id = Uuid.random().toString(),
             name = name.trim(),
@@ -1041,12 +1071,15 @@ class FoodViewModel(
         )
         val currentItems = mergeDuplicateFoodItems(listOf(newItem) + _state.value.items)
         updateItemsInDb(currentItems)
+        checkCalorieLimitExceeded(previousCalories = previousCalories, newCalories = currentItems.sumOf { it.calories })
     }
 
     private fun quickRepeatFoodItem(item: FoodItem) {
+        val previousCalories = _state.value.totalCalories
         val cloned = item.copy(id = Uuid.random().toString())
         val currentItems = mergeDuplicateFoodItems(listOf(cloned) + _state.value.items)
         updateItemsInDb(currentItems)
+        checkCalorieLimitExceeded(previousCalories = previousCalories, newCalories = currentItems.sumOf { it.calories })
         val msg = trEn(
             "✓ ${item.name} (${item.calories} kcal) • AI kotasız eklendi",
             "✓ ${item.name} (${item.calories} kcal) • Added without AI quota"
@@ -1074,6 +1107,7 @@ class FoodViewModel(
 
     private fun addMultipleItems(itemsToAdd: List<FoodItem>, summaryNote: String? = null) {
         if (itemsToAdd.isEmpty()) return
+        val previousCalories = _state.value.totalCalories
         val normalized = itemsToAdd.map { item ->
             if (item.id.isBlank()) item.copy(id = Uuid.random().toString()) else item
         }
@@ -1081,6 +1115,24 @@ class FoodViewModel(
         updateItemsInDb(currentItems)
         if (!summaryNote.isNullOrBlank()) {
             _state.update { it.copy(infoMessage = summaryNote) }
+        }
+        checkCalorieLimitExceeded(previousCalories = previousCalories, newCalories = currentItems.sumOf { it.calories })
+    }
+
+    private fun checkCalorieLimitExceeded(previousCalories: Int, newCalories: Int) {
+        val current = _state.value
+        val target = current.nutritionGoal.calories
+        if (target > 0 && newCalories > target && newCalories > previousCalories) {
+            _state.update {
+                it.copy(
+                    calorieLimitWarning = CalorieLimitWarning(
+                        consumedCalories = newCalories,
+                        targetCalories = target,
+                        exceededByCalories = newCalories - target,
+                        isToday = current.selectedDate == getTodayIso()
+                    )
+                )
+            }
         }
     }
 
@@ -1385,7 +1437,10 @@ class FoodViewModel(
         workoutObservationJob?.cancel()
         workoutObservationJob = viewModelScope.launch {
             database.observeWorkouts(userId, date).collect { workouts ->
-                val totalBurned = workouts.filter { !it.isDeleted }.sumOf { it.caloriesBurned }
+                val activeWorkouts = workouts.filter { !it.isDeleted }
+                val explicitWorkouts = activeWorkouts.filter { !it.isDailySteps }
+                val stepLog = activeWorkouts.firstOrNull { it.isDailySteps }
+                val totalBurned = WorkoutTelemetryHelper.calculateEffectiveDailyBurn(explicitWorkouts, stepLog)
                 val extraWater = (totalBurned / 200) * 350
                 val dynamicTarget = (2500 + extraWater).coerceIn(2000, 4500)
                 _state.update { it.copy(burnedCalories = totalBurned, dynamicWaterTargetMl = dynamicTarget) }

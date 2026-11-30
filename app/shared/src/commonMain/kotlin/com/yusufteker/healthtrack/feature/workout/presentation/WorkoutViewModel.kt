@@ -11,6 +11,7 @@ import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.model.WorkoutTelemetryHelper
+import com.yusufteker.healthtrack.core.model.WorkoutTitleFormatter
 import com.yusufteker.healthtrack.core.model.toDeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.network.AiQuotaExceededException
 import com.yusufteker.healthtrack.core.network.HealthApiClient
@@ -70,6 +71,12 @@ class WorkoutViewModel(
                         observeWeight(session.userId)
                         refreshAiQuota()
                         syncHuaweiSilentlyIfConnected()
+                    } else {
+                        workoutObservationJob?.cancel()
+                        allWorkoutsObservationJob?.cancel()
+                        foodObservationJob?.cancel()
+                        weightObservationJob?.cancel()
+                        _state.value = WorkoutState()
                     }
                 }
         }
@@ -112,10 +119,10 @@ class WorkoutViewModel(
                 _state.update { current ->
                     current.copy(
                         rawText = intent.text,
-                        selectedSport = if (detected.isNotEmpty()) {
-                            SportType.fromRawText(intent.text)
-                        } else {
-                            current.selectedSport
+                        selectedSport = when {
+                            intent.text.isBlank() -> null
+                            detected.isNotEmpty() -> SportType.fromRawText(intent.text)
+                            else -> current.selectedSport
                         }
                     )
                 }
@@ -303,11 +310,17 @@ class WorkoutViewModel(
             val result = apiClient.analyzeWorkout(rawText, weight, date)
             result.onSuccess { aiResult ->
                 val now = currentTime()
+                val cleanTitle = aiResult.title?.trim()?.takeIf { it.isNotBlank() }
+                    ?: WorkoutTitleFormatter.formatDisplayTitle(
+                        rawText = rawText,
+                        durationMinutes = aiResult.durationMinutes,
+                        aiAnalysis = aiResult.summary
+                    )
                 val workout = WorkoutLog(
                     id = Uuid.random().toString(),
                     userId = userId,
                     date = date,
-                    rawText = rawText,
+                    rawText = cleanTitle,
                     caloriesBurned = aiResult.caloriesBurned,
                     durationMinutes = aiResult.durationMinutes,
                     targetCalories = _state.value.targetCalories,
@@ -328,6 +341,8 @@ class WorkoutViewModel(
                     it.copy(
                         isCalculatingAi = false,
                         rawText = "",
+                        manualCalories = "",
+                        manualDuration = "",
                         selectedSport = null,
                         infoMessage = trEn(
                             "AI ile spor analizi tamamlandı: ${aiResult.caloriesBurned} kcal yakıldı.",
@@ -438,11 +453,16 @@ class WorkoutViewModel(
 
         viewModelScope.launch {
             val now = currentTime()
+            val cleanTitle = if (rawText.isNotBlank()) {
+                WorkoutTitleFormatter.formatDisplayTitle(rawText = rawText, durationMinutes = dur)
+            } else {
+                trEn("Egzersiz ($cal kcal)", "Workout ($cal kcal)")
+            }
             val workout = WorkoutLog(
                 id = Uuid.random().toString(),
                 userId = userId,
                 date = date,
-                rawText = if (rawText.isNotBlank()) rawText else trEn("Egzersiz ($cal kcal)", "Workout ($cal kcal)"),
+                rawText = cleanTitle,
                 caloriesBurned = cal,
                 durationMinutes = dur,
                 targetCalories = snapshot.targetCalories,
@@ -463,11 +483,12 @@ class WorkoutViewModel(
                     rawText = "",
                     manualCalories = "",
                     manualDuration = "",
-                    selectedSport = null
+                    selectedSport = null,
+                    infoMessage = trEn(
+                        "Egzersiz kaydedildi: $cal kcal yakıldı.",
+                        "Workout saved: $cal kcal burned."
+                    )
                 )
-            }
-            if (date != com.yusufteker.healthtrack.core.utils.getTodayIso()) {
-                _effects.send(WorkoutEffect.ShowToast(trEn("Egzersiz kaydedildi.", "Workout saved.")))
             }
             launch { syncEngine.sync() }
         }

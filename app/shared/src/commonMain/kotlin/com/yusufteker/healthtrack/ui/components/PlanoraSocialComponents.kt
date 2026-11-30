@@ -1,9 +1,12 @@
 package com.yusufteker.healthtrack.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +37,9 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -72,8 +78,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -81,14 +92,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.model.FollowRequestItemDto
+import com.yusufteker.healthtrack.core.model.FriendHealthProfileDto
 import com.yusufteker.healthtrack.core.model.FriendUserDto
+import com.yusufteker.healthtrack.core.model.FriendWeightPointDto
+import com.yusufteker.healthtrack.core.model.SportType
+import com.yusufteker.healthtrack.core.model.WorkoutTitleFormatter
 import com.yusufteker.healthtrack.core.utils.CapturedPhoto
+import com.yusufteker.healthtrack.core.utils.formatDayMonthYear
 import com.yusufteker.healthtrack.core.utils.rememberCameraPhotoLauncher
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.math.round
 
 /**
  * Planora 1:1 Profile Hero Card with centered 96dp avatar, photo viewer/upload,
@@ -1352,13 +1370,17 @@ private fun SocialEmptyState(
 
 /**
  * Friend Profile Details Sheet
- * Shows friend avatar, name, username, follow status, and Workout Tracking & Notification toggle.
+ * Shows friend avatar, name, username, follow status, weight summary, weekly & recent workouts,
+ * and Workout Tracking & Notification toggle.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlanoraFriendProfileSheet(
     user: FriendUserDto,
     isWorkoutTrackingEnabled: Boolean,
+    healthProfile: FriendHealthProfileDto? = null,
+    isLoadingProfile: Boolean = false,
+    profileError: String? = null,
     onToggleWorkoutTracking: () -> Unit,
     onFollow: (() -> Unit)? = null,
     onUnfollow: (() -> Unit)? = null,
@@ -1372,183 +1394,634 @@ fun PlanoraFriendProfileSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        PlanoraFriendProfileSheetContent(
+            user = user,
+            isWorkoutTrackingEnabled = isWorkoutTrackingEnabled,
+            healthProfile = healthProfile,
+            isLoadingProfile = isLoadingProfile,
+            profileError = profileError,
+            onToggleWorkoutTracking = onToggleWorkoutTracking,
+            onFollow = onFollow,
+            onUnfollow = onUnfollow,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@Composable
+fun PlanoraFriendProfileSheetContent(
+    user: FriendUserDto,
+    isWorkoutTrackingEnabled: Boolean,
+    healthProfile: FriendHealthProfileDto? = null,
+    isLoadingProfile: Boolean = false,
+    profileError: String? = null,
+    onToggleWorkoutTracking: () -> Unit,
+    onFollow: (() -> Unit)? = null,
+    onUnfollow: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lang = LocalizationManager.currentLanguage
+    val canViewHealthDetails = user.isFollowedByMe || (healthProfile?.isFriend == true)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header / Close
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
         ) {
-            // Header / Close
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = str("Kapat", "Close"))
-                }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = str("Kapat", "Close"))
             }
+        }
 
-            // Big Avatar with Luxury Gradient Border
-            Box(
-                modifier = Modifier
-                    .size(86.dp)
-                    .clip(CircleShape)
-                    .border(
-                        width = 2.5.dp,
-                        brush = Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.secondary
-                            )
-                        ),
-                        shape = CircleShape
+        // Big Avatar with Luxury Gradient Border
+        Box(
+            modifier = Modifier
+                .size(86.dp)
+                .clip(CircleShape)
+                .border(
+                    width = 2.5.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.secondary
+                        )
                     ),
-                contentAlignment = Alignment.Center
-            ) {
-                AvatarImage(
-                    profileImageUrl = user.profileImageUrl,
-                    fallbackInitial = user.name.firstOrNull()?.uppercase() ?: "?",
-                    modifier = Modifier.fillMaxSize(),
-                    textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black)
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            AvatarImage(
+                profileImageUrl = user.profileImageUrl,
+                fallbackInitial = user.name.firstOrNull()?.uppercase() ?: "?",
+                modifier = Modifier.fillMaxSize(),
+                textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black)
+            )
+        }
+
+        // Name & Username
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = user.name,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            if (user.username.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "@${user.username}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
 
-            // Name & Username
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = user.name,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-                if (user.username.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
+        // Follow Status Badge
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = if (user.isFollowedByMe) HealthColors.PrimaryGlow.copy(alpha = 0.16f)
+            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            border = BorderStroke(
+                1.dp,
+                if (user.isFollowedByMe) HealthColors.PrimaryGlow.copy(alpha = 0.4f)
+                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+            )
+        ) {
+            Text(
+                text = if (user.isFollowedByMe) str("Takip Ediliyor", "Following")
+                else if (canViewHealthDetails) str("Takipçin", "Follows You")
+                else str("Takip Edilmiyor", "Not Following"),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = if (user.isFollowedByMe) HealthColors.PrimaryGlow else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+            )
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+            modifier = Modifier.padding(vertical = 2.dp)
+        )
+
+        if (isLoadingProfile) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.2.dp)
                     Text(
-                        text = "@${user.username}",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = str(
+                            "Etkinlik ve kilo verileri yükleniyor...",
+                            "Loading workouts and weight data..."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-
-            // Follow Status Badge
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = if (user.isFollowedByMe) HealthColors.PrimaryGlow.copy(alpha = 0.16f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                border = BorderStroke(
-                    1.dp,
-                    if (user.isFollowedByMe) HealthColors.PrimaryGlow.copy(alpha = 0.4f)
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                )
+        } else if (!profileError.isNullOrBlank()) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Text(
-                    text = if (user.isFollowedByMe) str("Takip Ediliyor", "Following")
-                    else str("Takip Edilmiyor", "Not Following"),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (user.isFollowedByMe) HealthColors.PrimaryGlow else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                    text = profileError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(16.dp)
                 )
             }
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-
-            if (user.isFollowedByMe) {
-                // ── SPOR TAKİBİ & BİLDİRİM KARTI (Workout Tracking & Notification Card) ──
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp)
+        } else if (canViewHealthDetails && healthProfile != null) {
+            // 1. Kilo Özeti Kartı
+            val weightSummary = healthProfile.weightSummary
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isWorkoutTrackingEnabled) HealthColors.PrimaryGlow.copy(alpha = 0.18f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                ),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = if (isWorkoutTrackingEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
-                                contentDescription = null,
-                                tint = if (isWorkoutTrackingEnabled) HealthColors.PrimaryGlow else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
-                            )
+                                Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(HealthColors.TertiaryVariant.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MonitorWeight,
+                                    contentDescription = null,
+                                    tint = HealthColors.TertiaryVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = str("Kilo Durumu", "Weight Snapshot"),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val latestDateStr = weightSummary?.latestWeightDate
+                                if (!latestDateStr.isNullOrBlank()) {
+                                    Text(
+                                        text = str(
+                                            "Son ölçüm: ${formatDayMonthYear(latestDateStr, lang)}",
+                                            "Last weighed: ${formatDayMonthYear(latestDateStr, lang)}"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = str("Spor Takibi & Bildirimleri", "Workout Tracking & Alerts"),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (isWorkoutTrackingEnabled) {
-                                    str(
-                                        "Arkadaşın antrenman yaptığında anlık bildirim alırsın ve sporunu takip edersin.",
-                                        "Receive instant alerts and track friend's workout activities."
-                                    )
-                                } else {
-                                    str(
-                                        "Spor bildirimleri sessize alındı. Antrenman yaptığında sana bildirim gelmez.",
-                                        "Workout notifications muted. You won't receive alerts from this friend."
-                                    )
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        val change30d = weightSummary?.changeLast30DaysKg
+                        if (change30d != null) {
+                            val delta = round(change30d * 10.0) / 10.0
+                            val deltaColor = when {
+                                delta < 0 -> HealthColors.NutrientFiber
+                                delta > 0 -> HealthColors.TertiaryVariant
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+                            val deltaLabel = when {
+                                delta > 0 -> "+$delta kg (30g)"
+                                delta < 0 -> "$delta kg (30g)"
+                                else -> str("Sabit (30g)", "Steady (30d)")
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = deltaColor.copy(alpha = 0.15f)
+                            ) {
+                                Text(
+                                    text = deltaLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = deltaColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    val latestKg = weightSummary?.latestWeightKg
+                    if (latestKg != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = "${round(latestKg * 10.0) / 10.0}",
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "kg",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 3.dp)
+                                )
+                            }
+
+                            val targetKg = weightSummary.targetWeightKg
+                            if (targetKg != null) {
+                                Text(
+                                    text = str(
+                                        "Hedef: ${round(targetKg * 10.0) / 10.0} kg",
+                                        "Goal: ${round(targetKg * 10.0) / 10.0} kg"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
 
-                        Switch(
-                            checked = isWorkoutTrackingEnabled,
-                            onCheckedChange = { onToggleWorkoutTracking() },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                        if (weightSummary.recentWeights.size >= 2) {
+                            FriendWeightSparkline(
+                                points = weightSummary.recentWeights,
+                                lineColor = HealthColors.TertiaryVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
                             )
+                        }
+                    } else {
+                        Text(
+                            text = str("Henüz kilo kaydı bulunmuyor.", "No weight entries logged yet."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+            }
 
-                if (onUnfollow != null) {
-                    OutlinedButton(
-                        onClick = onUnfollow,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(46.dp)
+            // 2. Haftalık Spor Özeti (3 mini stat kartı)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FriendStatMiniCard(
+                    label = str("Seri", "Streak"),
+                    value = str("${healthProfile.streakDays} gün", "${healthProfile.streakDays}d"),
+                    accent = HealthColors.TertiaryVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                FriendStatMiniCard(
+                    label = str("7 Gün Spor", "7d Workouts"),
+                    value = "${healthProfile.weeklyWorkoutCount}",
+                    accent = HealthColors.PrimaryGlow,
+                    modifier = Modifier.weight(1f)
+                )
+                FriendStatMiniCard(
+                    label = str("Yakılan", "Burned"),
+                    value = "${healthProfile.weeklyCaloriesBurned} kcal",
+                    accent = HealthColors.NutrientFiber,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // 3. Son Antrenman Aktiviteleri
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(str("Takipten Çıkar", "Unfollow Friend"), fontWeight = FontWeight.SemiBold)
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(HealthColors.PrimaryGlow.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FitnessCenter,
+                                contentDescription = null,
+                                tint = HealthColors.PrimaryGlow,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Text(
+                            text = str("Son Aktiviteler", "Recent Workouts"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    if (healthProfile.recentActivities.isEmpty()) {
+                        Text(
+                            text = str(
+                                "Son zamanlarda kayıtlı spor etkinliği yok.",
+                                "No recent workouts logged yet."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        healthProfile.recentActivities.take(5).forEachIndexed { index, activity ->
+                            val sport = SportType.fromWire(activity.sportType) ?: SportType.OTHER
+                            val sportAccent = sport.accentColor()
+                            val cleanTitle = WorkoutTitleFormatter.formatDisplayTitle(
+                                rawText = activity.rawText,
+                                durationMinutes = activity.durationMinutes,
+                                language = lang
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(sportAccent.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = sport.iconVector(),
+                                        contentDescription = null,
+                                        tint = sportAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = cleanTitle,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val metaParts = buildList {
+                                        add(formatDayMonthYear(activity.date, lang))
+                                        if (activity.durationMinutes > 0) {
+                                            add(str("${activity.durationMinutes} dk", "${activity.durationMinutes} min"))
+                                        }
+                                    }
+                                    Text(
+                                        text = metaParts.joinToString(" • "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (activity.caloriesBurned > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = sportAccent.copy(alpha = 0.14f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                                contentDescription = null,
+                                                tint = sportAccent,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = "${activity.caloriesBurned} kcal",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = sportAccent
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (index < healthProfile.recentActivities.take(5).lastIndex) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f)
+                                )
+                            }
+                        }
                     }
                 }
-            } else if (onFollow != null) {
-                Button(
-                    onClick = onFollow,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(46.dp)
+            }
+        }
+
+        if (user.isFollowedByMe) {
+            // ── SPOR TAKİBİ & BİLDİRİM KARTI (Workout Tracking & Notification Card) ──
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text(str("Takip Et", "Follow"), fontWeight = FontWeight.SemiBold)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isWorkoutTrackingEnabled) HealthColors.PrimaryGlow.copy(alpha = 0.18f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isWorkoutTrackingEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
+                            contentDescription = null,
+                            tint = if (isWorkoutTrackingEnabled) HealthColors.PrimaryGlow else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = str("Spor Takibi & Bildirimleri", "Workout Tracking & Alerts"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (isWorkoutTrackingEnabled) {
+                                str(
+                                    "Arkadaşın antrenman yaptığında anlık bildirim alırsın ve sporunu takip edersin.",
+                                    "Receive instant alerts and track friend's workout activities."
+                                )
+                            } else {
+                                str(
+                                    "Spor bildirimleri sessize alındı. Antrenman yaptığında sana bildirim gelmez.",
+                                    "Workout notifications muted. You won't receive alerts from this friend."
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Switch(
+                        checked = isWorkoutTrackingEnabled,
+                        onCheckedChange = { onToggleWorkoutTracking() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.primary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            if (onUnfollow != null) {
+                OutlinedButton(
+                    onClick = onUnfollow,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                ) {
+                    Text(str("Takipten Çıkar", "Unfollow Friend"), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        } else if (onFollow != null) {
+            Button(
+                onClick = onFollow,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(46.dp)
+            ) {
+                Text(str("Takip Et", "Follow"), fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun FriendStatMiniCard(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    GlassCard(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun FriendWeightSparkline(
+    points: List<FriendWeightPointDto>,
+    lineColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        if (points.size < 2) return@Canvas
+        val minVal = points.minOf { it.weightKg }
+        val maxVal = points.maxOf { it.weightKg }
+        val range = (maxVal - minVal).coerceAtLeast(0.5)
+        val padH = 6.dp.toPx()
+        val padV = 6.dp.toPx()
+        val usableW = (size.width - padH * 2f).coerceAtLeast(1f)
+        val usableH = (size.height - padV * 2f).coerceAtLeast(1f)
+
+        val coords = points.mapIndexed { idx, pt ->
+            val x = padH + (idx.toFloat() / (points.size - 1).toFloat()) * usableW
+            val normY = ((pt.weightKg - minVal) / range).toFloat()
+            val y = padV + (1f - normY) * usableH
+            Offset(x, y)
+        }
+
+        val linePath = Path().apply {
+            coords.forEachIndexed { idx, offset ->
+                if (idx == 0) moveTo(offset.x, offset.y)
+                else {
+                    val prev = coords[idx - 1]
+                    val midX = (prev.x + offset.x) / 2f
+                    cubicTo(midX, prev.y, midX, offset.y, offset.x, offset.y)
+                }
+            }
+        }
+
+        drawPath(
+            path = linePath,
+            color = lineColor,
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+
+        coords.lastOrNull()?.let { lastPt ->
+            drawCircle(
+                color = lineColor.copy(alpha = 0.25f),
+                radius = 6.dp.toPx(),
+                center = lastPt
+            )
+            drawCircle(
+                color = lineColor,
+                radius = 3.2.dp.toPx(),
+                center = lastPt
+            )
         }
     }
 }

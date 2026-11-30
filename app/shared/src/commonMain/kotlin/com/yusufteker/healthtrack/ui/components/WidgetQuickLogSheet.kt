@@ -67,6 +67,7 @@ import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WeightEntry
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.model.WorkoutTitleFormatter
 import com.yusufteker.healthtrack.core.network.AiQuotaExceededException
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
@@ -280,11 +281,17 @@ fun WidgetQuickLogSheetOverlay(
         result.fold(
             onSuccess = { aiResult ->
                 val now = currentTimeMillis()
+                val cleanTitle = aiResult.title?.trim()?.takeIf { it.isNotBlank() }
+                    ?: WorkoutTitleFormatter.formatDisplayTitle(
+                        rawText = rawText,
+                        durationMinutes = aiResult.durationMinutes,
+                        aiAnalysis = aiResult.summary
+                    )
                 val log = WorkoutLog(
                     id = "widget_workout_${userId}_${now}",
                     userId = userId,
                     date = today,
-                    rawText = rawText,
+                    rawText = cleanTitle,
                     caloriesBurned = aiResult.caloriesBurned.coerceAtLeast(0),
                     durationMinutes = aiResult.durationMinutes.coerceAtLeast(0),
                     aiAnalysis = aiResult.summary,

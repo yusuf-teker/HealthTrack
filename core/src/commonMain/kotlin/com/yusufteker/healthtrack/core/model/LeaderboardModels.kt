@@ -144,3 +144,40 @@ fun LeaderboardEntryDto.toFriendUserDto(): FriendUserDto = FriendUserDto(
     isPremium = isPremium
 )
 
+@Serializable
+data class FriendWorkoutActivityDto(
+    val id: String,
+    val date: String,
+    val rawText: String,
+    val sportType: String,
+    val caloriesBurned: Int = 0,
+    val durationMinutes: Int = 0
+)
+
+@Serializable
+data class FriendWeightPointDto(
+    val date: String,
+    val weightKg: Double
+)
+
+@Serializable
+data class FriendWeightSummaryDto(
+    val latestWeightKg: Double? = null,
+    val latestWeightDate: String? = null,
+    val targetWeightKg: Double? = null,
+    val changeLast30DaysKg: Double? = null,
+    val recentWeights: List<FriendWeightPointDto> = emptyList()
+)
+
+@Serializable
+data class FriendHealthProfileDto(
+    val userId: Int,
+    val isFriend: Boolean = false,
+    val weightSummary: FriendWeightSummaryDto? = null,
+    val weeklyWorkoutCount: Int = 0,
+    val weeklyCaloriesBurned: Int = 0,
+    val weeklyDurationMinutes: Int = 0,
+    val streakDays: Int = 0,
+    val recentActivities: List<FriendWorkoutActivityDto> = emptyList()
+)
+

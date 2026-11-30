@@ -264,7 +264,7 @@ fun AddCustomFoodDialogPreviewDark() {
     HealthTrackTheme(darkTheme = true) {
         AddCustomFoodDialog(
             onDismiss = {},
-            onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
+            onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
         )
     }
 }
@@ -275,7 +275,7 @@ fun AddCustomFoodDialogPreviewLight() {
     HealthTrackTheme(darkTheme = false) {
         AddCustomFoodDialog(
             onDismiss = {},
-            onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
+            onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
         )
     }
 }
