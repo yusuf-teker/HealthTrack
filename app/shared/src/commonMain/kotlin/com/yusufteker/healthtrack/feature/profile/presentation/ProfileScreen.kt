@@ -124,22 +124,23 @@ fun ProfileScreen(
 
     if (state.selectedFriendProfile != null) {
         val targetFriend = state.selectedFriendProfile
+        val isTargetFollowing = state.selectedFriendHealthProfile?.isFollowedByMe ?: targetFriend.isFollowedByMe
         PlanoraFriendProfileSheet(
             user = targetFriend,
             isWorkoutTrackingEnabled = !state.mutedWorkoutFriendIds.contains(targetFriend.id),
             healthProfile = state.selectedFriendHealthProfile,
             isLoadingProfile = state.isLoadingFriendProfile,
             profileError = state.friendProfileError,
+            isFollowActionPending = state.pendingActionUserIds.contains(targetFriend.id),
             onToggleWorkoutTracking = {
                 onIntent(ProfileIntent.OnToggleFriendWorkoutTracking(targetFriend.id))
             },
-            onFollow = if (!targetFriend.isFollowedByMe) {
+            onFollow = if (!isTargetFollowing) {
                 {
                     onIntent(ProfileIntent.OnToggleFollowUser(targetFriend.id))
-                    onIntent(ProfileIntent.OnSelectFriendProfile(null))
                 }
             } else null,
-            onUnfollow = if (targetFriend.isFollowedByMe) {
+            onUnfollow = if (isTargetFollowing) {
                 {
                     onIntent(ProfileIntent.OnToggleFollowUser(targetFriend.id))
                     onIntent(ProfileIntent.OnSelectFriendProfile(null))

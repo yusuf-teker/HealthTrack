@@ -103,7 +103,8 @@ class WidgetSnapshotBuilder(
             fitnessGoal = fitnessGoal,
             latestWeightKg = latestWeight,
             todayIso = todayIso,
-            hasConnectedDevice = tokenStorage.hasConnectedDevice()
+            hasConnectedDevice = tokenStorage.hasConnectedDevice(),
+            friendsCount = tokenStorage.getFriendsCount(userId)
         )
 
         return WidgetTelemetrySnapshot(

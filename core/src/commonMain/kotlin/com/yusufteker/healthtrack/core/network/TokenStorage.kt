@@ -30,6 +30,9 @@ class TokenStorage(private val settings: Settings = Settings()) {
     private val _isHuaweiConnectedFlow = MutableStateFlow(isHuaweiConnected())
     val isHuaweiConnectedFlow: StateFlow<Boolean> = _isHuaweiConnectedFlow.asStateFlow()
 
+    private val _friendsCountFlow = MutableStateFlow(getFriendsCount())
+    val friendsCountFlow: StateFlow<Int> = _friendsCountFlow.asStateFlow()
+
     @OptIn(ExperimentalTime::class)
     fun isPremium(): Boolean {
         if (!settings.getBoolean(KEY_IS_PREMIUM, false)) return false
@@ -318,6 +321,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
         settings.putString(KEY_USERNAME, "guest")
         _isPremiumFlow.value = false
         _premiumUntilFlow.value = null
+        _friendsCountFlow.value = 0
 
         _sessionFlow.value = UserSession(
             userId = UserSession.GUEST_USER_ID,
@@ -401,6 +405,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
             isLoggedIn = true,
             isGuest = false
         )
+        _friendsCountFlow.value = getFriendsCount(userId)
     }
 
     fun getAvatarId(): String? = settings.getStringOrNull(KEY_AVATAR_ID)
@@ -462,6 +467,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
         clearUserScopedPreferences()
         _isPremiumFlow.value = false
         _premiumUntilFlow.value = null
+        _friendsCountFlow.value = 0
 
         _sessionFlow.value = UserSession(
             userId = 0,
@@ -576,6 +582,21 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_HIDDEN_FREQUENT_FOODS = "ht_hidden_frequent_foods"
         private const val KEY_EXCLUDED_FOOD_INGREDIENTS = "ht_excluded_food_ingredients"
         private const val KEY_FAVORITE_FOOD_INGREDIENTS = "ht_favorite_food_ingredients"
+        const val KEY_SOCIAL_FRIENDS_COUNT_PREFIX = "ht_social_friends_count"
+    }
+
+    fun getFriendsCount(userId: Int = getUserId()): Int {
+        if (userId <= 0) return 0
+        return settings.getInt("${KEY_SOCIAL_FRIENDS_COUNT_PREFIX}_$userId", 0).coerceAtLeast(0)
+    }
+
+    fun setFriendsCount(count: Int, userId: Int = getUserId()) {
+        if (userId <= 0) return
+        val normalized = count.coerceAtLeast(0)
+        settings.putInt("${KEY_SOCIAL_FRIENDS_COUNT_PREFIX}_$userId", normalized)
+        if (userId == getUserId()) {
+            _friendsCountFlow.value = normalized
+        }
     }
 
     fun isAutoDeviceSyncEnabled(): Boolean = settings.getBoolean(KEY_AUTO_DEVICE_SYNC_ENABLED, true)

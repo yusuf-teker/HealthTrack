@@ -28,7 +28,8 @@ object GamificationEngine {
         fitnessGoal: FitnessGoal = nutritionGoal.parsedFitnessGoal,
         latestWeightKg: Double? = null,
         todayIso: String = getTodayIso(),
-        hasConnectedDevice: Boolean = false
+        hasConnectedDevice: Boolean = false,
+        friendsCount: Int = 0
     ): GamificationSummary {
         val activeFoods = foods.filter { !it.isDeleted && it.totalCalories > 0 }
         // Exclude passive daily step entries synced from Health Connect / Apple Health so
@@ -177,7 +178,8 @@ object GamificationEngine {
             achievement(BadgeId.SPORT_CALISTHENICS, sportCounts[SportType.CALISTHENICS] ?: 0),
             achievement(BadgeId.SPORT_DANCE, sportCounts[SportType.DANCE] ?: 0),
             achievement(BadgeId.SCALE_TRACKER, activeWeights.size),
-            achievement(BadgeId.DEVICE_BRIDGE, if (hasConnectedDevice) 1 else 0)
+            achievement(BadgeId.DEVICE_BRIDGE, if (hasConnectedDevice) 1 else 0),
+            achievement(BadgeId.SOCIAL_POPULARITY, friendsCount.coerceAtLeast(0))
         )
 
         // Today stats & Bio-Score (0..100)

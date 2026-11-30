@@ -63,6 +63,7 @@ data class LeaderboardEntryDto(
     val isPremium: Boolean = false,
     val isCurrentUser: Boolean = false,
     val isFollowedByMe: Boolean = false,
+    val followRequestStatus: String? = null,
     val score: Int = 0,
     val primaryValueLabel: String = "",
     val secondaryLabel: String = "",
@@ -141,6 +142,7 @@ fun LeaderboardEntryDto.toFriendUserDto(): FriendUserDto = FriendUserDto(
     avatarId = avatarId,
     profileImageUrl = profileImageUrl,
     isFollowedByMe = isFollowedByMe,
+    followRequestStatus = followRequestStatus,
     isPremium = isPremium
 )
 
@@ -173,6 +175,8 @@ data class FriendWeightSummaryDto(
 data class FriendHealthProfileDto(
     val userId: Int,
     val isFriend: Boolean = false,
+    val isFollowedByMe: Boolean = false,
+    val followRequestStatus: String? = null,
     val weightSummary: FriendWeightSummaryDto? = null,
     val weeklyWorkoutCount: Int = 0,
     val weeklyCaloriesBurned: Int = 0,

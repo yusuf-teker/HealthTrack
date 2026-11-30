@@ -40,6 +40,7 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.CheckAppVersionUseCase
 import com.yusufteker.healthtrack.core.model.DeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.model.DeviceWeightRecord
+import com.yusufteker.healthtrack.core.model.FriendActivityType
 import com.yusufteker.healthtrack.core.model.GamificationSummary
 import com.yusufteker.healthtrack.core.model.HealthReminderType
 import com.yusufteker.healthtrack.core.model.PushTokenBus
@@ -213,6 +214,7 @@ private fun AppContent(initialTab: HealthTab) {
             val activeCelebration by gamificationManager.currentCelebration.collectAsState()
             val activeMotivationalToast by gamificationManager.currentMotivationalToast.collectAsState()
             val activeFriendBanner by friendActivityMonitor.currentBanner.collectAsState()
+            val pendingFollowRequestsCount by friendActivityMonitor.pendingFollowRequestsCount.collectAsState()
             val observedPushToken by PushTokenBus.tokenFlow.collectAsState()
 
             var updateStatus by remember { mutableStateOf<UpdateStatus>(UpdateStatus.UpToDate) }
@@ -1168,16 +1170,29 @@ private fun AppContent(initialTab: HealthTab) {
                                             )
                                         }
                                     }
-                                    // Profil Butonu
+                                    // Profil Butonu (Bekleyen arkadaşlık isteği varsa rozetle gösterilir)
                                     IconButton(
                                         onClick = { isProfileScreenOpen = true },
                                         modifier = Modifier.bounceClick()
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Person,
-                                            contentDescription = str("Profil & Ayarlar", "Profile & Settings"),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        BadgedBox(
+                                            badge = {
+                                                if (!session.isGuest && pendingFollowRequestsCount > 0) {
+                                                    Badge(containerColor = MaterialTheme.colorScheme.error) {
+                                                        Text(
+                                                            text = if (pendingFollowRequestsCount > 9) "9+" else pendingFollowRequestsCount.toString(),
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Person,
+                                                contentDescription = str("Profil & Ayarlar", "Profile & Settings"),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 },
                                 colors = TopAppBarDefaults.topAppBarColors(
@@ -1340,9 +1355,14 @@ private fun AppContent(initialTab: HealthTab) {
                     FriendActivityBannerHost(
                         event = activeFriendBanner,
                         onOpenLeaderboard = {
-                            isProfileScreenOpen = false
                             isPremiumScreenOpen = false
-                            gamificationSectionOpen = GamificationSection.LEADERBOARD
+                            if (activeFriendBanner?.type == FriendActivityType.FOLLOW_REQUEST) {
+                                gamificationSectionOpen = null
+                                isProfileScreenOpen = true
+                            } else {
+                                isProfileScreenOpen = false
+                                gamificationSectionOpen = GamificationSection.LEADERBOARD
+                            }
                         },
                         onDismiss = { friendActivityMonitor.dismissCurrentBanner() },
                         modifier = Modifier.align(Alignment.TopCenter)

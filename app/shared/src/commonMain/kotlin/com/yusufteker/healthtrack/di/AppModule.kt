@@ -6,6 +6,7 @@ import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.di.coreModule
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
+import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
 import com.yusufteker.healthtrack.core.sync.GamificationManager
 import com.yusufteker.healthtrack.core.sync.HealthReportAiGenerator
 import com.yusufteker.healthtrack.core.sync.SyncEngine
@@ -37,11 +38,19 @@ val featureModule = module {
             get<Settings>(),
             get<DeviceHealthSyncManager>(),
             get<HealthApiClient>(),
-            get<GamificationManager>()
+            get<GamificationManager>(),
+            get<FriendActivityMonitor>()
         )
     }
     viewModel { PremiumViewModel(get(), get(), get()) }
-    viewModel { GamificationViewModel(get<GamificationManager>(), get<HealthApiClient>(), get<TokenStorage>()) }
+    viewModel {
+        GamificationViewModel(
+            get<GamificationManager>(),
+            get<HealthApiClient>(),
+            get<TokenStorage>(),
+            get<FriendActivityMonitor>()
+        )
+    }
 }
 
 val appModules = listOf(coreModule, featureModule)

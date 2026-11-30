@@ -146,22 +146,23 @@ fun GamificationScreen(
 
     if (state.selectedFriendProfile != null) {
         val targetFriend = state.selectedFriendProfile
+        val isTargetFollowing = state.selectedFriendHealthProfile?.isFollowedByMe ?: targetFriend.isFollowedByMe
         PlanoraFriendProfileSheet(
             user = targetFriend,
             isWorkoutTrackingEnabled = !state.mutedWorkoutFriendIds.contains(targetFriend.id),
             healthProfile = state.selectedFriendHealthProfile,
             isLoadingProfile = state.isLoadingFriendProfile,
             profileError = state.friendProfileError,
+            isFollowActionPending = state.pendingActionUserIds.contains(targetFriend.id),
             onToggleWorkoutTracking = {
                 onIntent(GamificationIntent.OnToggleFriendWorkoutTracking(targetFriend.id))
             },
-            onFollow = if (!targetFriend.isFollowedByMe) {
+            onFollow = if (!isTargetFollowing) {
                 {
                     onIntent(GamificationIntent.OnToggleFollowUser(targetFriend.id))
-                    onIntent(GamificationIntent.OnSelectFriendProfile(null))
                 }
             } else null,
-            onUnfollow = if (targetFriend.isFollowedByMe) {
+            onUnfollow = if (isTargetFollowing) {
                 {
                     onIntent(GamificationIntent.OnToggleFollowUser(targetFriend.id))
                     onIntent(GamificationIntent.OnSelectFriendProfile(null))
@@ -802,6 +803,7 @@ private fun badgeIconFor(badgeId: BadgeId): ImageVector = when (badgeId) {
     BadgeId.SPORT_DANCE -> SportIcons.DanceSparkIcon
     BadgeId.SCALE_TRACKER -> Icons.Rounded.MonitorWeight
     BadgeId.DEVICE_BRIDGE -> Icons.Rounded.Watch
+    BadgeId.SOCIAL_POPULARITY -> Icons.Rounded.Group
 }
 
 @Composable

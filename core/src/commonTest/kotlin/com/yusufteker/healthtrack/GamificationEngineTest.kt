@@ -264,6 +264,43 @@ class GamificationEngineTest {
     }
 
     @Test
+    fun evaluate_popularityBadge_tracksOneThreeAndTenFriendStages() {
+        fun evalPopularity(friends: Int) = GamificationEngine.evaluate(
+            foods = emptyList(),
+            workouts = emptyList(),
+            weights = emptyList(),
+            waters = emptyList(),
+            nutritionGoal = NutritionGoal(id = "g1", userId = 1),
+            todayIso = "2026-11-30",
+            friendsCount = friends
+        ).achievements.first { it.badgeId == BadgeId.SOCIAL_POPULARITY }
+
+        val zero = evalPopularity(0)
+        assertFalse(zero.isUnlocked)
+        assertEquals(0, zero.currentLevel)
+        assertEquals(1, zero.progressTarget)
+        assertEquals(0, zero.earnedXp)
+
+        val one = evalPopularity(1)
+        assertTrue(one.isUnlocked)
+        assertEquals(1, one.currentLevel)
+        assertEquals(3, one.progressTarget)
+        assertEquals(100, one.earnedXp)
+
+        val three = evalPopularity(3)
+        assertTrue(three.isUnlocked)
+        assertEquals(2, three.currentLevel)
+        assertEquals(10, three.progressTarget)
+        assertEquals(350, three.earnedXp)
+
+        val ten = evalPopularity(10)
+        assertTrue(ten.isUnlocked)
+        assertTrue(ten.isMaxed)
+        assertEquals(3, ten.currentLevel)
+        assertEquals(950, ten.earnedXp)
+    }
+
+    @Test
     fun evaluate_sportBadges_tennisStagesAndStepProgress() {
         fun evalWithTennisCount(count: Int): GamificationAchievement {
             val workouts = (1..count).map { idx ->

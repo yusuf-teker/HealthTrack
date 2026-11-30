@@ -89,6 +89,8 @@ class GamificationManager(
             userId = userId
         )
         val hasConnectedDevice = settings.getBoolean(TokenStorage.KEY_HAS_CONNECTED_DEVICE, false)
+        val friendsCount = tokenStorage?.getFriendsCount(userId)
+            ?: settings.getInt("${TokenStorage.KEY_SOCIAL_FRIENDS_COUNT_PREFIX}_$userId", 0).coerceAtLeast(0)
         val latestWeight = weights.firstOrNull { !it.isDeleted && it.weightKg > 0.0 }?.weightKg
         val summary = GamificationEngine.evaluate(
             foods = foods,
@@ -99,7 +101,8 @@ class GamificationManager(
             fitnessGoal = goal.parsedFitnessGoal,
             latestWeightKg = latestWeight,
             todayIso = todayIso,
-            hasConnectedDevice = hasConnectedDevice
+            hasConnectedDevice = hasConnectedDevice,
+            friendsCount = friendsCount
         )
         val nonStepWorkouts = workouts.filter {
             !it.isDeleted && !it.isDailySteps && (it.caloriesBurned > 0 || it.durationMinutes > 0)
@@ -204,6 +207,8 @@ class GamificationManager(
 
         val deviceConnectedFlow = tokenStorage?.hasConnectedDeviceFlow
             ?: flowOf(settings.getBoolean(TokenStorage.KEY_HAS_CONNECTED_DEVICE, false))
+        val friendsCountFlow = tokenStorage?.friendsCountFlow
+            ?: flowOf(settings.getInt("${TokenStorage.KEY_SOCIAL_FRIENDS_COUNT_PREFIX}_$userId", 0).coerceAtLeast(0))
 
         return combine(
             database.observeAllFoods(userId),
@@ -213,7 +218,8 @@ class GamificationManager(
             database.observeNutritionGoal(userId)
         ) { foods, workouts, weights, waters, goal ->
             CombinedHealthInputs(foods, workouts, weights, waters, goal)
-        }.combine(deviceConnectedFlow) { inputs, hasConnectedDevice ->
+        }.combine(combine(deviceConnectedFlow, friendsCountFlow) { dev, friends -> dev to friends }) { inputs, flags ->
+            val (hasConnectedDevice, friendsCount) = flags
             val foods = inputs.foods
             val workouts = inputs.workouts
             val weights = inputs.weights
@@ -230,7 +236,8 @@ class GamificationManager(
                 fitnessGoal = goal.parsedFitnessGoal,
                 latestWeightKg = latestWeight,
                 todayIso = todayIso,
-                hasConnectedDevice = hasConnectedDevice
+                hasConnectedDevice = hasConnectedDevice,
+                friendsCount = friendsCount
             )
 
             val nonStepWorkouts = workouts.filter {

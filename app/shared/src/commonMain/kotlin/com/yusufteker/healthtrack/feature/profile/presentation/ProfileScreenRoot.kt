@@ -46,6 +46,9 @@ fun ProfileScreenRoot(
     var isDeviceAuthorized by remember { mutableStateOf(state.hasConnectedDevice) }
 
     val huaweiCallbackEvent by HuaweiDeepLinkBus.pendingEvent.collectAsState()
+    LaunchedEffect(Unit) {
+        viewModel.onIntent(ProfileIntent.OnRefreshSocial)
+    }
     LaunchedEffect(huaweiCallbackEvent) {
         val event = huaweiCallbackEvent ?: return@LaunchedEffect
         HuaweiDeepLinkBus.consume()
@@ -56,6 +59,7 @@ fun ProfileScreenRoot(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.onIntent(ProfileIntent.OnRefreshHuaweiStatus)
+                viewModel.onIntent(ProfileIntent.OnRefreshSocial)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

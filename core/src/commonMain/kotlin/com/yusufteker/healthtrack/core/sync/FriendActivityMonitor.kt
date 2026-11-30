@@ -33,6 +33,8 @@ class FriendActivityMonitor(
     private val _queue = MutableStateFlow<List<FriendNotificationEvent>>(emptyList())
     private val _currentBanner = MutableStateFlow<FriendNotificationEvent?>(null)
     val currentBanner: StateFlow<FriendNotificationEvent?> = _currentBanner.asStateFlow()
+    private val _pendingFollowRequestsCount = MutableStateFlow(0)
+    val pendingFollowRequestsCount: StateFlow<Int> = _pendingFollowRequestsCount.asStateFlow()
     private val checkMutex = Mutex()
     private var lastCheckMs: Long = 0L
 
@@ -107,6 +109,7 @@ class FriendActivityMonitor(
         val seenRequestIds = tokenStorage.getSeenFollowRequestIds(userId)
         val requestsResult = apiClient.getFollowRequests()
         requestsResult.onSuccess { requests ->
+            _pendingFollowRequestsCount.value = requests.size
             val currentIds = requests.map { it.id }.toSet()
             val newlyArrived = requests.filter { it.id !in seenRequestIds }
             newlyArrived.forEach { req ->
@@ -126,6 +129,7 @@ class FriendActivityMonitor(
             dateIso = todayIso
         )
         leaderboardResult.onSuccess { dto ->
+            tokenStorage.setFriendsCount(dto.friendsCount, userId)
             val previousBaseline = tokenStorage.getFriendActivityBaseline(userId, todayIso)
             val currentFriends = dto.entries.filter { !it.isCurrentUser && it.userId != userId }
 
@@ -182,9 +186,14 @@ class FriendActivityMonitor(
         }
     }
 
+    fun updatePendingFollowRequestsCount(count: Int) {
+        _pendingFollowRequestsCount.value = count.coerceAtLeast(0)
+    }
+
     fun clearAll() {
         _queue.value = emptyList()
         _currentBanner.value = null
+        _pendingFollowRequestsCount.value = 0
         lastCheckMs = 0L
     }
 

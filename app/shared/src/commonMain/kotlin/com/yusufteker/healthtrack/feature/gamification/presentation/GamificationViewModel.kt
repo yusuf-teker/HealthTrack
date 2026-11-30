@@ -13,6 +13,7 @@ import com.yusufteker.healthtrack.core.model.LeaderboardScope
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
+import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
 import com.yusufteker.healthtrack.core.sync.GamificationManager
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import kotlinx.coroutines.Job
@@ -25,7 +26,8 @@ import kotlinx.coroutines.launch
 class GamificationViewModel(
     private val gamificationManager: GamificationManager,
     private val apiClient: HealthApiClient,
-    private val tokenStorage: TokenStorage
+    private val tokenStorage: TokenStorage,
+    private val friendActivityMonitor: FriendActivityMonitor? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(GamificationState())
@@ -192,6 +194,7 @@ class GamificationViewModel(
                 } else {
                     dto
                 }
+                tokenStorage.setFriendsCount(effectiveDto.friendsCount)
                 _state.update {
                     it.copy(
                         leaderboard = effectiveDto,
@@ -265,6 +268,14 @@ class GamificationViewModel(
                 val mutedList = mutedDeferred.await().getOrNull()
 
                 mutedList?.let { tokenStorage.syncMutedWorkoutFriendIds(it) }
+                requests?.let { friendActivityMonitor?.updatePendingFollowRequestsCount(it.size) }
+                if (followers != null || following != null) {
+                    val uniqueFriends = (
+                        (followers ?: _state.value.followers).map { it.id } +
+                            (following ?: _state.value.following).map { it.id }
+                        ).toSet().size
+                    tokenStorage.setFriendsCount(uniqueFriends)
+                }
 
                 _state.update { current ->
                     current.copy(
@@ -327,10 +338,32 @@ class GamificationViewModel(
 
     private fun toggleFollowUser(targetUserId: Int) {
         viewModelScope.launch {
+            val lang = LocalizationManager.currentLanguage
+            val snapshot = _state.value
+            val matchingSearch = snapshot.searchResults.firstOrNull { it.id == targetUserId }
+            val matchingFollower = snapshot.followers.firstOrNull { it.id == targetUserId }
+            val matchingSelected = snapshot.selectedFriendProfile?.takeIf { it.id == targetUserId }
+            val matchingHealth = snapshot.selectedFriendHealthProfile?.takeIf { it.userId == targetUserId }
+            val matchingLeaderboard = snapshot.leaderboard?.entries?.firstOrNull { it.userId == targetUserId }
+
+            val wasFollowing = matchingHealth?.isFollowedByMe
+                ?: matchingSelected?.isFollowedByMe
+                ?: matchingSearch?.isFollowedByMe
+                ?: matchingFollower?.isFollowedByMe
+                ?: matchingLeaderboard?.isFollowedByMe
+                ?: snapshot.following.any { it.id == targetUserId }
+            val priorReqStatus = matchingHealth?.followRequestStatus
+                ?: matchingSelected?.followRequestStatus
+                ?: matchingSearch?.followRequestStatus
+                ?: matchingFollower?.followRequestStatus
+                ?: matchingLeaderboard?.followRequestStatus
+            val wasPending = !wasFollowing && priorReqStatus == "PENDING"
+            val nextReqStatus = if (!wasFollowing && !wasPending) "PENDING" else null
+
             _state.update { it.copy(pendingActionUserIds = it.pendingActionUserIds + targetUserId) }
             apiClient.toggleFollowUser(targetUserId)
                 .onSuccess {
-                    // Refresh search results, social lists & friends leaderboard
+                    // Refresh search results, social lists & leaderboard so follow/pending badges stay consistent
                     val currentQuery = _state.value.friendSearchQuery.trim()
                     if (currentQuery.length >= 2) {
                         apiClient.searchUsers(currentQuery).onSuccess { users ->
@@ -338,21 +371,51 @@ class GamificationViewModel(
                         }
                     }
                     loadSocialData()
-                    if (_state.value.scope == LeaderboardScope.FRIENDS) {
+                    if (_state.value.selectedSection == GamificationSection.LEADERBOARD) {
                         loadLeaderboard()
                     }
-                    _state.update {
-                        it.copy(
-                            pendingActionUserIds = it.pendingActionUserIds - targetUserId,
-                            infoMessage = trEn("Arkadaşlık durumu güncellendi.", "Friend status updated.")
+                    _state.update { current ->
+                        val updatedSelected = current.selectedFriendProfile?.takeIf { it.id == targetUserId }?.copy(
+                            isFollowedByMe = false,
+                            followRequestStatus = nextReqStatus
+                        ) ?: current.selectedFriendProfile
+                        val updatedHealth = current.selectedFriendHealthProfile?.takeIf { it.userId == targetUserId }?.copy(
+                            isFollowedByMe = false,
+                            followRequestStatus = nextReqStatus
+                        ) ?: current.selectedFriendHealthProfile
+                        val statusMsg = when {
+                            wasFollowing -> trEn("Takipten çıkarıldı.", "Unfollowed.", lang)
+                            wasPending -> trEn("Takip isteği iptal edildi.", "Follow request cancelled.", lang)
+                            else -> trEn(
+                                "Takip isteği gönderildi! Karşı taraf onayladığında arkadaş olacaksınız.",
+                                "Follow request sent! You'll connect once accepted.",
+                                lang
+                            )
+                        }
+                        current.copy(
+                            selectedFriendProfile = updatedSelected,
+                            selectedFriendHealthProfile = updatedHealth,
+                            pendingActionUserIds = current.pendingActionUserIds - targetUserId,
+                            infoMessage = statusMsg
                         )
+                    }
+                    if (_state.value.selectedFriendProfile?.id == targetUserId) {
+                        apiClient.getFriendHealthProfile(targetUserId).onSuccess { profile ->
+                            _state.update { current ->
+                                if (current.selectedFriendProfile?.id == targetUserId) {
+                                    current.copy(selectedFriendHealthProfile = profile)
+                                } else {
+                                    current
+                                }
+                            }
+                        }
                     }
                 }
                 .onFailure { err ->
                     _state.update {
                         it.copy(
                             pendingActionUserIds = it.pendingActionUserIds - targetUserId,
-                            errorMessage = formatActionableApiError(err, "Takip işlemi", "Follow action")
+                            errorMessage = formatActionableApiError(err, "Takip işlemi", "Follow action", language = lang)
                         )
                     }
                 }
@@ -392,8 +455,10 @@ class GamificationViewModel(
             apiClient.acceptFollowRequest(requestId)
                 .onSuccess {
                     _state.update {
+                        val remaining = it.followRequests.filterNot { r -> r.id == requestId }
+                        friendActivityMonitor?.updatePendingFollowRequestsCount(remaining.size)
                         it.copy(
-                            followRequests = it.followRequests.filterNot { r -> r.id == requestId },
+                            followRequests = remaining,
                             infoMessage = trEn("Arkadaşlık isteği kabul edildi.", "Friend request accepted.")
                         )
                     }
@@ -415,7 +480,9 @@ class GamificationViewModel(
             apiClient.rejectFollowRequest(requestId)
                 .onSuccess {
                     _state.update {
-                        it.copy(followRequests = it.followRequests.filterNot { r -> r.id == requestId })
+                        val remaining = it.followRequests.filterNot { r -> r.id == requestId }
+                        friendActivityMonitor?.updatePendingFollowRequestsCount(remaining.size)
+                        it.copy(followRequests = remaining)
                     }
                 }
                 .onFailure { err ->

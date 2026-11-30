@@ -1381,6 +1381,7 @@ fun PlanoraFriendProfileSheet(
     healthProfile: FriendHealthProfileDto? = null,
     isLoadingProfile: Boolean = false,
     profileError: String? = null,
+    isFollowActionPending: Boolean = false,
     onToggleWorkoutTracking: () -> Unit,
     onFollow: (() -> Unit)? = null,
     onUnfollow: (() -> Unit)? = null,
@@ -1400,6 +1401,7 @@ fun PlanoraFriendProfileSheet(
             healthProfile = healthProfile,
             isLoadingProfile = isLoadingProfile,
             profileError = profileError,
+            isFollowActionPending = isFollowActionPending,
             onToggleWorkoutTracking = onToggleWorkoutTracking,
             onFollow = onFollow,
             onUnfollow = onUnfollow,
@@ -1415,6 +1417,7 @@ fun PlanoraFriendProfileSheetContent(
     healthProfile: FriendHealthProfileDto? = null,
     isLoadingProfile: Boolean = false,
     profileError: String? = null,
+    isFollowActionPending: Boolean = false,
     onToggleWorkoutTracking: () -> Unit,
     onFollow: (() -> Unit)? = null,
     onUnfollow: (() -> Unit)? = null,
@@ -1422,7 +1425,10 @@ fun PlanoraFriendProfileSheetContent(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalizationManager.currentLanguage
-    val canViewHealthDetails = user.isFollowedByMe || (healthProfile?.isFriend == true)
+    val isFollowing = healthProfile?.isFollowedByMe ?: user.isFollowedByMe
+    val effectiveRequestStatus = healthProfile?.followRequestStatus ?: user.followRequestStatus
+    val isRequestPending = !isFollowing && effectiveRequestStatus == "PENDING"
+    val canViewHealthDetails = isFollowing || (healthProfile?.isFriend == true)
 
     Column(
         modifier = modifier
@@ -1490,20 +1496,33 @@ fun PlanoraFriendProfileSheetContent(
         // Follow Status Badge
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = if (user.isFollowedByMe) HealthColors.PrimaryGlow.copy(alpha = 0.16f)
-            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            color = when {
+                isFollowing -> HealthColors.PrimaryGlow.copy(alpha = 0.16f)
+                isRequestPending -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            },
             border = BorderStroke(
                 1.dp,
-                if (user.isFollowedByMe) HealthColors.PrimaryGlow.copy(alpha = 0.4f)
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                when {
+                    isFollowing -> HealthColors.PrimaryGlow.copy(alpha = 0.4f)
+                    isRequestPending -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                }
             )
         ) {
             Text(
-                text = if (user.isFollowedByMe) str("Takip Ediliyor", "Following")
-                else if (canViewHealthDetails) str("Takipçin", "Follows You")
-                else str("Takip Edilmiyor", "Not Following"),
+                text = when {
+                    isFollowing -> str("Takip Ediliyor", "Following")
+                    isRequestPending -> str("İstek Gönderildi", "Requested")
+                    canViewHealthDetails -> str("Takipçin", "Follows You")
+                    else -> str("Takip Edilmiyor", "Not Following")
+                },
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = if (user.isFollowedByMe) HealthColors.PrimaryGlow else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when {
+                    isFollowing -> HealthColors.PrimaryGlow
+                    isRequestPending -> MaterialTheme.colorScheme.secondary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
             )
         }
@@ -1841,7 +1860,7 @@ fun PlanoraFriendProfileSheetContent(
             }
         }
 
-        if (user.isFollowedByMe) {
+        if (isFollowing) {
             // ── SPOR TAKİBİ & BİLDİRİM KARTI (Workout Tracking & Notification Card) ──
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -1912,6 +1931,7 @@ fun PlanoraFriendProfileSheetContent(
             if (onUnfollow != null) {
                 OutlinedButton(
                     onClick = onUnfollow,
+                    enabled = !isFollowActionPending,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -1921,9 +1941,37 @@ fun PlanoraFriendProfileSheetContent(
                     Text(str("Takipten Çıkar", "Unfollow Friend"), fontWeight = FontWeight.SemiBold)
                 }
             }
+        } else if (isRequestPending && onFollow != null) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onFollow,
+                    enabled = !isFollowActionPending,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                ) {
+                    Text(
+                        text = str("İstek Gönderildi • İptal Et", "Requested • Cancel"),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    text = str(
+                        "Karşı taraf Profil → İstekler bölümünden onayladığında takip etmeye başlarsın.",
+                        "Once accepted from Profile → Requests, you'll follow each other."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
         } else if (onFollow != null) {
             Button(
                 onClick = onFollow,
+                enabled = !isFollowActionPending,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(46.dp)
             ) {

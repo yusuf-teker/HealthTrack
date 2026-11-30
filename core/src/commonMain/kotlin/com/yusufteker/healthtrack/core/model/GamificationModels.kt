@@ -34,7 +34,8 @@ enum class BadgeCategory(val titleTr: String, val titleEn: String) {
     NUTRITION("Beslenme", "Nutrition"),
     WORKOUT("Spor", "Workout"),
     HYDRATION("Hidrasyon", "Hydration"),
-    WEIGHT("Kilo", "Weight");
+    WEIGHT("Kilo", "Weight"),
+    SOCIAL("Sosyal", "Social");
 
     fun localizedTitle(language: AppLanguage = LocalizationManager.currentLanguage): String =
         trEn(titleTr, titleEn, language)
@@ -461,6 +462,21 @@ enum class BadgeId(
         unitEn = "dance",
         accentColorHex = 0xFFF43F5E,
         stages = sportBadgeStages
+    ),
+    SOCIAL_POPULARITY(
+        category = BadgeCategory.SOCIAL,
+        titleTr = "Popülerlik",
+        titleEn = "Popularity",
+        descriptionTr = "Arkadaş çevreni genişlet ve sağlık yolculuğunu birlikte paylaş.",
+        descriptionEn = "Grow your friend circle and share your health journey together.",
+        unitTr = "arkadaş",
+        unitEn = "friends",
+        accentColorHex = 0xFFEC4899,
+        stages = listOf(
+            BadgeStage(level = 1, targetCount = 1, xpReward = 100),
+            BadgeStage(level = 2, targetCount = 3, xpReward = 250),
+            BadgeStage(level = 3, targetCount = 10, xpReward = 600)
+        )
     );
 
     val maxLevel: Int get() = stages.size

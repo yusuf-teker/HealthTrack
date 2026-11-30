@@ -17,6 +17,7 @@ import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
+import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
 import com.yusufteker.healthtrack.core.sync.GamificationManager
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.sync.SyncState
@@ -42,7 +43,8 @@ class ProfileViewModel(
     private val settings: Settings,
     private val deviceHealthSyncManager: DeviceHealthSyncManager,
     private val apiClient: HealthApiClient,
-    private val gamificationManager: GamificationManager? = null
+    private val gamificationManager: GamificationManager? = null,
+    private val friendActivityMonitor: FriendActivityMonitor? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(createInitialState())
@@ -562,7 +564,15 @@ class ProfileViewModel(
                             )
                         }
                     }
+                    if (followersRes.isSuccess || followingRes.isSuccess) {
+                        val uniqueFriends = (
+                            (followersRes.getOrNull() ?: _state.value.followers).map { it.id } +
+                                (followingRes.getOrNull() ?: _state.value.following).map { it.id }
+                            ).toSet().size
+                        tokenStorage.setFriendsCount(uniqueFriends)
+                    }
                     requestsRes.onSuccess { list ->
+                        friendActivityMonitor?.updatePendingFollowRequestsCount(list.size)
                         _state.update { it.copy(followRequests = list) }
                     }
                 }
@@ -653,6 +663,24 @@ class ProfileViewModel(
     private fun toggleFollowUser(targetUserId: Int) {
         viewModelScope.launch {
             val lang = LocalizationManager.currentLanguage
+            val snapshot = _state.value
+            val matchingSearch = snapshot.searchResults.firstOrNull { it.id == targetUserId }
+            val matchingFollower = snapshot.followers.firstOrNull { it.id == targetUserId }
+            val matchingSelected = snapshot.selectedFriendProfile?.takeIf { it.id == targetUserId }
+            val matchingHealth = snapshot.selectedFriendHealthProfile?.takeIf { it.userId == targetUserId }
+
+            val wasFollowing = matchingHealth?.isFollowedByMe
+                ?: matchingSelected?.isFollowedByMe
+                ?: matchingSearch?.isFollowedByMe
+                ?: matchingFollower?.isFollowedByMe
+                ?: snapshot.following.any { it.id == targetUserId }
+            val priorReqStatus = matchingHealth?.followRequestStatus
+                ?: matchingSelected?.followRequestStatus
+                ?: matchingSearch?.followRequestStatus
+                ?: matchingFollower?.followRequestStatus
+            val wasPending = !wasFollowing && priorReqStatus == "PENDING"
+            val nextReqStatus = if (!wasFollowing && !wasPending) "PENDING" else null
+
             _state.update { it.copy(pendingActionUserIds = it.pendingActionUserIds + targetUserId) }
             apiClient.toggleFollowUser(targetUserId)
                 .onSuccess {
@@ -663,11 +691,41 @@ class ProfileViewModel(
                         }
                     }
                     refreshSocialData()
-                    _state.update {
-                        it.copy(
-                            pendingActionUserIds = it.pendingActionUserIds - targetUserId,
-                            infoMessage = trEn("Arkadaşlık durumu güncellendi.", "Friend status updated.", lang)
+                    _state.update { current ->
+                        val updatedSelected = current.selectedFriendProfile?.takeIf { it.id == targetUserId }?.copy(
+                            isFollowedByMe = false,
+                            followRequestStatus = nextReqStatus
+                        ) ?: current.selectedFriendProfile
+                        val updatedHealth = current.selectedFriendHealthProfile?.takeIf { it.userId == targetUserId }?.copy(
+                            isFollowedByMe = false,
+                            followRequestStatus = nextReqStatus
+                        ) ?: current.selectedFriendHealthProfile
+                        val statusMsg = when {
+                            wasFollowing -> trEn("Takipten çıkarıldı.", "Unfollowed.", lang)
+                            wasPending -> trEn("Takip isteği iptal edildi.", "Follow request cancelled.", lang)
+                            else -> trEn(
+                                "Takip isteği gönderildi! Karşı taraf onayladığında arkadaş olacaksınız.",
+                                "Follow request sent! You'll connect once accepted.",
+                                lang
+                            )
+                        }
+                        current.copy(
+                            selectedFriendProfile = updatedSelected,
+                            selectedFriendHealthProfile = updatedHealth,
+                            pendingActionUserIds = current.pendingActionUserIds - targetUserId,
+                            infoMessage = statusMsg
                         )
+                    }
+                    if (_state.value.selectedFriendProfile?.id == targetUserId) {
+                        apiClient.getFriendHealthProfile(targetUserId).onSuccess { profile ->
+                            _state.update { current ->
+                                if (current.selectedFriendProfile?.id == targetUserId) {
+                                    current.copy(selectedFriendHealthProfile = profile)
+                                } else {
+                                    current
+                                }
+                            }
+                        }
                     }
                 }
                 .onFailure { err ->
@@ -714,8 +772,10 @@ class ProfileViewModel(
             apiClient.acceptFollowRequest(requestId)
                 .onSuccess {
                     _state.update {
+                        val remaining = it.followRequests.filterNot { r -> r.id == requestId }
+                        friendActivityMonitor?.updatePendingFollowRequestsCount(remaining.size)
                         it.copy(
-                            followRequests = it.followRequests.filterNot { r -> r.id == requestId },
+                            followRequests = remaining,
                             infoMessage = trEn("Arkadaşlık isteği kabul edildi.", "Friend request accepted.", lang)
                         )
                     }
@@ -735,7 +795,9 @@ class ProfileViewModel(
             apiClient.rejectFollowRequest(requestId)
                 .onSuccess {
                     _state.update {
-                        it.copy(followRequests = it.followRequests.filterNot { r -> r.id == requestId })
+                        val remaining = it.followRequests.filterNot { r -> r.id == requestId }
+                        friendActivityMonitor?.updatePendingFollowRequestsCount(remaining.size)
+                        it.copy(followRequests = remaining)
                     }
                 }
                 .onFailure { err ->
