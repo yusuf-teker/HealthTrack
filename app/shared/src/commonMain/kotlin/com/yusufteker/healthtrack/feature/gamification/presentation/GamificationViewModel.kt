@@ -383,20 +383,10 @@ class GamificationViewModel(
                             isFollowedByMe = false,
                             followRequestStatus = nextReqStatus
                         ) ?: current.selectedFriendHealthProfile
-                        val statusMsg = when {
-                            wasFollowing -> trEn("Takipten çıkarıldı.", "Unfollowed.", lang)
-                            wasPending -> trEn("Takip isteği iptal edildi.", "Follow request cancelled.", lang)
-                            else -> trEn(
-                                "Takip isteği gönderildi! Karşı taraf onayladığında arkadaş olacaksınız.",
-                                "Follow request sent! You'll connect once accepted.",
-                                lang
-                            )
-                        }
                         current.copy(
                             selectedFriendProfile = updatedSelected,
                             selectedFriendHealthProfile = updatedHealth,
-                            pendingActionUserIds = current.pendingActionUserIds - targetUserId,
-                            infoMessage = statusMsg
+                            pendingActionUserIds = current.pendingActionUserIds - targetUserId
                         )
                     }
                     if (_state.value.selectedFriendProfile?.id == targetUserId) {

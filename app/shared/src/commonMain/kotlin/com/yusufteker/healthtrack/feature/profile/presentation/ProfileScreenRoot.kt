@@ -106,6 +106,13 @@ fun ProfileScreenRoot(
         onDarkModeChanged(state.isDarkMode)
     }
 
+    LaunchedEffect(state.infoMessage) {
+        state.infoMessage?.let {
+            onShowToast(it)
+            viewModel.onIntent(ProfileIntent.OnDismissInfoMessage)
+        }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.onIntent(ProfileIntent.OnScreenAppeared)
         viewModel.effects.collect { effect ->
