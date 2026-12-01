@@ -18,6 +18,12 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.utils.WidgetDeepLinkBus
 
 class MainActivity : ComponentActivity() {
+    /**
+     * Uygulamanın başlangıç noktası.
+     * Splash ekranını ve edge-to-edge görünümü başlatır; intent'ten başlangıç sekmesini,
+     * AI Analiz açılışını ve deep link'i çözer, [App] arayüzünü yükler ve Health Connect
+     * izin açıklaması intent'i geldiyse veri kullanım diyalogunu gösterir.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
@@ -58,6 +64,10 @@ class MainActivity : ComponentActivity() {
 
     private var fcmRefreshPosted = false
 
+    /**
+     * Uygulama ön plana her geldiğinde UI açılışını bloklamadan 1.5 sn gecikmeyle
+     * push bildirim token'ının yenilenmesini tetikler.
+     */
     override fun onResume() {
         super.onResume()
         if (!fcmRefreshPosted) {
@@ -69,16 +79,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Firebase (FCM) / Huawei (HMS) push bildirim token'ını alıp sunucuya senkronize eder.
+     * Push bildirimlerinin çalışması için gereklidir.
+     */
     private fun refreshFcmToken() {
         MobileServicesHelper.refreshPushToken(this, lifecycleScope)
     }
 
+    /**
+     * Uygulama zaten açıkken (`singleTask`) widget, bildirim veya `healthtrack://` deep link'i
+     * ile yeniden açıldığında yeni intent'i yakalayıp ilgili sekmeye veya aksiyona yönlendirir.
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         dispatchDeepLinkIfPresent(intent)
     }
 
+    /**
+     * Açılış intent'indeki `tab` sorgu parametresi, `open_tab` extra'sı veya URI host'undan
+     * başlangıç sekmesini (`WORKOUT`, `WEIGHT`, `CHALLENGE`, varsayılan `FOOD`) belirler.
+     */
     private fun resolveTabFromIntent(intent: Intent?): HealthTab {
         val data = intent?.data
         val tabParam = data?.getQueryParameter("tab")?.uppercase()
@@ -92,6 +114,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Intent hedefi `ANALYTICS` ise uygulamanın doğrudan AI Analiz ekranıyla açılıp
+     * açılmayacağını belirler (widget veya bildirimden AI Analiz kısayolu kullanmıyorsan kaldırılabilir).
+     */
     private fun resolveOpenAnalyticsFromIntent(intent: Intent?): Boolean {
         val data = intent?.data
         val tabParam = data?.getQueryParameter("tab")?.uppercase()
@@ -100,6 +126,10 @@ class MainActivity : ComponentActivity() {
         return tabParam == "ANALYTICS"
     }
 
+    /**
+     * `healthtrack://` deep link URI'lerini (Huawei Health OAuth dönüşü, widget aksiyonları) veya
+     * `open_tab`/`open_action` extra'larını [WidgetDeepLinkBus] üzerinden uygulama içi dinleyicilere iletir.
+     */
     private fun dispatchDeepLinkIfPresent(intent: Intent?) {
         val data = intent?.dataString
         if (!data.isNullOrBlank() && data.startsWith("healthtrack://", ignoreCase = true)) {
@@ -113,6 +143,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Sadece Android Studio Compose tasarım önizlemesi içindir;
+ * çalışma zamanında kullanılmaz, istersen güvenle kaldırabilirsin.
+ */
 @Preview
 @Composable
 fun AppAndroidPreview() {

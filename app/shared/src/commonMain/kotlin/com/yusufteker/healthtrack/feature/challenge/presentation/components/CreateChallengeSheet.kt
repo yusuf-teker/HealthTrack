@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -54,7 +53,6 @@ import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 import com.yusufteker.healthtrack.ui.components.rememberKeyboardDismisser
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,7 +102,6 @@ fun CreateChallengeSheetContent(
     val density = LocalDensity.current
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     var hadImeVisible by remember { mutableStateOf(false) }
-    var isInputFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         dismissKeyboard()
@@ -115,25 +112,9 @@ fun CreateChallengeSheetContent(
             hadImeVisible = true
         } else if (hadImeVisible) {
             hadImeVisible = false
-            isInputFocused = false
             dismissKeyboard()
         }
     }
-
-    LaunchedEffect(isInputFocused, isImeVisible) {
-        if (isInputFocused && !isImeVisible) {
-            delay(350L)
-            if (!isImeVisible) {
-                isInputFocused = false
-                dismissKeyboard()
-            }
-        }
-    }
-
-    val textFieldColors = OutlinedTextFieldDefaults.colors(
-        cursorColor = if (isImeVisible) MaterialTheme.colorScheme.primary else Color.Transparent
-    )
-    val trackFocusModifier = Modifier.onFocusChanged { isInputFocused = it.isFocused }
 
     Column(
         modifier = modifier
@@ -345,8 +326,7 @@ fun CreateChallengeSheetContent(
                             imeAction = ImeAction.Done
                         ),
                         keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-                        colors = textFieldColors,
-                        modifier = Modifier.width(96.dp).then(trackFocusModifier),
+                        modifier = Modifier.width(96.dp),
                         shape = RoundedCornerShape(12.dp)
                     )
                     listOf(20, 45, 60).forEach { mins ->
@@ -463,8 +443,7 @@ fun CreateChallengeSheetContent(
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-                    colors = textFieldColors,
-                    modifier = Modifier.fillMaxWidth().then(trackFocusModifier),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
             }
@@ -519,8 +498,7 @@ fun CreateChallengeSheetContent(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-                    colors = textFieldColors,
-                    modifier = Modifier.fillMaxWidth().then(trackFocusModifier),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
             }
@@ -652,8 +630,7 @@ fun CreateChallengeSheetContent(
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-            colors = textFieldColors,
-            modifier = Modifier.fillMaxWidth().then(trackFocusModifier),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         )
 
@@ -663,8 +640,7 @@ fun CreateChallengeSheetContent(
             label = { Text(str("Motivasyon notu / Ödül (isteğe bağlı)", "Note / Friendly stakes (optional)")) },
             placeholder = { Text(str("Örn: Kaybeden kahve ısmarlar ☕", "e.g. Loser buys coffee ☕")) },
             maxLines = 2,
-            colors = textFieldColors,
-            modifier = Modifier.fillMaxWidth().then(trackFocusModifier),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         )
 
