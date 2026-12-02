@@ -1,7 +1,18 @@
 package com.yusufteker.healthtrack.feature.challenge.presentation.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -13,6 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,10 +43,82 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
 import com.yusufteker.healthtrack.ui.components.GlassCard
+import kotlinx.coroutines.delay
 
 @Composable
 fun ActiveChallengeMiniStrip(
+    challenges: List<ChallengeDto>,
+    onChallengeClick: (String) -> Unit,
+    onDismissed: () -> Unit,
+    autoHideDelayMs: Long = 2000L,
+    modifier: Modifier = Modifier
+) {
+    var isVisible by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    val isScrolling = listState.isScrollInProgress
+
+    LaunchedEffect(challenges.isNotEmpty(), isScrolling) {
+        if (challenges.isEmpty() || isScrolling) return@LaunchedEffect
+        delay(autoHideDelayMs)
+        isVisible = false
+        delay(600L)
+        onDismissed()
+    }
+
+    AnimatedVisibility(
+        visible = isVisible && challenges.isNotEmpty(),
+        modifier = modifier.fillMaxWidth(),
+        enter = fadeIn(tween(250)) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(300)),
+        exit = slideOutVertically(
+            targetOffsetY = { -it / 2 },
+            animationSpec = tween(550, easing = FastOutSlowInEasing)
+        ) + shrinkVertically(
+            shrinkTowards = Alignment.Top,
+            animationSpec = tween(550, easing = FastOutSlowInEasing)
+        ) + fadeOut(
+            animationSpec = tween(450, easing = FastOutSlowInEasing)
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            if (challenges.size == 1) {
+                val single = challenges.first()
+                ActiveChallengeMiniCard(
+                    challenge = single,
+                    compact = false,
+                    onClick = {
+                        onDismissed()
+                        onChallengeClick(single.id)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                LazyRow(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(challenges, key = { it.id }) { challenge ->
+                        ActiveChallengeMiniCard(
+                            challenge = challenge,
+                            compact = true,
+                            onClick = {
+                                onDismissed()
+                                onChallengeClick(challenge.id)
+                            },
+                            modifier = Modifier.width(248.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveChallengeMiniCard(
     challenge: ChallengeDto,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -59,8 +147,17 @@ fun ActiveChallengeMiniStrip(
         "${myPart?.roundPoints ?: 0}p"
     }
 
+    val subtitleText = if (compact) {
+        "$myDays/$targetDays ${str("gün", "d")} • ${str("${challenge.currentRoundNumber}/${challenge.durationWeeks}. Hf", "W${challenge.currentRoundNumber}/${challenge.durationWeeks}")}"
+    } else {
+        str(
+            "Bu hafta $myDays/$targetDays gün • ${challenge.currentRoundNumber}/${challenge.durationWeeks}. Hafta",
+            "This week $myDays/$targetDays days • Week ${challenge.currentRoundNumber}/${challenge.durationWeeks}"
+        )
+    }
+
     GlassCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         borderGradient = listOf(
             accent.copy(alpha = 0.50f),
@@ -72,9 +169,9 @@ fun ActiveChallengeMiniStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -104,10 +201,7 @@ fun ActiveChallengeMiniStrip(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = str(
-                        "Bu hafta $myDays/$targetDays gün • ${challenge.currentRoundNumber}/${challenge.durationWeeks}. Hafta",
-                        "This week $myDays/$targetDays days • Week ${challenge.currentRoundNumber}/${challenge.durationWeeks}"
-                    ),
+                    text = subtitleText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

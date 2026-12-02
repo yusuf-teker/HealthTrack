@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WbSunny
@@ -44,6 +48,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.yusufteker.healthtrack.core.model.ChallengeDto
+import com.yusufteker.healthtrack.core.model.ChallengeType
+import com.yusufteker.healthtrack.core.model.localizedTitle
+import com.yusufteker.healthtrack.core.model.myParticipant
+import com.yusufteker.healthtrack.core.model.opponentParticipant
+import com.yusufteker.healthtrack.core.model.typeEnum
 import com.yusufteker.healthtrack.core.sync.DailyRecapCategory
 import com.yusufteker.healthtrack.core.sync.DailyRecapSnapshot
 import com.yusufteker.healthtrack.core.sync.DailyRecapTone
@@ -60,7 +70,9 @@ import com.yusufteker.healthtrack.theme.str
 fun DailyRecapPopupDialog(
     recap: DailyRecapSnapshot,
     onOpenWorkoutClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    activeChallenges: List<ChallengeDto> = emptyList(),
+    onOpenChallengeClick: ((String) -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
     val lang = appLang()
@@ -177,6 +189,17 @@ fun DailyRecapPopupDialog(
                     category = recap.workout,
                     isDark = isDark
                 )
+
+                // Ultra-compact active challenges row (takes only ~44dp vertical space)
+                if (activeChallenges.isNotEmpty()) {
+                    DailyRecapChallengesRow(
+                        challenges = activeChallenges,
+                        isDark = isDark,
+                        onChallengeClick = { challengeId ->
+                            onOpenChallengeClick?.invoke(challengeId)
+                        }
+                    )
+                }
 
                 // Action Buttons
                 Column(
@@ -335,6 +358,154 @@ private fun DailyRecapCategoryCard(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DailyRecapChallengesRow(
+    challenges: List<ChallengeDto>,
+    isDark: Boolean,
+    onChallengeClick: (String) -> Unit
+) {
+    if (challenges.size == 1) {
+        val single = challenges.first()
+        DailyRecapChallengeChip(
+            challenge = single,
+            isDark = isDark,
+            compact = false,
+            onClick = { onChallengeClick(single.id) },
+            modifier = Modifier.fillMaxWidth()
+        )
+    } else {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(challenges, key = { it.id }) { challenge ->
+                DailyRecapChallengeChip(
+                    challenge = challenge,
+                    isDark = isDark,
+                    compact = true,
+                    onClick = { onChallengeClick(challenge.id) },
+                    modifier = Modifier.width(215.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyRecapChallengeChip(
+    challenge: ChallengeDto,
+    isDark: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lang = appLang()
+    val isWorkout = challenge.typeEnum == ChallengeType.WORKOUT_DAYS
+    val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
+    val myPart = challenge.myParticipant
+    val oppPart = challenge.opponentParticipant
+    val myDays = myPart?.currentRoundQualifiedDays ?: 0
+    val targetDays = challenge.targetDaysPerWeek
+
+    val titlePart = if (challenge.isGroup) {
+        challenge.localizedTitle(lang)
+    } else {
+        val oppFirstName = oppPart?.name?.substringBefore(" ")?.ifBlank { oppPart.name } ?: ""
+        if (oppFirstName.isNotBlank()) {
+            str("$oppFirstName ile ${challenge.typeEnum.localizedTitle(lang)}", "${challenge.typeEnum.localizedTitle(lang)} vs $oppFirstName")
+        } else {
+            challenge.localizedTitle(lang)
+        }
+    }
+
+    val scoreLabel = if (!challenge.isGroup && myPart != null && oppPart != null) {
+        "${myPart.roundPoints}-${oppPart.roundPoints}"
+    } else {
+        "${myPart?.roundPoints ?: 0}p"
+    }
+
+    val inlineLabel = if (compact) {
+        "$titlePart • $myDays/$targetDays${str("g", "d")}"
+    } else {
+        "$titlePart • $myDays/$targetDays ${str("gün", "d")}"
+    }
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = if (isDark) Color(0xFF131B2E) else HealthColors.SurfaceVariantLight.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, accent.copy(alpha = if (isDark) 0.34f else 0.42f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isWorkout) Icons.Rounded.FitnessCenter else Icons.Rounded.Restaurant,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+
+            Text(
+                text = inlineLabel,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = accent.copy(alpha = 0.16f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = scoreLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp
+                        ),
+                        color = accent,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }

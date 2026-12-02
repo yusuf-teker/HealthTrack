@@ -1428,16 +1428,6 @@ private fun AppContent(
                                 .imePadding()
                                 .clearFocusOnTap()
                         ) {
-                            val activeCalorieChallenge = remember(challengeOverview) {
-                                challengeOverview?.activeChallenges?.firstOrNull {
-                                    it.status == ChallengeStatus.ACTIVE.id && it.type == ChallengeType.CALORIE_LIMIT.id
-                                }
-                            }
-                            val activeWorkoutChallenge = remember(challengeOverview) {
-                                challengeOverview?.activeChallenges?.firstOrNull {
-                                    it.status == ChallengeStatus.ACTIVE.id && it.type == ChallengeType.WORKOUT_DAYS.id
-                                }
-                            }
                             HorizontalPager(
                                 state = pagerState,
                                 modifier = Modifier.fillMaxSize(),
@@ -1457,13 +1447,6 @@ private fun AppContent(
                                             }
                                         } else null,
                                         onOpenGuestAuth = { isGuestAuthOpen = true },
-                                        activeChallenge = activeCalorieChallenge,
-                                        onOpenChallenge = { chId ->
-                                            pendingChallengeDetailId = chId
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
-                                            }
-                                        },
                                         onShowToast = showToast
                                     )
                                     HealthTab.WORKOUT -> WorkoutScreenRoot(
@@ -1474,13 +1457,6 @@ private fun AppContent(
                                             }
                                         } else null,
                                         onOpenGuestAuth = { isGuestAuthOpen = true },
-                                        activeChallenge = activeWorkoutChallenge,
-                                        onOpenChallenge = { chId ->
-                                            pendingChallengeDetailId = chId
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
-                                            }
-                                        },
                                         onShowToast = showToast
                                     )
                                     HealthTab.WEIGHT -> WeightScreenRoot(onShowToast = showToast)
@@ -1725,9 +1701,23 @@ private fun AppContent(
 
                 // One-time Daily Yesterday Recap Popup (max 1x per day on first launch)
                 val activeDailyRecap = dailyRecapPopupData
+                val activeDailyChallenges = remember(challengeOverview) {
+                    challengeOverview?.activeChallenges?.filter {
+                        it.status == ChallengeStatus.ACTIVE.id
+                    }.orEmpty()
+                }
                 if (activeDailyRecap != null) {
                     DailyRecapPopupDialog(
                         recap = activeDailyRecap,
+                        activeChallenges = activeDailyChallenges,
+                        onOpenChallengeClick = { chId ->
+                            tokenStorage.markDailyRecapSeen(activeDailyRecap.todayIso, session.userId)
+                            dailyRecapPopupData = null
+                            pendingChallengeDetailId = chId
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                            }
+                        },
                         onOpenWorkoutClick = {
                             tokenStorage.markDailyRecapSeen(activeDailyRecap.todayIso, session.userId)
                             dailyRecapPopupData = null

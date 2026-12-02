@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.model.BadgeId
 import com.yusufteker.healthtrack.core.model.CelebrationEvent
 import com.yusufteker.healthtrack.core.model.CelebrationType
+import com.yusufteker.healthtrack.core.model.ChallengeDto
+import com.yusufteker.healthtrack.core.model.ChallengeParticipantDto
 import com.yusufteker.healthtrack.core.model.FriendHealthProfileDto
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.FriendWeightPointDto
@@ -753,6 +755,63 @@ fun DailyRecapPopupHealthyAndActiveLightPreview() {
     HealthTrackTheme(darkTheme = false) {
         DailyRecapPopupDialog(
             recap = DailyRecapSnapshot.sampleHealthyAndActive(),
+            onOpenWorkoutClick = {},
+            onDismiss = {}
+        )
+    }
+}
+
+private val sampleRecapChallenges = listOf(
+    ChallengeDto(
+        id = "recap_w_1",
+        creatorId = 1,
+        title = "Haftada 3 Gün Spor (20 dk)",
+        type = "WORKOUT_DAYS",
+        targetDaysPerWeek = 3,
+        durationWeeks = 4,
+        status = "ACTIVE",
+        participants = listOf(
+            ChallengeParticipantDto(userId = 1, name = "Demo", roundPoints = 1, currentRoundQualifiedDays = 2, isCurrentUser = true),
+            ChallengeParticipantDto(userId = 2, name = "Yusuf Teker", roundPoints = 2, currentRoundQualifiedDays = 3, isCurrentUser = false)
+        )
+    ),
+    ChallengeDto(
+        id = "recap_c_2",
+        creatorId = 3,
+        title = "Haftada 5 Gün Kalori",
+        type = "CALORIE_LIMIT",
+        targetDaysPerWeek = 5,
+        durationWeeks = 4,
+        status = "ACTIVE",
+        isGroup = true,
+        participants = listOf(
+            ChallengeParticipantDto(userId = 1, name = "Demo", roundPoints = 2, currentRoundQualifiedDays = 4, isCurrentUser = true)
+        )
+    )
+)
+
+@Preview
+@Composable
+fun DailyRecapPopupWithChallengesDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        DailyRecapPopupDialog(
+            recap = DailyRecapSnapshot.sampleHealthyAndActive(),
+            activeChallenges = sampleRecapChallenges,
+            onOpenChallengeClick = {},
+            onOpenWorkoutClick = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun DailyRecapPopupWithChallengesLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        DailyRecapPopupDialog(
+            recap = DailyRecapSnapshot.sampleHealthyAndActive(),
+            activeChallenges = sampleRecapChallenges,
+            onOpenChallengeClick = {},
             onOpenWorkoutClick = {},
             onDismiss = {}
         )
