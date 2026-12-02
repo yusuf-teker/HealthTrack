@@ -8,6 +8,7 @@ import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
 import com.yusufteker.healthtrack.core.sync.ChallengeRepository
+import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +30,21 @@ class ChallengeViewModel(
     init {
         viewModelScope.launch {
             challengeRepository.overview.collect { dto ->
-                _state.update { it.copy(overview = dto) }
+                _state.update { current ->
+                    val mergedCooldowns = current.nudgeUnlockAtByChallengeId.toMutableMap()
+                    dto?.activeChallenges.orEmpty().forEach { ch ->
+                        val resolved = resolveAndPersistNudgeUnlockAt(ch)
+                        if (resolved != null) {
+                            mergedCooldowns[ch.id] = resolved
+                        } else {
+                            mergedCooldowns.remove(ch.id)
+                        }
+                    }
+                    current.copy(
+                        overview = dto,
+                        nudgeUnlockAtByChallengeId = mergedCooldowns
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -342,11 +357,18 @@ class ChallengeViewModel(
             _state.update { it.copy(isLoadingDetail = true, detailError = null) }
             apiClient.getChallengeDetail(challengeId)
                 .onSuccess { detail ->
+                    val resolvedUnlock = resolveAndPersistNudgeUnlockAt(detail.challenge)
                     _state.update {
+                        val updatedMap = if (resolvedUnlock != null) {
+                            it.nudgeUnlockAtByChallengeId + (detail.challenge.id to resolvedUnlock)
+                        } else {
+                            it.nudgeUnlockAtByChallengeId - detail.challenge.id
+                        }
                         it.copy(
                             selectedDetail = detail,
                             isLoadingDetail = false,
-                            detailError = null
+                            detailError = null,
+                            nudgeUnlockAtByChallengeId = updatedMap
                         )
                     }
                 }
@@ -402,15 +424,52 @@ class ChallengeViewModel(
         }
     }
 
+    private fun resolveAndPersistNudgeUnlockAt(
+        challenge: ChallengeDto,
+        nowMs: Long = currentTimeMillis()
+    ): Long? {
+        val currentUserId = tokenStorage.getUserId().takeIf { it > 0 } ?: _state.value.userId
+        val serverUnlockAt = when {
+            challenge.nudgeCooldownRemainingSeconds > 0L -> nowMs + challenge.nudgeCooldownRemainingSeconds * 1000L
+            challenge.nextNudgeAvailableAtMs != null && challenge.nextNudgeAvailableAtMs!! > nowMs -> challenge.nextNudgeAvailableAtMs
+            else -> null
+        }
+        val localUnlockAt = tokenStorage.getChallengeNudgeUnlockAtMs(challenge.id, currentUserId)
+            .takeIf { it > nowMs }
+        if (serverUnlockAt != null && serverUnlockAt > (localUnlockAt ?: 0L) && currentUserId > 0) {
+            tokenStorage.setChallengeNudgeUnlockAtMs(challenge.id, serverUnlockAt, currentUserId)
+        }
+        return listOfNotNull(serverUnlockAt, localUnlockAt).maxOrNull()
+    }
+
     private fun nudgeChallenge(challengeId: String) {
-        if (_state.value.isNudging) return
+        val nowBeforeCall = currentTimeMillis()
+        val cachedUnlock = _state.value.nudgeUnlockAtByChallengeId[challengeId] ?: 0L
+        if (_state.value.isNudging || cachedUnlock > nowBeforeCall) return
         viewModelScope.launch {
             _state.update { it.copy(isNudging = true) }
             apiClient.nudgeChallenge(challengeId)
                 .onSuccess { res ->
+                    val nowMs = currentTimeMillis()
+                    val unlockAtMs = when {
+                        res.retryAfterSeconds > 0L -> nowMs + res.retryAfterSeconds * 1000L
+                        res.nextNudgeAvailableAtMs != null && res.nextNudgeAvailableAtMs!! > nowMs -> res.nextNudgeAvailableAtMs
+                        res.sent -> nowMs + CHALLENGE_NUDGE_COOLDOWN_MS
+                        else -> null
+                    }
+                    val currentUserId = tokenStorage.getUserId().takeIf { it > 0 } ?: _state.value.userId
+                    if (unlockAtMs != null && currentUserId > 0) {
+                        tokenStorage.setChallengeNudgeUnlockAtMs(challengeId, unlockAtMs, currentUserId)
+                    }
                     _state.update {
+                        val updatedMap = if (unlockAtMs != null) {
+                            it.nudgeUnlockAtByChallengeId + (challengeId to unlockAtMs)
+                        } else {
+                            it.nudgeUnlockAtByChallengeId
+                        }
                         it.copy(
                             isNudging = false,
+                            nudgeUnlockAtByChallengeId = updatedMap,
                             infoMessage = res.message.ifBlank {
                                 if (res.sent) trEn("Hatırlatma gönderildi ⚡", "Nudge sent ⚡")
                                 else trEn("Şu an hatırlatma gönderilemiyor.", "Cannot send nudge right now.")

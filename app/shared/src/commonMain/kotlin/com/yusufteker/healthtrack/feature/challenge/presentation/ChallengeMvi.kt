@@ -53,6 +53,7 @@ data class ChallengeState(
     val detailError: String? = null,
     val isNudging: Boolean = false,
     val isLeavingChallenge: Boolean = false,
+    val nudgeUnlockAtByChallengeId: Map<String, Long> = emptyMap(),
 
     // Create Sheet
     val isCreateSheetOpen: Boolean = false,

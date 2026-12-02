@@ -158,4 +158,25 @@ class ChallengeModelsTest {
         val customTitle = autoWorkout.copy(title = "Yaz Fitliği Düellosu")
         assertEquals("Yaz Fitliği Düellosu", customTitle.localizedTitle(AppLanguage.EN))
     }
+
+    @Test
+    fun `formatNudgeCooldownRemaining formats hours, minutes, and seconds cleanly`() {
+        val fiveHours42MinMs = ((5L * 60L) + 42L) * 60_000L
+        assertEquals("5s 42dk", formatNudgeCooldownRemaining(fiveHours42MinMs, AppLanguage.TR))
+        assertEquals("5h 42m", formatNudgeCooldownRemaining(fiveHours42MinMs, AppLanguage.EN))
+
+        val exactSixHoursMs = 6L * 60L * 60_000L
+        assertEquals("6s", formatNudgeCooldownRemaining(exactSixHoursMs, AppLanguage.TR))
+        assertEquals("6h", formatNudgeCooldownRemaining(exactSixHoursMs, AppLanguage.EN))
+
+        val fifteenMinsMs = 15L * 60_000L
+        assertEquals("15dk", formatNudgeCooldownRemaining(fifteenMinsMs, AppLanguage.TR))
+        assertEquals("15m", formatNudgeCooldownRemaining(fifteenMinsMs, AppLanguage.EN))
+
+        val fortyFiveSecsMs = 45_000L
+        assertEquals("45sn", formatNudgeCooldownRemaining(fortyFiveSecsMs, AppLanguage.TR))
+        assertEquals("45s", formatNudgeCooldownRemaining(fortyFiveSecsMs, AppLanguage.EN))
+
+        assertEquals("", formatNudgeCooldownRemaining(0L, AppLanguage.TR))
+    }
 }

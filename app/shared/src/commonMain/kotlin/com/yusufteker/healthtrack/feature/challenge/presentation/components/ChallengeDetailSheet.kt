@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.model.*
+import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.feature.challenge.presentation.ChallengeIntent
 import com.yusufteker.healthtrack.theme.HealthColors
@@ -35,6 +37,7 @@ import com.yusufteker.healthtrack.theme.str
 import com.yusufteker.healthtrack.ui.components.AvatarImage
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,6 +45,7 @@ fun ChallengeDetailSheet(
     detail: ChallengeDetailDto,
     isNudging: Boolean,
     isLeaving: Boolean,
+    nudgeUnlockAtMs: Long? = null,
     onIntent: (ChallengeIntent) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -56,6 +60,7 @@ fun ChallengeDetailSheet(
             detail = detail,
             isNudging = isNudging,
             isLeaving = isLeaving,
+            nudgeUnlockAtMs = nudgeUnlockAtMs,
             onIntent = onIntent,
             onDismiss = onDismiss
         )
@@ -67,6 +72,7 @@ fun ChallengeDetailSheetContent(
     detail: ChallengeDetailDto,
     isNudging: Boolean,
     isLeaving: Boolean,
+    nudgeUnlockAtMs: Long? = null,
     onIntent: (ChallengeIntent) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -78,6 +84,17 @@ fun ChallengeDetailSheetContent(
     val isWorkout = ch.typeEnum == ChallengeType.WORKOUT_DAYS
     val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
     var showLeaveConfirm by remember { mutableStateOf(false) }
+
+    var nowMs by remember(nudgeUnlockAtMs) { mutableStateOf(currentTimeMillis()) }
+    LaunchedEffect(nudgeUnlockAtMs) {
+        while (nudgeUnlockAtMs != null && nudgeUnlockAtMs > nowMs) {
+            val remaining = nudgeUnlockAtMs - nowMs
+            delay(if (remaining <= 65_000L) 1_000L else 15_000L)
+            nowMs = currentTimeMillis()
+        }
+    }
+    val remainingCooldownMs = ((nudgeUnlockAtMs ?: 0L) - nowMs).coerceAtLeast(0L)
+    val isOnCooldown = remainingCooldownMs > 0L
 
     if (showLeaveConfirm) {
         AlertDialog(
@@ -449,16 +466,29 @@ fun ChallengeDetailSheetContent(
                 if (ch.statusEnum == ChallengeStatus.ACTIVE) {
                     Button(
                         onClick = { onIntent(ChallengeIntent.OnNudgeChallenge(ch.id)) },
-                        enabled = !isNudging,
+                        enabled = !isNudging && !isOnCooldown,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accent,
-                            contentColor = Color.Black
+                            contentColor = Color.Black,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     ) {
                         if (isNudging) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else if (isOnCooldown) {
+                            val remainingText = formatNudgeCooldownRemaining(remainingCooldownMs, lang)
+                            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = str("$remainingText sonra", "In $remainingText"),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         } else {
                             Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))

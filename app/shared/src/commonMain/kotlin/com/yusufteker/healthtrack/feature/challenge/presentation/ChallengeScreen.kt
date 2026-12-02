@@ -75,6 +75,7 @@ fun ChallengeScreen(
             detail = detail,
             isNudging = state.isNudging,
             isLeaving = state.isLeavingChallenge,
+            nudgeUnlockAtMs = state.nudgeUnlockAtByChallengeId[detail.challenge.id],
             onIntent = onIntent,
             onDismiss = { onIntent(ChallengeIntent.OnDismissDetail) }
         )

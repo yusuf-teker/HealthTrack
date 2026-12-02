@@ -833,4 +833,14 @@ class TokenStorage(private val settings: Settings = Settings()) {
             settings.putString("${KEY_MUTED_WORKOUT_FRIENDS_PREFIX}_$userId", clean.joinToString(","))
         }
     }
+
+    fun getChallengeNudgeUnlockAtMs(challengeId: String, userId: Int = getUserId()): Long {
+        if (challengeId.isBlank() || userId <= 0) return 0L
+        return settings.getLong("challenge_nudge_unlock_${userId}_$challengeId", 0L)
+    }
+
+    fun setChallengeNudgeUnlockAtMs(challengeId: String, unlockAtMs: Long, userId: Int = getUserId()) {
+        if (challengeId.isBlank() || userId <= 0) return
+        settings.putLong("challenge_nudge_unlock_${userId}_$challengeId", unlockAtMs)
+    }
 }

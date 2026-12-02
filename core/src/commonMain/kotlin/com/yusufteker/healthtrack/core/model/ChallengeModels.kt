@@ -163,7 +163,9 @@ data class ChallengeDto(
     val isGroup: Boolean = false,
     val myInviteStatus: String = "PENDING",
     val participants: List<ChallengeParticipantDto> = emptyList(),
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val nextNudgeAvailableAtMs: Long? = null,
+    val nudgeCooldownRemainingSeconds: Long = 0L
 )
 
 @Serializable
@@ -217,8 +219,31 @@ data class ChallengesOverviewResponseDto(
 data class ChallengeNudgeResponseDto(
     val sent: Boolean,
     val nudgedCount: Int = 0,
-    val message: String = ""
+    val message: String = "",
+    val nextNudgeAvailableAtMs: Long? = null,
+    val retryAfterSeconds: Long = 0L
 )
+
+const val CHALLENGE_NUDGE_COOLDOWN_MS: Long = 6L * 60L * 60L * 1000L
+
+fun formatNudgeCooldownRemaining(
+    remainingMs: Long,
+    language: AppLanguage = LocalizationManager.currentLanguage
+): String {
+    if (remainingMs <= 0L) return ""
+    if (remainingMs < 60_000L) {
+        val secs = ((remainingMs + 999L) / 1000L).coerceAtLeast(1L)
+        return trEn("${secs}sn", "${secs}s", language)
+    }
+    val totalMinutes = ((remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+    val hours = totalMinutes / 60L
+    val mins = totalMinutes % 60L
+    return when {
+        hours > 0L && mins > 0L -> trEn("${hours}s ${mins}dk", "${hours}h ${mins}m", language)
+        hours > 0L -> trEn("${hours}s", "${hours}h", language)
+        else -> trEn("${mins}dk", "${mins}m", language)
+    }
+}
 
 val ChallengeDto.typeEnum: ChallengeType
     get() = ChallengeType.fromWire(type)
