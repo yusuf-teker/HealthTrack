@@ -2,6 +2,8 @@ package com.yusufteker.healthtrack
 
 import com.russhwolf.settings.MapSettings
 import com.yusufteker.healthtrack.core.database.HealthDatabase
+import com.yusufteker.healthtrack.core.i18n.AppLanguage
+import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
@@ -403,6 +405,75 @@ class DeviceHealthSyncTest {
             val ach = gamification.achievements.first { it.badgeId == expectedBadge }
             assertTrue(ach.isUnlocked, "Expected $category from watch to unlock $expectedBadge")
             assertEquals(1, ach.currentLevel)
+        }
+    }
+
+    @Test
+    fun `Huawei strength and elliptical workouts in same 5 min bucket keep distinct IDs and update on title change`() = runTest {
+        val previousLang = LocalizationManager.currentLanguage
+        LocalizationManager.setLanguage(AppLanguage.TR, settings = null)
+        try {
+            val (database, _, manager) = createTestFixture()
+            val sameBucketStart = 1_763_877_600_000L // Exact 5-minute bucket boundary
+
+            val strength = DeviceWorkoutRecord(
+                externalId = "hw_str_1",
+                date = "2026-11-23",
+                category = DeviceExerciseCategory.STRENGTH,
+                customTitle = null,
+                durationMinutes = 45,
+                caloriesBurned = 340,
+                startTimeMillis = sameBucketStart,
+                endTimeMillis = sameBucketStart + 45 * 60_000L,
+                sourcePackage = "com.huawei.health",
+                sourceName = "Huawei Health"
+            )
+            val elliptical = DeviceWorkoutRecord(
+                externalId = "hw_ell_1",
+                date = "2026-11-23",
+                category = DeviceExerciseCategory.ELLIPTICAL,
+                customTitle = null,
+                durationMinutes = 30,
+                caloriesBurned = 265,
+                startTimeMillis = sameBucketStart + 30_000L, // Same 5-min bucket
+                endTimeMillis = sameBucketStart + 30 * 60_000L,
+                sourcePackage = "com.huawei.health",
+                sourceName = "Huawei Health"
+            )
+
+            val dto = HuaweiSyncResponseDto(
+                connected = true,
+                workouts = listOf(strength, elliptical),
+                platformName = "Huawei Health"
+            )
+            val firstSummary = manager.mergeSnapshot(dto.toDeviceHealthSnapshot(), syncToCloud = false)
+            assertEquals(2, firstSummary.importedWorkouts)
+            assertEquals(0, firstSummary.updatedWorkouts)
+
+            val saved = database.getAllWorkoutsForSync(1).filter { !it.isDeleted }
+            assertEquals(2, saved.size)
+            assertEquals(2, saved.map { it.id }.toSet().size)
+            val savedStrength = saved.first { it.rawText.contains("Ağırlık Antrenmanı") }
+            val savedElliptical = saved.first { it.rawText.contains("Eliptik Bisiklet") }
+            assertEquals(340, savedStrength.caloriesBurned)
+            assertEquals(265, savedElliptical.caloriesBurned)
+
+            // Re-sync with a clearer customTitle -> should update existing record rather than skipping stale title
+            val updatedDto = dto.copy(
+                workouts = listOf(
+                    strength.copy(customTitle = "Üst Vücut Ağırlık"),
+                    elliptical
+                )
+            )
+            val secondSummary = manager.mergeSnapshot(updatedDto.toDeviceHealthSnapshot(), syncToCloud = false)
+            assertEquals(0, secondSummary.importedWorkouts)
+            assertEquals(1, secondSummary.updatedWorkouts)
+            assertEquals(1, secondSummary.skippedWorkouts)
+
+            val refreshed = database.getAllWorkoutsForSync(1).filter { !it.isDeleted }
+            assertTrue(refreshed.any { it.id == savedStrength.id && it.rawText.contains("Üst Vücut Ağırlık") })
+        } finally {
+            LocalizationManager.setLanguage(previousLang, settings = null)
         }
     }
 }

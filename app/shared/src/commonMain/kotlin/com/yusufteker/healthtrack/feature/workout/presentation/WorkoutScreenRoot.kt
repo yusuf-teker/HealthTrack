@@ -18,6 +18,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun WorkoutScreenRoot(
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
+    onOpenDeviceSettings: () -> Unit = {},
     onShowToast: (String) -> Unit = {},
     viewModel: WorkoutViewModel = koinViewModel(),
     modifier: Modifier = Modifier
@@ -58,6 +59,7 @@ fun WorkoutScreenRoot(
         onIntent = viewModel::onIntent,
         onOpenPremiumOffer = onOpenPremiumOffer,
         onOpenGuestAuth = onOpenGuestAuth,
+        onOpenDeviceSettings = onOpenDeviceSettings,
         modifier = modifier
     )
 }

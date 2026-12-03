@@ -304,8 +304,9 @@ class DeviceHealthSyncManager(
             )
 
             if (existingById != null) {
-                // Already synced before with this deterministic ID: check if watch updated duration or calories
-                val changed = existingById.caloriesBurned != resolvedCalories ||
+                // Already synced before with this deterministic ID: check if watch updated duration, calories, title or telemetry
+                val changed = existingById.rawText != rawTitle ||
+                    existingById.caloriesBurned != resolvedCalories ||
                     existingById.durationMinutes != resolvedDuration ||
                     existingById.aiAnalysis != telemetrySummary
                 if (!changed) {

@@ -29,9 +29,9 @@ enum class OnboardingStep(
     val badgeEn: String
 ) {
     FOOD_AI_DEMO("1/4 • BESLENME", "1/4 • NUTRITION"),
-    WORKOUT_SYNC_DEMO("2/4 • SPOR & DENGE", "2/4 • WORKOUT & BALANCE"),
-    WEIGHT_TREND_DEMO("3/4 • AKILLI KİLO", "3/4 • SMART WEIGHT"),
-    ANALYTICS_AI_DEMO("4/4 • AI KOÇ & RAPOR", "4/4 • AI COACH & REPORT"),
+    WORKOUT_SYNC_DEMO("2/4 • SPOR & SAAT", "2/4 • WORKOUT & WATCH"),
+    WEIGHT_TREND_DEMO("3/4 • KİLO & TARTI", "3/4 • WEIGHT & SCALE"),
+    ANALYTICS_AI_DEMO("4/4 • AI KOÇ", "4/4 • AI COACH"),
     READY_TO_START("HAZIRSIN", "YOU'RE READY");
 
     fun badge(lang: AppLanguage): String = trEn(badgeTr, badgeEn, lang)
@@ -48,14 +48,16 @@ enum class OnboardingMicroStep(
     FOOD_REVIEW_SHEET(OnboardingStep.FOOD_AI_DEMO, SpotlightTargetId.FOOD_REVIEW_CONFIRM),
     FOOD_RESULT_GAUGE(OnboardingStep.FOOD_AI_DEMO, SpotlightTargetId.FOOD_CALORIE_GAUGE, preferTopScroll = true),
 
-    // 2. Egzersiz (Workout)
+    // 2. Egzersiz & Saat (Workout & Watch)
     WORKOUT_INPUT(OnboardingStep.WORKOUT_SYNC_DEMO, SpotlightTargetId.WORKOUT_INPUT_FIELD),
     WORKOUT_CALCULATE(OnboardingStep.WORKOUT_SYNC_DEMO, SpotlightTargetId.WORKOUT_CALCULATE_BUTTON),
     WORKOUT_RESULT_GAUGE(OnboardingStep.WORKOUT_SYNC_DEMO, SpotlightTargetId.WORKOUT_HERO_GAUGE, preferTopScroll = true),
+    WORKOUT_WATCH_SYNC(OnboardingStep.WORKOUT_SYNC_DEMO, SpotlightTargetId.WORKOUT_WATCH_CARD, preferTopScroll = true),
 
-    // 3. Kilo (Weight)
+    // 3. Kilo & Tartı (Weight & Scale)
     WEIGHT_ADD(OnboardingStep.WEIGHT_TREND_DEMO, SpotlightTargetId.WEIGHT_ADD_BUTTON, preferTopScroll = true),
     WEIGHT_RESULT_CHART(OnboardingStep.WEIGHT_TREND_DEMO, SpotlightTargetId.WEIGHT_CHART_CARD),
+    WEIGHT_SCALE_SYNC(OnboardingStep.WEIGHT_TREND_DEMO, SpotlightTargetId.WEIGHT_BLE_SCALE_BUTTON, preferTopScroll = true),
 
     // 4. Analiz & Rapor (Analytics)
     ANALYTICS_GENERATE(OnboardingStep.ANALYTICS_AI_DEMO, SpotlightTargetId.ANALYTICS_GENERATE_BUTTON),

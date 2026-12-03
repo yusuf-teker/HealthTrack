@@ -1097,7 +1097,7 @@ class ProfileViewModel(
                     val snapshot = dto.toDeviceHealthSnapshot()
                     val summary = deviceHealthSyncManager.mergeSnapshot(snapshot)
                     tokenStorage.setLastHuaweiSyncMs(currentTimeMillis())
-                    val msg = if (showConnectedFeedback && summary.totalChanges == 0) {
+                    val baseMsg = if (showConnectedFeedback && summary.totalChanges == 0 && dto.warnings.isEmpty()) {
                         trEn(
                             "Huawei Sağlık bağlandı ✓ Verileriniz eşitlendi.",
                             "Huawei Health connected ✓ Your data is synced.",
@@ -1106,6 +1106,47 @@ class ProfileViewModel(
                     } else {
                         summary.toUserMessage(lang)
                     }
+                    val activityRecordsWarning = dto.warnings.firstOrNull {
+                        it.startsWith("activityRecords", ignoreCase = true)
+                    }
+                    val warningErrorMessage = when {
+                        activityRecordsWarning != null && activityRecordsWarning.contains("403_scope_not_approved") -> trEn(
+                            "Huawei egzersiz kayıtları izni (activityrecord.read) AppGallery Connect tarafında henüz aktif değil. Günlük adımlar eşitlendi.",
+                            "Huawei workout records permission (activityrecord.read) is not yet enabled on AppGallery Connect. Daily steps synced.",
+                            lang
+                        )
+                        activityRecordsWarning != null && activityRecordsWarning.contains("(403)") -> trEn(
+                            "Huawei egzersiz kayıtlarına erişim reddedildi: $activityRecordsWarning",
+                            "Huawei denied workout records access: $activityRecordsWarning",
+                            lang
+                        )
+                        activityRecordsWarning != null -> trEn(
+                            "Huawei egzersiz kayıtları alınamadı: $activityRecordsWarning",
+                            "Could not fetch Huawei workout records: $activityRecordsWarning",
+                            lang
+                        )
+                        else -> null
+                    }
+                    val warningSummarySuffix = when {
+                        activityRecordsWarning != null &&
+                            (activityRecordsWarning.contains("403_scope_not_approved") || activityRecordsWarning.contains("(403)")) -> trEn(
+                            "\n⚠️ Egzersiz izni bekleniyor (403)",
+                            "\n⚠️ Workout permission pending (403)",
+                            lang
+                        )
+                        activityRecordsWarning != null -> trEn(
+                            "\n⚠️ Egzersiz kayıtları alınamadı",
+                            "\n⚠️ Workout records unavailable",
+                            lang
+                        )
+                        dto.warnings.isNotEmpty() -> trEn(
+                            "\n⚠️ Uyarı: ${dto.warnings.first()}",
+                            "\n⚠️ Warning: ${dto.warnings.first()}",
+                            lang
+                        )
+                        else -> ""
+                    }
+                    val msg = baseMsg + warningSummarySuffix
                     _state.update {
                         it.copy(
                             isHuaweiBusy = false,
@@ -1113,7 +1154,8 @@ class ProfileViewModel(
                             isHuaweiNeedsReauth = false,
                             hasConnectedDevice = true,
                             lastHuaweiSyncSummary = msg,
-                            lastDeviceSyncSummary = msg
+                            lastDeviceSyncSummary = msg,
+                            errorMessage = warningErrorMessage
                         )
                     }
                     if (showConnectedFeedback) {

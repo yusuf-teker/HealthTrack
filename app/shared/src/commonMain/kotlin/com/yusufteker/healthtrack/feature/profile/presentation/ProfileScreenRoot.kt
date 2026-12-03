@@ -35,6 +35,7 @@ fun ProfileScreenRoot(
     onStartChallenge: ((Int) -> Unit)? = null,
     onLogout: () -> Unit = {},
     onShowToast: (String) -> Unit = {},
+    initialTab: ProfileTab = ProfileTab.PROFILE_GOALS,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = koinViewModel()
 ) {
@@ -141,6 +142,7 @@ fun ProfileScreenRoot(
             dailyReminderNotifier.requestPermission { _ -> }
         },
         isDeviceAuthorized = isDeviceAuthorized,
+        initialTab = initialTab,
         modifier = modifier
     )
 }

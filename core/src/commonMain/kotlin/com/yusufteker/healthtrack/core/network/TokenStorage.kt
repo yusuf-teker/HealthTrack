@@ -583,6 +583,8 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_HIDDEN_FREQUENT_FOODS = "ht_hidden_frequent_foods"
         private const val KEY_EXCLUDED_FOOD_INGREDIENTS = "ht_excluded_food_ingredients"
         private const val KEY_FAVORITE_FOOD_INGREDIENTS = "ht_favorite_food_ingredients"
+        private const val KEY_WORKOUT_DEVICE_TIP_DISMISSED = "ht_workout_device_tip_dismissed"
+        private const val KEY_WEIGHT_SCALE_TIP_DISMISSED = "ht_weight_scale_tip_dismissed"
         const val KEY_SOCIAL_FRIENDS_COUNT_PREFIX = "ht_social_friends_count"
     }
 
@@ -604,6 +606,20 @@ class TokenStorage(private val settings: Settings = Settings()) {
 
     fun setAutoDeviceSyncEnabled(enabled: Boolean) {
         settings.putBoolean(KEY_AUTO_DEVICE_SYNC_ENABLED, enabled)
+    }
+
+    fun isWorkoutDeviceTipDismissed(): Boolean =
+        settings.getBoolean(KEY_WORKOUT_DEVICE_TIP_DISMISSED, false)
+
+    fun setWorkoutDeviceTipDismissed(dismissed: Boolean) {
+        settings.putBoolean(KEY_WORKOUT_DEVICE_TIP_DISMISSED, dismissed)
+    }
+
+    fun isWeightScaleTipDismissed(): Boolean =
+        settings.getBoolean(KEY_WEIGHT_SCALE_TIP_DISMISSED, false)
+
+    fun setWeightScaleTipDismissed(dismissed: Boolean) {
+        settings.putBoolean(KEY_WEIGHT_SCALE_TIP_DISMISSED, dismissed)
     }
 
     fun hasConnectedDevice(): Boolean = settings.getBoolean(KEY_HAS_CONNECTED_DEVICE, false)

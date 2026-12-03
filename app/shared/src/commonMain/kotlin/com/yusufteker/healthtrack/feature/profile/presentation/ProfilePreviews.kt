@@ -110,6 +110,34 @@ fun ProfileScreenEnglishPreview() {
 
 @Preview
 @Composable
+fun ProfileDevicesAccountDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        ProfileScreen(
+            state = populatedProfileState,
+            onIntent = {},
+            onBack = {},
+            onLogout = {},
+            initialTab = ProfileTab.DEVICES_ACCOUNT
+        )
+    }
+}
+
+@Preview
+@Composable
+fun ProfileDevicesAccountLightPreview() {
+    HealthTrackTheme(darkTheme = false, themeAccent = AppThemeColor.TEAL) {
+        ProfileScreen(
+            state = populatedProfileState.copy(isDarkMode = false),
+            onIntent = {},
+            onBack = {},
+            onLogout = {},
+            initialTab = ProfileTab.DEVICES_ACCOUNT
+        )
+    }
+}
+
+@Preview
+@Composable
 fun ProfileScreenHuaweiConnectedPreview() {
     HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
         ProfileScreen(
@@ -119,7 +147,8 @@ fun ProfileScreenHuaweiConnectedPreview() {
             ),
             onIntent = {},
             onBack = {},
-            onLogout = {}
+            onLogout = {},
+            initialTab = ProfileTab.DEVICES_ACCOUNT
         )
     }
 }

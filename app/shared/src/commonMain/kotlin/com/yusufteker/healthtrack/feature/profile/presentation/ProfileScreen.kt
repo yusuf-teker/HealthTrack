@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -46,9 +47,12 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.ui.components.BrandSyncHelperSection
 import com.yusufteker.healthtrack.ui.components.DeviceConnectionGuideDialog
+import com.yusufteker.healthtrack.ui.components.DeviceSyncBrand
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
+import com.yusufteker.healthtrack.ui.components.HuaweiCloudControls
 import com.yusufteker.healthtrack.ui.components.LanguageSelectorPill
 import com.yusufteker.healthtrack.ui.components.PlanoraFindFriendsButton
 import com.yusufteker.healthtrack.ui.components.PlanoraFollowListSheet
@@ -59,7 +63,7 @@ import com.yusufteker.healthtrack.ui.components.PlanoraSearchUsersSheet
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 
-private enum class ProfileTab(val titleTr: String, val titleEn: String, val icon: ImageVector) {
+enum class ProfileTab(val titleTr: String, val titleEn: String, val icon: ImageVector) {
     PROFILE_GOALS("Profil & Hedefler", "Profile & Goals", Icons.Rounded.Person),
     NOTIFICATIONS_THEME("Bildirim & Tema", "Alerts & Theme", Icons.Rounded.Notifications),
     DEVICES_ACCOUNT("Cihaz & Hesap", "Devices & Account", Icons.Rounded.Watch)
@@ -80,6 +84,7 @@ fun ProfileScreen(
     hasNotificationPermission: Boolean = true,
     onRequestNotificationPermission: () -> Unit = {},
     isDeviceAuthorized: Boolean = state.hasConnectedDevice,
+    initialTab: ProfileTab = ProfileTab.PROFILE_GOALS,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -87,12 +92,13 @@ fun ProfileScreen(
     val isDark = LocalIsDarkTheme.current
     val lang = appLang()
 
-    var selectedTab by remember { mutableStateOf(ProfileTab.PROFILE_GOALS) }
+    var selectedTab by remember(initialTab) { mutableStateOf(initialTab) }
     var showEditBodyDialog by remember { mutableStateOf(false) }
     var showEditGoalsDialog by remember { mutableStateOf(false) }
     var showWorkoutReminderDialog by remember { mutableStateOf(false) }
     var showWeightReminderDialog by remember { mutableStateOf(false) }
     var showDeviceGuideDialog by remember { mutableStateOf(false) }
+    var guideInitialBrand by remember { mutableStateOf<DeviceSyncBrand?>(null) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var showCustomApiKeyDialog by remember { mutableStateOf(false) }
@@ -100,6 +106,16 @@ fun ProfileScreen(
     var followListTabToOpen by remember { mutableStateOf<Int?>(null) }
     var showSearchUsersSheet by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+
+    val huaweiControls = HuaweiCloudControls(
+        isConnected = state.isHuaweiConnected,
+        needsReauth = state.isHuaweiNeedsReauth,
+        isBusy = state.isHuaweiBusy,
+        lastSyncSummary = state.lastHuaweiSyncSummary,
+        onConnect = { onIntent(ProfileIntent.OnConnectHuaweiClicked) },
+        onSyncNow = { onIntent(ProfileIntent.OnSyncHuaweiClicked) },
+        onRequestDisconnect = { showHuaweiDisconnectDialog = true }
+    )
 
     if (followListTabToOpen != null) {
         PlanoraFollowListSheet(
@@ -1212,19 +1228,19 @@ fun ProfileScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (state.isDeviceSyncing) {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(20.dp),
                                         strokeWidth = 2.dp,
                                         color = MaterialTheme.colorScheme.tertiary
                                     )
@@ -1233,18 +1249,18 @@ fun ProfileScreen(
                                         imageVector = Icons.Rounded.Watch,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.tertiary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = str("Akıllı Saat & Tartı", "Smart Watch & Scale"),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        text = str("Saat & Tartı", "Watch & Scale"),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -1258,7 +1274,7 @@ fun ProfileScreen(
                                         deviceHealthBridge.status == HealthPlatformStatus.NOT_INSTALLED ->
                                             str("Kurulu Değil", "Not Installed") to Color(0xFFF97316)
                                         else ->
-                                            str("İzin Gerekli", "Permission Needed") to Color(0xFFF59E0B)
+                                            str("Hazır Değil", "Setup Needed") to Color(0xFFF59E0B)
                                     }
                                     Surface(
                                         color = badgeColor.copy(alpha = 0.16f),
@@ -1268,23 +1284,25 @@ fun ProfileScreen(
                                         Text(
                                             text = badgeText,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp
+                                                fontWeight = FontWeight.Bold
                                             ),
                                             color = badgeColor,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                             maxLines = 1
                                         )
                                     }
                                 }
                                 Text(
                                     text = state.lastDeviceSyncSummary
+                                        ?.substringBefore("\n")
                                         ?: str(
-                                            "${deviceHealthBridge.platformName} · Tartı ve saat verilerini eşitle",
-                                            "${deviceHealthBridge.platformName} · Sync smart scale & watch data"
+                                            "${deviceHealthBridge.platformName} ve saat verilerinizi eşitleyin",
+                                            "Sync ${deviceHealthBridge.platformName} & smartwatch data"
                                         ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -1292,78 +1310,124 @@ fun ProfileScreen(
                         if (deviceHealthBridge.status != HealthPlatformStatus.NOT_SUPPORTED) {
                             IconButton(
                                 onClick = { deviceHealthBridge.openHealthSettings() },
-                                modifier = Modifier.size(32.dp).bounceClick()
+                                modifier = Modifier.size(34.dp).bounceClick()
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Settings,
                                     contentDescription = str("Health Connect Ayarları", "Health Settings"),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilledTonalButton(
-                            onClick = {
-                                onIntent(ProfileIntent.OnDeviceSyncStarted)
-                                deviceHealthBridge.syncLastDays(days = 30) { result ->
-                                    onIntent(ProfileIntent.OnDeviceSnapshotReceived(result))
-                                }
-                            },
-                            enabled = !state.isDeviceSyncing,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).bounceClick(),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
+                    val hasAnyDeviceConnection = isDeviceAuthorized || state.hasConnectedDevice || state.isHuaweiConnected
+                    if (hasAnyDeviceConnection) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Sync,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (state.isDeviceSyncing) str("Okunuyor...", "Reading...") else str("Cihazları Eşitle", "Sync Devices"),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
+                            FilledTonalButton(
+                                onClick = {
+                                    onIntent(ProfileIntent.OnDeviceSyncStarted)
+                                    deviceHealthBridge.syncLastDays(days = 30) { result ->
+                                        onIntent(ProfileIntent.OnDeviceSnapshotReceived(result))
+                                    }
+                                    if (state.isHuaweiConnected && !state.isHuaweiNeedsReauth && !state.isHuaweiBusy) {
+                                        onIntent(ProfileIntent.OnSyncHuaweiClicked)
+                                    }
+                                },
+                                enabled = !state.isDeviceSyncing,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(46.dp).bounceClick(),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (state.isDeviceSyncing) str("Okunuyor...", "Reading...") else str("Şimdi Eşitle", "Sync Now"),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
 
-                        OutlinedButton(
-                            onClick = { showDeviceGuideDialog = true },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.bounceClick(),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            OutlinedButton(
+                                onClick = {
+                                    guideInitialBrand = null
+                                    showDeviceGuideDialog = true
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.height(46.dp).bounceClick(),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AddCircleOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = str("Cihaz Ekle", "Add Device"),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                guideInitialBrand = null
+                                showDeviceGuideDialog = true
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).bounceClick()
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.HelpOutline,
-                                contentDescription = str("Nasıl Bağlanır?", "How to Connect?"),
-                                modifier = Modifier.size(16.dp)
+                                imageVector = Icons.Rounded.Watch,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = str("Rehber", "Guide"),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                text = str("Cihaz Bağla", "Connect Device"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                         }
                     }
 
+                    if (state.isHuaweiConnected || state.isHuaweiNeedsReauth) {
+                        ActiveHuaweiCloudStrip(
+                            controls = huaweiControls,
+                            onClick = {
+                                guideInitialBrand = DeviceSyncBrand.HUAWEI
+                                showDeviceGuideDialog = true
+                            }
+                        )
+                    }
+
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
 
-                    HuaweiCloudSyncSection(
-                        isConnected = state.isHuaweiConnected,
-                        needsReauth = state.isHuaweiNeedsReauth,
-                        isBusy = state.isHuaweiBusy,
-                        lastSyncSummary = state.lastHuaweiSyncSummary,
-                        onConnect = { onIntent(ProfileIntent.OnConnectHuaweiClicked) },
-                        onSyncNow = { onIntent(ProfileIntent.OnSyncHuaweiClicked) },
-                        onRequestDisconnect = { showHuaweiDisconnectDialog = true }
+                    BrandSyncHelperSection(
+                        platformName = deviceHealthBridge.platformName,
+                        isDeviceSyncing = state.isDeviceSyncing,
+                        huaweiControls = huaweiControls,
+                        onOpenHealthSettings = { deviceHealthBridge.openHealthSettings() },
+                        onSyncDeviceBridge = {
+                            onIntent(ProfileIntent.OnDeviceSyncStarted)
+                            deviceHealthBridge.syncLastDays(days = 30) { result ->
+                                onIntent(ProfileIntent.OnDeviceSnapshotReceived(result))
+                            }
+                        },
+                        onOpenFullGuide = { brand ->
+                            guideInitialBrand = brand
+                            showDeviceGuideDialog = true
+                        }
                     )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
@@ -1373,21 +1437,12 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = str("Otomatik Cihaz Senkronizasyonu", "Automatic Device Sync"),
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = str(
-                                    "Uygulama açılışında ve ön plana gelince arka planda sessizce günceller.",
-                                    "Silently syncs measurements & workouts on launch and resume."
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = str("Otomatik Eşitleme", "Automatic Sync"),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = state.isAutoDeviceSyncEnabled,
@@ -1730,7 +1785,9 @@ fun ProfileScreen(
                     onIntent(ProfileIntent.OnDeviceSnapshotReceived(result))
                 }
             },
-            onDismiss = { showDeviceGuideDialog = false }
+            onDismiss = { showDeviceGuideDialog = false },
+            initialBrand = guideInitialBrand,
+            huaweiControls = huaweiControls
         )
     }
 
@@ -1805,171 +1862,99 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun HuaweiCloudSyncSection(
-    isConnected: Boolean,
-    needsReauth: Boolean,
-    isBusy: Boolean,
-    lastSyncSummary: String?,
-    onConnect: () -> Unit,
-    onSyncNow: () -> Unit,
-    onRequestDisconnect: () -> Unit
+private fun ActiveHuaweiCloudStrip(
+    controls: HuaweiCloudControls,
+    onClick: () -> Unit
 ) {
-    val huaweiAccent = Color(0xFFEF4444)
-    val (statusLabel, statusColor) = when {
-        needsReauth -> str("Yeniden Bağla", "Reconnect") to Color(0xFFF59E0B)
-        isConnected -> str("Bağlı ✓", "Connected ✓") to Color(0xFF10B981)
-        else -> str("Bağlı Değil", "Not Connected") to MaterialTheme.colorScheme.onSurfaceVariant
+    val statusColor = if (controls.needsReauth) Color(0xFFF59E0B) else Color(0xFF10B981)
+    val statusLabel = if (controls.needsReauth) {
+        str("Yeniden Bağla", "Reconnect")
+    } else {
+        str("Bağlı ✓", "Connected ✓")
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        color = statusColor.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.25f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(huaweiAccent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    if (isBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = huaweiAccent
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.CloudSync,
-                            contentDescription = null,
-                            tint = huaweiAccent,
-                            modifier = Modifier.size(16.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(statusColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (controls.isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = statusColor
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudSync,
+                                contentDescription = null,
+                                tint = statusColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = str("Huawei Sağlık", "Huawei Health"),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Surface(
+                        color = statusColor.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = statusColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            maxLines = 1
                         )
                     }
                 }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            controls.lastSyncSummary?.let { summary ->
                 Text(
-                    text = str("Huawei Sağlık (Doğrudan Bulut)", "Huawei Health (Direct Cloud)"),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            Surface(
-                color = statusColor.copy(alpha = 0.15f),
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f))
-            ) {
-                Text(
-                    text = statusLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp
-                    ),
-                    color = statusColor,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    maxLines = 1
-                )
-            }
-        }
-
-        Text(
-            text = lastSyncSummary ?: if (isConnected && !needsReauth) {
-                str(
-                    "Health Sync olmadan adım, egzersiz, nabız ve kilo doğrudan çekilir.",
-                    "Steps, workouts, heart rate & weight sync directly without Health Sync."
-                )
-            } else {
-                str(
-                    "Huawei Watch ve bileklik verilerini Health Sync olmadan doğrudan bağlayın.",
-                    "Connect Huawei Watch & Band directly with no bridge app needed."
-                )
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        if (!isConnected || needsReauth) {
-            Button(
-                onClick = onConnect,
-                enabled = !isBusy,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().bounceClick(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = huaweiAccent,
-                    contentColor = Color.White
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Link,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = when {
-                        isBusy -> str("Hazırlanıyor...", "Preparing...")
-                        needsReauth -> str("Huawei Sağlık'ı Yeniden Bağla", "Reconnect Huawei Health")
-                        else -> str("Huawei Sağlık ile Bağlan", "Connect Huawei Health")
-                    },
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = onSyncNow,
-                    enabled = !isBusy,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).bounceClick(),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = huaweiAccent.copy(alpha = 0.16f),
-                        contentColor = huaweiAccent
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Sync,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isBusy) str("Eşitleniyor...", "Syncing...") else str("Huawei Eşitle", "Sync Huawei"),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onRequestDisconnect,
-                    enabled = !isBusy,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.bounceClick(),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = str("Bağlantıyı Kes", "Disconnect"),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1
-                    )
-                }
             }
         }
     }

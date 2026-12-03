@@ -3,6 +3,9 @@ package com.yusufteker.healthtrack.ui.components.preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -910,6 +913,162 @@ fun PlanoraFriendProfileSheetLightPreview() {
                 onToggleWorkoutTracking = {},
                 onUnfollow = {},
                 onDismiss = {}
+            )
+        }
+    }
+}
+
+private val previewHuaweiControls = HuaweiCloudControls(
+    isConnected = false,
+    needsReauth = false,
+    isBusy = false,
+    lastSyncSummary = null,
+    onConnect = {},
+    onSyncNow = {},
+    onRequestDisconnect = {}
+)
+
+@Preview
+@Composable
+fun BrandSyncHelperNeutralDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            BrandSyncHelperSection(
+                platformName = "Health Connect",
+                isDeviceSyncing = false,
+                huaweiControls = previewHuaweiControls,
+                onOpenHealthSettings = {},
+                onSyncDeviceBridge = {},
+                onOpenFullGuide = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun BrandSyncHelperAppleExpandedLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            BrandSyncHelperSection(
+                platformName = "Apple Sağlık",
+                isDeviceSyncing = false,
+                huaweiControls = previewHuaweiControls,
+                onOpenHealthSettings = {},
+                onSyncDeviceBridge = {},
+                onOpenFullGuide = {},
+                initialSelectedBrand = DeviceSyncBrand.APPLE
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun BrandSyncHelperHuaweiExpandedDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            BrandSyncHelperSection(
+                platformName = "Health Connect",
+                isDeviceSyncing = false,
+                huaweiControls = previewHuaweiControls.copy(isConnected = true),
+                onOpenHealthSettings = {},
+                onSyncDeviceBridge = {},
+                onOpenFullGuide = {},
+                initialSelectedBrand = DeviceSyncBrand.HUAWEI
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun DeviceConnectionWizardStep1DarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        DeviceConnectionGuideDialog(
+            platformName = "Health Connect",
+            onOpenHealthSettings = {},
+            onSyncNow = {},
+            onDismiss = {},
+            huaweiControls = previewHuaweiControls
+        )
+    }
+}
+
+@Preview
+@Composable
+fun DeviceConnectionWizardStep2HuaweiLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        DeviceConnectionGuideDialog(
+            platformName = "Health Connect",
+            onOpenHealthSettings = {},
+            onSyncNow = {},
+            onDismiss = {},
+            initialBrand = DeviceSyncBrand.HUAWEI,
+            huaweiControls = previewHuaweiControls.copy(
+                isConnected = true,
+                lastSyncSummary = "Huawei Sağlık verileri zaten güncel."
+            )
+        )
+    }
+}
+
+@Preview
+@Composable
+fun DeviceConnectHintCardWatchDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            DeviceConnectHintCard(
+                icon = Icons.Rounded.Watch,
+                accentColor = MaterialTheme.colorScheme.primary,
+                title = "Akıllı Saatini Bağla",
+                description = "Huawei, Apple, Samsung veya Xiaomi saatini bağlayarak adım ve antrenmanlarını otomatik aktarabilirsin.",
+                actionLabel = "Saat Bağla",
+                onActionClick = {},
+                onDismissForever = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun DeviceConnectHintCardScaleLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            DeviceConnectHintCard(
+                icon = Icons.Rounded.Bluetooth,
+                accentColor = MaterialTheme.colorScheme.primary,
+                title = "Otomatik Tartıl & Eşitle",
+                description = "Bluetooth izni vererek Xiaomi tartında tartılırken kilonu otomatik çekebilirsin.",
+                actionLabel = "Bluetooth ile Tartıl",
+                onActionClick = {},
+                onDismissForever = {}
             )
         }
     }

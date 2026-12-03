@@ -54,6 +54,15 @@ class WeightViewModel(
 
     init {
         viewModelScope.launch {
+            tokenStorage.hasConnectedDeviceFlow.collect { connected ->
+                _state.update {
+                    it.copy(
+                        showScaleConnectTip = !connected && !tokenStorage.isWeightScaleTipDismissed()
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             tokenStorage.sessionFlow
                 .distinctUntilChangedBy { it.hasActiveSession to it.userId }
                 .collect { session ->
@@ -152,6 +161,10 @@ class WeightViewModel(
                 _state.update { it.copy(infoMessage = msg) }
             }
             is WeightIntent.OnSetReminderDialogOpen -> _state.update { it.copy(isReminderDialogOpen = intent.isOpen) }
+            is WeightIntent.OnDismissScaleConnectTip -> {
+                tokenStorage.setWeightScaleTipDismissed(true)
+                _state.update { it.copy(showScaleConnectTip = false) }
+            }
             is WeightIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
             is WeightIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
         }
@@ -419,6 +432,7 @@ class WeightViewModel(
             )
 
             val summary = deviceHealthSyncManager.mergeSnapshot(snapshot)
+            tokenStorage.setWeightScaleTipDismissed(true)
             val fatSuffix = reading.bodyFatPercent?.let { " • %$it ${trEn("Yağ", "Fat", lang)}" }.orEmpty()
             val muscleSuffix = reading.musclePercent?.let { " • %$it ${trEn("Kas", "Muscle", lang)}" }.orEmpty()
             val msg = if (summary.totalChanges > 0) {
@@ -434,6 +448,7 @@ class WeightViewModel(
             _state.update {
                 it.copy(
                     isBleScaleSheetOpen = false,
+                    showScaleConnectTip = false,
                     infoMessage = msg
                 )
             }

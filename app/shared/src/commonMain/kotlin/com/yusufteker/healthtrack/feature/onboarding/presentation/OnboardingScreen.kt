@@ -39,13 +39,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -54,7 +54,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -394,7 +393,7 @@ private fun buildBubbleSpec(
                 title = trEn("Öğününü Yaz", "Type Your Meal", lang),
                 description = trEn(
                     "Tek dokunuşla örnek öğünü doldur ve AI analizini dene.",
-                    "Tap the button below to fill a sample meal and try AI analysis."
+                    "Tap below to fill a sample meal and try AI analysis."
                 ),
                 primaryActionLabel = when {
                     isTyping -> trEn("Yazılıyor...", "Typing...", lang)
@@ -403,7 +402,7 @@ private fun buildBubbleSpec(
                 },
                 isPrimaryLoading = isTyping,
                 isPrimaryEnabled = !isTyping,
-                secondarySkipLabel = trEn("Atla", "Skip", lang),
+                secondarySkipLabel = null,
                 showBackButton = false,
                 preferAbove = true
             )
@@ -418,7 +417,7 @@ private fun buildBubbleSpec(
             ),
             primaryActionLabel = trEn("AI ile Hesapla", "Calculate with AI", lang),
             secondarySkipLabel = null,
-            showBackButton = true,
+            showBackButton = false,
             preferAbove = true
         )
 
@@ -430,7 +429,8 @@ private fun buildBubbleSpec(
                 "Review the breakdown and add it to your log."
             ),
             primaryActionLabel = trEn("Onayla ve Ekle", "Confirm & Add", lang),
-            showBackButton = true,
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = true
         )
 
@@ -442,8 +442,9 @@ private fun buildBubbleSpec(
                 "Calories rose 380 → 665 kcal and your macro bars updated."
             ),
             feedbackPill = state.demoFeedbackPill,
-            primaryActionLabel = trEn("Sonraki: Spor →", "Next: Workouts →", lang),
-            showBackButton = true,
+            primaryActionLabel = trEn("Sonraki: Spor & Saat →", "Next: Workout & Watch →", lang),
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = false
         )
 
@@ -451,7 +452,7 @@ private fun buildBubbleSpec(
             val isTyping = state.workoutPhase == WorkoutDemoPhase.TYPING
             val hasText = state.workoutState.rawText.isNotBlank()
             SpotlightBubbleSpec(
-                badge = trEn("2/4 • SPOR", "2/4 • WORKOUTS", lang),
+                badge = trEn("2/4 • SPOR & SAAT", "2/4 • WORKOUT & WATCH", lang),
                 title = trEn("Antrenmanını Yaz", "Log Your Workout", lang),
                 description = trEn(
                     "Yakılan kalori güncel kilona (72.4 kg) göre hesaplanır.",
@@ -464,61 +465,90 @@ private fun buildBubbleSpec(
                 },
                 isPrimaryLoading = isTyping,
                 isPrimaryEnabled = !isTyping,
-                secondarySkipLabel = trEn("Atla", "Skip", lang),
-                showBackButton = true,
+                secondarySkipLabel = null,
+                showBackButton = false,
                 preferAbove = true
             )
         }
 
         OnboardingMicroStep.WORKOUT_CALCULATE -> SpotlightBubbleSpec(
-            badge = trEn("2/4 • SPOR", "2/4 • WORKOUTS", lang),
+            badge = trEn("2/4 • SPOR & SAAT", "2/4 • WORKOUT & WATCH", lang),
             title = trEn("Yakımı Hesapla", "Calculate Burn", lang),
             description = trEn(
                 "Yakılan kalori hem efor halkana hem günlük kalori hedefine eklenir.",
                 "Burned calories update both your ring and daily calorie target."
             ),
             primaryActionLabel = trEn("AI ile Hesapla (-360 kcal)", "Calculate (-360 kcal)", lang),
-            showBackButton = true,
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = true
         )
 
         OnboardingMicroStep.WORKOUT_RESULT_GAUGE -> SpotlightBubbleSpec(
-            badge = trEn("2/4 • SPOR", "2/4 • WORKOUTS", lang),
+            badge = trEn("2/4 • SPOR & SAAT", "2/4 • WORKOUT & WATCH", lang),
             title = trEn("Efor Hedefi Tamam", "Workout Goal Hit", lang),
             description = trEn(
                 "Yakılan kalori 570 kcal'a çıktı ve kalan kalori hakkın arttı.",
                 "Burn reached 570 kcal and your remaining calorie allowance increased."
             ),
             feedbackPill = state.demoFeedbackPill,
-            primaryActionLabel = trEn("Sonraki: Kilo →", "Next: Weight →", lang),
-            showBackButton = true,
+            primaryActionLabel = trEn("Sonraki: Saat Bağlantısı →", "Next: Watch Sync →", lang),
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = false
         )
 
+        OnboardingMicroStep.WORKOUT_WATCH_SYNC -> SpotlightBubbleSpec(
+            badge = trEn("2/4 • SPOR & SAAT", "2/4 • WORKOUT & WATCH", lang),
+            title = trEn("Akıllı Saatini Bağla", "Connect Your Smartwatch"),
+            description = trEn(
+                "Profil → Cihazlar'dan Huawei, Apple, Samsung veya Xiaomi saatini bağla; adım ve antrenmanların otomatik aktarılsın.",
+                "Connect Huawei, Apple, Samsung, or Xiaomi watches in Profile → Devices to auto-sync steps and workouts."
+            ),
+            primaryActionLabel = trEn("Sonraki: Kilo & Tartı →", "Next: Weight & Scale →", lang),
+            secondarySkipLabel = null,
+            showBackButton = false,
+            preferAbove = true
+        )
+
         OnboardingMicroStep.WEIGHT_ADD -> SpotlightBubbleSpec(
-            badge = trEn("3/4 • KİLO", "3/4 • WEIGHT", lang),
+            badge = trEn("3/4 • KİLO & TARTI", "3/4 • WEIGHT & SCALE", lang),
             title = trEn("Tartım Ekle", "Log Weigh-in", lang),
             description = trEn(
                 "Aşağıdaki butona dokunarak 72.1 kg örnek ölçümünü ekle.",
                 "Tap the button below to log a 72.1 kg sample weigh-in."
             ),
             primaryActionLabel = trEn("72.1 kg Ekle", "Log 72.1 kg", lang),
-            secondarySkipLabel = trEn("Atla", "Skip", lang),
-            showBackButton = true,
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = false
         )
 
         OnboardingMicroStep.WEIGHT_RESULT_CHART -> SpotlightBubbleSpec(
-            badge = trEn("3/4 • KİLO", "3/4 • WEIGHT", lang),
+            badge = trEn("3/4 • KİLO & TARTI", "3/4 • WEIGHT & SCALE", lang),
             title = trEn("Trendin Güncellendi", "Trend Updated", lang),
             description = trEn(
                 "Kilo eğrin (-1.5 kg) ve protein hedeflerin otomatik güncellendi.",
                 "Your curve (-1.5 kg) and protein targets updated automatically."
             ),
             feedbackPill = state.demoFeedbackPill,
-            primaryActionLabel = trEn("Sonraki: AI Rapor →", "Next: AI Coach →", lang),
-            showBackButton = true,
+            primaryActionLabel = trEn("Sonraki: Akıllı Tartı →", "Next: Smart Scale →", lang),
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = true
+        )
+
+        OnboardingMicroStep.WEIGHT_SCALE_SYNC -> SpotlightBubbleSpec(
+            badge = trEn("3/4 • KİLO & TARTI", "3/4 • WEIGHT & SCALE", lang),
+            title = trEn("Bluetooth & Akıllı Tartı", "Bluetooth & Smart Scale"),
+            description = trEn(
+                "Bluetooth izni verip 'Tartıl' ile tartılırken kilonu anında çekebilir veya Profil → Cihazlar'dan tartını bağlayabilirsin.",
+                "Grant Bluetooth permission and tap 'Scale' to auto-read weight, or connect your scale in Profile → Devices."
+            ),
+            primaryActionLabel = trEn("Sonraki: AI Koç →", "Next: AI Coach →", lang),
+            secondarySkipLabel = null,
+            showBackButton = false,
+            preferAbove = false
         )
 
         OnboardingMicroStep.ANALYTICS_GENERATE -> SpotlightBubbleSpec(
@@ -529,8 +559,8 @@ private fun buildBubbleSpec(
                 "Summarize your nutrition, workout, and weight data in one report."
             ),
             primaryActionLabel = trEn("Rapor Oluştur", "Generate Report", lang),
-            secondarySkipLabel = trEn("Atla", "Skip", lang),
-            showBackButton = true,
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = false
         )
 
@@ -543,7 +573,8 @@ private fun buildBubbleSpec(
             ),
             feedbackPill = state.demoFeedbackPill,
             primaryActionLabel = trEn("Turu Tamamla", "Finish Tour", lang),
-            showBackButton = true,
+            secondarySkipLabel = null,
+            showBackButton = false,
             preferAbove = false
         )
 
@@ -626,23 +657,35 @@ private fun OnboardingReadyView(
                 ) {
                     ReadyPillarCard(
                         icon = Icons.Default.Restaurant,
-                        title = str("AI Beslenme", "AI Nutrition"),
-                        subtitle = str("Yaz, fotoğraf çek veya barkod okut; makrolar otomatik hesaplansın.", "Type, snap, or scan; macros calculate automatically.")
+                        title = str("AI Beslenme & Su", "AI Nutrition & Water"),
+                        subtitle = str(
+                            "Yaz, fotoğraf çek veya barkod okut; kalori, makro ve su hedefin otomatik hesaplansın.",
+                            "Type, snap, or scan barcodes; calories, macros, and water targets calculate automatically."
+                        )
                     )
                     ReadyPillarCard(
-                        icon = Icons.AutoMirrored.Filled.DirectionsRun,
-                        title = str("Spor & Saat Dengesi", "Workouts & Watch"),
-                        subtitle = str("Adım ve antrenmanları Health Connect / Apple Health ile eşitle.", "Sync steps and workouts with Health Connect / Apple Health.")
+                        icon = Icons.Rounded.Watch,
+                        title = str("Akıllı Saat & Spor", "Smartwatch & Workouts"),
+                        subtitle = str(
+                            "Profil → Cihazlar'dan Huawei, Apple, Samsung veya Xiaomi saatini bağlayıp sporları otomatik eşitle.",
+                            "Connect Huawei, Apple, Samsung, or Xiaomi watches in Profile → Devices to auto-sync workouts."
+                        )
                     )
                     ReadyPillarCard(
-                        icon = Icons.Default.MonitorWeight,
-                        title = str("Dinamik Kilo Hedefi", "Dynamic Targets"),
-                        subtitle = str("Kalori ve protein hedeflerin kilona göre güncellenir.", "Calorie and protein targets adapt to your weight.")
+                        icon = Icons.Default.Bluetooth,
+                        title = str("Bluetooth & Akıllı Tartı", "Bluetooth & Smart Scale"),
+                        subtitle = str(
+                            "Tartılırken Bluetooth ile anında kilo ve vücut kompozisyonu ölç veya akıllı tartını bağla.",
+                            "Measure weight & body composition live via Bluetooth while weighing, or link your smart scale."
+                        )
                     )
                     ReadyPillarCard(
                         icon = Icons.Default.AutoAwesome,
-                        title = str("Haftalık AI Koç & Seriler", "Weekly AI Coach"),
-                        subtitle = str("Kişisel analizler al, XP kazan ve serini koru.", "Get weekly insights, earn XP, and build streaks.")
+                        title = str("Challenge, Günlük Özet & AI Koç", "Challenges, Daily Recap & AI Coach"),
+                        subtitle = str(
+                            "Arkadaşlarınla challenge başlat, günlük özet ve haftalık AI raporuyla serini koru.",
+                            "Challenge friends, review daily recaps, and keep your streak with weekly AI insights."
+                        )
                     )
                 }
             }
@@ -652,54 +695,29 @@ private fun OnboardingReadyView(
                 tonalElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Button(
+                    onClick = { onIntent(OnboardingIntent.OnFinish) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .height(50.dp)
+                        .bounceClick(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
                 ) {
-                    OutlinedButton(
-                        onClick = { onIntent(OnboardingIntent.OnPreviousStep) },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(48.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = str("Geri", "Back"),
-                            maxLines = 1
-                        )
-                    }
-
-                    Button(
-                        onClick = { onIntent(OnboardingIntent.OnFinish) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .bounceClick(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.RocketLaunch,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = str("Hemen Başla", "Get Started"),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.RocketLaunch,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = str("Hemen Başla", "Get Started"),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
                 }
             }
         }

@@ -31,7 +31,8 @@ data class WorkoutState(
     val infoMessage: String? = null,
     val aiQuota: HealthAiQuotaDto? = null,
     val hasCustomGeminiKey: Boolean = false,
-    val isGuest: Boolean = false
+    val isGuest: Boolean = false,
+    val showWatchConnectTip: Boolean = false
 ) {
     val calorieProgress: Float
         get() = if (targetCalories > 0) (totalCaloriesBurned.toFloat() / targetCalories).coerceIn(0f, 1f) else 0f
@@ -57,6 +58,7 @@ sealed interface WorkoutIntent {
     data class OnDeleteWorkout(val id: String) : WorkoutIntent
     data class OnReminderFrequencyChanged(val frequency: com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency) : WorkoutIntent
     data class OnSetReminderDialogOpen(val isOpen: Boolean) : WorkoutIntent
+    data object OnDismissWatchConnectTip : WorkoutIntent
     data object OnDismissErrorMessage : WorkoutIntent
     data object OnDismissInfoMessage : WorkoutIntent
 }

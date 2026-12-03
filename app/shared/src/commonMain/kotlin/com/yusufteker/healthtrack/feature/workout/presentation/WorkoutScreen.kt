@@ -2,6 +2,7 @@
 
 package com.yusufteker.healthtrack.feature.workout.presentation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,6 +10,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,7 +73,7 @@ import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
 import com.yusufteker.healthtrack.ui.components.CrossedBarbellPlusIcon
 import com.yusufteker.healthtrack.ui.components.DaysStripSelector
-import com.yusufteker.healthtrack.ui.components.DeviceConnectionGuideDialog
+import com.yusufteker.healthtrack.ui.components.DeviceConnectHintCard
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.HealthToastHost
 import com.yusufteker.healthtrack.ui.components.ShimmeringAiButton
@@ -89,6 +95,7 @@ fun WorkoutScreen(
     onIntent: (WorkoutIntent) -> Unit,
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
+    onOpenDeviceSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val speechLauncher = rememberSpeechToTextLauncher()
@@ -96,7 +103,6 @@ fun WorkoutScreen(
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     var showManualFields by remember { mutableStateOf(false) }
-    var showDeviceGuideDialog by remember { mutableStateOf(false) }
     var workoutPendingDelete by remember { mutableStateOf<WorkoutLog?>(null) }
     var rawTextInput by remember { mutableStateOf(state.rawText) }
     var manualCaloriesInput by remember { mutableStateOf(state.manualCalories) }
@@ -147,20 +153,6 @@ fun WorkoutScreen(
         deviceHealthBridge.syncSilentlyIfAuthorized(days = 30) { result ->
             onIntent(WorkoutIntent.OnWatchSnapshotReceived(result = result, isSilent = true))
         }
-    }
-
-    if (showDeviceGuideDialog) {
-        DeviceConnectionGuideDialog(
-            platformName = deviceHealthBridge.platformName,
-            onOpenHealthSettings = { deviceHealthBridge.openHealthSettings() },
-            onSyncNow = {
-                onIntent(WorkoutIntent.OnWatchSyncStarted)
-                deviceHealthBridge.syncLastDays(days = 30) { result ->
-                    onIntent(WorkoutIntent.OnWatchSnapshotReceived(result))
-                }
-            },
-            onDismiss = { showDeviceGuideDialog = false }
-        )
     }
 
     if (state.isReminderDialogOpen) {
@@ -240,10 +232,32 @@ fun WorkoutScreen(
                 modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_HERO_GAUGE)
             )
 
+            AnimatedVisibility(
+                visible = state.showWatchConnectTip,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                DeviceConnectHintCard(
+                    icon = Icons.Rounded.Watch,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    title = str("Akıllı Saatini Bağla", "Connect Your Smartwatch"),
+                    description = str(
+                        "Huawei, Apple, Samsung veya Xiaomi saatini bağlayarak adım ve antrenmanlarını otomatik aktarabilirsin.",
+                        "Connect your Huawei, Apple, Samsung, or Xiaomi watch to auto-sync steps and workouts."
+                    ),
+                    actionLabel = str("Saat Bağla", "Connect Watch"),
+                    onActionClick = onOpenDeviceSettings,
+                    onDismissForever = { onIntent(WorkoutIntent.OnDismissWatchConnectTip) }
+                )
+            }
+
             // ── Ambient Daily Steps & Movement Telemetry Widget (Option 1) ──
             state.dailySteps?.let { steps ->
                 if (steps.stepCount > 0) {
-                    DailyStepsTelemetryCard(dailySteps = steps)
+                    DailyStepsTelemetryCard(
+                        dailySteps = steps,
+                        modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_WATCH_CARD)
+                    )
                 }
             }
 
@@ -724,18 +738,6 @@ fun WorkoutScreen(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-
-            IconButton(
-                onClick = { showDeviceGuideDialog = true },
-                modifier = Modifier.size(28.dp).bounceClick()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.HelpOutline,
-                    contentDescription = str("Saat Nasıl Bağlanır?", "How to Connect Watch?"),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
         }
 
         if (state.workouts.isEmpty()) {
@@ -1415,7 +1417,10 @@ private fun WorkoutQuickChip(
  * Displays ambient watch steps cleanly without crowding the workout list or double-counting active sport calories.
  */
 @Composable
-private fun DailyStepsTelemetryCard(dailySteps: DailyStepTelemetry) {
+private fun DailyStepsTelemetryCard(
+    dailySteps: DailyStepTelemetry,
+    modifier: Modifier = Modifier
+) {
     val isDark = LocalIsDarkTheme.current
     val progress = dailySteps.progress
     val animatedProgress by animateFloatAsState(
@@ -1425,7 +1430,7 @@ private fun DailyStepsTelemetryCard(dailySteps: DailyStepTelemetry) {
     val percentage = (progress * 100).toInt()
 
     GlassCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         elevation = 6.dp
     ) {

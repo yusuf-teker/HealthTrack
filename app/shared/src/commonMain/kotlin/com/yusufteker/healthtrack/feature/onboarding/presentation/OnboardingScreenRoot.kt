@@ -337,12 +337,24 @@ fun OnboardingScreenRoot(
                         OnboardingMicroStep.WORKOUT_CALCULATE -> triggerWorkoutAnalyze()
                         OnboardingMicroStep.WORKOUT_RESULT_GAUGE -> {
                             state = state.copy(
+                                microStep = OnboardingMicroStep.WORKOUT_WATCH_SYNC,
+                                demoFeedbackPill = null
+                            )
+                        }
+                        OnboardingMicroStep.WORKOUT_WATCH_SYNC -> {
+                            state = state.copy(
                                 microStep = OnboardingMicroStep.WEIGHT_ADD,
                                 demoFeedbackPill = null
                             )
                         }
                         OnboardingMicroStep.WEIGHT_ADD -> triggerWeightAddSample()
                         OnboardingMicroStep.WEIGHT_RESULT_CHART -> {
+                            state = state.copy(
+                                microStep = OnboardingMicroStep.WEIGHT_SCALE_SYNC,
+                                demoFeedbackPill = null
+                            )
+                        }
+                        OnboardingMicroStep.WEIGHT_SCALE_SYNC -> {
                             state = state.copy(
                                 microStep = OnboardingMicroStep.ANALYTICS_GENERATE,
                                 demoFeedbackPill = null

@@ -42,6 +42,7 @@ data class WeightState(
     val reminderHour: Int = 8,
     val reminderMinute: Int = 0,
     val isReminderDialogOpen: Boolean = false,
+    val showScaleConnectTip: Boolean = false,
     val errorMessage: String? = null,
     val infoMessage: String? = null
 )
@@ -74,6 +75,7 @@ sealed interface WeightIntent {
         val minute: Int
     ) : WeightIntent
     data class OnSetReminderDialogOpen(val isOpen: Boolean) : WeightIntent
+    data object OnDismissScaleConnectTip : WeightIntent
     data object OnDismissErrorMessage : WeightIntent
     data object OnDismissInfoMessage : WeightIntent
 }

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TrendingDown
@@ -64,7 +63,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
-import com.yusufteker.healthtrack.ui.components.DeviceConnectionGuideDialog
+import com.yusufteker.healthtrack.ui.components.DeviceConnectHintCard
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.HealthToastHost
 import com.yusufteker.healthtrack.ui.components.LocalSpotlightController
@@ -81,11 +80,11 @@ import io.github.aakira.napier.Napier
 fun WeightScreen(
     state: WeightState,
     onIntent: (WeightIntent) -> Unit,
+    onOpenDeviceSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val deviceHealthBridge = rememberDeviceHealthBridge()
     val bleScaleBridge = rememberBleScaleBridge()
-    var showDeviceGuideDialog by remember { mutableStateOf(false) }
     var entryPendingDelete by remember { mutableStateOf<WeightEntry?>(null) }
 
     // Auto-sync smart scale & weight silently on screen entry if permissions are already authorized
@@ -103,20 +102,6 @@ fun WeightScreen(
             userIsMale = state.userIsMale,
             onSaveReading = { reading -> onIntent(WeightIntent.OnSaveBleScaleReading(reading)) },
             onDismiss = { onIntent(WeightIntent.OnSetBleScaleSheetOpen(false)) }
-        )
-    }
-
-    if (showDeviceGuideDialog) {
-        DeviceConnectionGuideDialog(
-            platformName = deviceHealthBridge.platformName,
-            onOpenHealthSettings = { deviceHealthBridge.openHealthSettings() },
-            onSyncNow = {
-                onIntent(WeightIntent.OnScaleSyncStarted)
-                deviceHealthBridge.syncLastDays(days = 30) { result ->
-                    onIntent(WeightIntent.OnScaleSnapshotReceived(result))
-                }
-            },
-            onDismiss = { showDeviceGuideDialog = false }
         )
     }
 
@@ -210,15 +195,42 @@ fun WeightScreen(
             // ── Current Bio-Mass Hero Card with Quick Actions ──
             CurrentBioMassHeroCard(
                 state = state,
-                showScaleSync = deviceHealthBridge.status != HealthPlatformStatus.NOT_SUPPORTED,
                 showBleScale = bleScaleBridge.isSupported,
                 onEditTarget = { onIntent(WeightIntent.OnSetEditingTarget(true)) },
                 onOpenAddWeight = { onIntent(WeightIntent.OnSetAddDialogOpen(true)) },
                 onOpenBleScale = { onIntent(WeightIntent.OnSetBleScaleSheetOpen(true)) },
                 onSelectMetric = { onIntent(WeightIntent.OnMetricSelected(it)) },
-                onOpenReminder = { onIntent(WeightIntent.OnSetReminderDialogOpen(true)) },
-                onOpenGuide = { showDeviceGuideDialog = true }
+                onOpenReminder = { onIntent(WeightIntent.OnSetReminderDialogOpen(true)) }
             )
+
+            AnimatedVisibility(
+                visible = state.showScaleConnectTip,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                DeviceConnectHintCard(
+                    icon = if (bleScaleBridge.isSupported) Icons.Default.Bluetooth else Icons.Default.MonitorWeight,
+                    accentColor = HealthColors.Primary,
+                    title = str("Otomatik Tartıl & Eşitle", "Auto Weigh-In & Sync"),
+                    description = str(
+                        "Bluetooth izni vererek Xiaomi tartında tartılırken kilonu otomatik çekebilir veya Profil → Cihazlar'dan akıllı tartını bağlayabilirsin.",
+                        "Grant Bluetooth permission to auto-read your weight on Mi Scale, or connect your smart scale in Profile → Devices."
+                    ),
+                    actionLabel = if (bleScaleBridge.isSupported) {
+                        str("Bluetooth ile Tartıl", "Weigh via Bluetooth")
+                    } else {
+                        str("Tartı Bağla", "Connect Scale")
+                    },
+                    onActionClick = {
+                        if (bleScaleBridge.isSupported) {
+                            onIntent(WeightIntent.OnSetBleScaleSheetOpen(true))
+                        } else {
+                            onOpenDeviceSettings()
+                        }
+                    },
+                    onDismissForever = { onIntent(WeightIntent.OnDismissScaleConnectTip) }
+                )
+            }
 
             // ── Full Body Composition Analytics Card (BMI, Body Score, Body Age, Water, Visceral Fat, BMR, Bone, Protein) ──
             state.bodyCompositionReport?.let { report ->
@@ -745,14 +757,12 @@ private fun AddWeightDialog(
 @Composable
 private fun CurrentBioMassHeroCard(
     state: WeightState,
-    showScaleSync: Boolean,
     showBleScale: Boolean,
     onEditTarget: () -> Unit,
     onOpenAddWeight: () -> Unit,
     onOpenBleScale: () -> Unit,
     onSelectMetric: (WeightChartMetric) -> Unit,
-    onOpenReminder: () -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenReminder: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
     val current = state.currentWeightKg
@@ -1114,9 +1124,13 @@ private fun CurrentBioMassHeroCard(
                 }
             }
 
-            // Compact Action Bar: [+ Kilo Ekle], [Tartıl (BLE)], & optional scale setup guide icon
+            // Compact Action Bar: [+ Kilo Ekle], [Tartıl (BLE)]
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = if (!showBleScale) {
+                    Modifier.fillMaxWidth().spotlightTarget(SpotlightTargetId.WEIGHT_BLE_SCALE_BUTTON)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1144,6 +1158,7 @@ private fun CurrentBioMassHeroCard(
                         onClick = onOpenBleScale,
                         modifier = Modifier
                             .height(42.dp)
+                            .spotlightTarget(SpotlightTargetId.WEIGHT_BLE_SCALE_BUTTON)
                             .bounceClick(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -1155,20 +1170,6 @@ private fun CurrentBioMassHeroCard(
                         Icon(Icons.Default.Bluetooth, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(str("Tartıl", "Scale"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                }
-
-                if (showScaleSync) {
-                    IconButton(
-                        onClick = onOpenGuide,
-                        modifier = Modifier.size(34.dp).bounceClick()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.HelpOutline,
-                            contentDescription = str("Tartı Nasıl Bağlanır?", "How to Connect Scale?"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
                     }
                 }
             }

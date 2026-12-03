@@ -56,6 +56,17 @@ class WorkoutViewModel(
 
     init {
         viewModelScope.launch {
+            combine(tokenStorage.hasConnectedDeviceFlow, tokenStorage.isHuaweiConnectedFlow) { dev, hw ->
+                dev || hw
+            }.collect { connected ->
+                _state.update {
+                    it.copy(
+                        showWatchConnectTip = !connected && !tokenStorage.isWorkoutDeviceTipDismissed()
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             tokenStorage.sessionFlow
                 .distinctUntilChangedBy { it.hasActiveSession to it.userId }
                 .collect { session ->
@@ -178,6 +189,10 @@ class WorkoutViewModel(
                 _state.update { it.copy(infoMessage = msg) }
             }
             is WorkoutIntent.OnSetReminderDialogOpen -> _state.update { it.copy(isReminderDialogOpen = intent.isOpen) }
+            is WorkoutIntent.OnDismissWatchConnectTip -> {
+                tokenStorage.setWorkoutDeviceTipDismissed(true)
+                _state.update { it.copy(showWatchConnectTip = false) }
+            }
             is WorkoutIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
             is WorkoutIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
         }

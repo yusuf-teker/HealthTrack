@@ -93,6 +93,7 @@ import com.yusufteker.healthtrack.feature.onboarding.presentation.OnboardingScre
 import com.yusufteker.healthtrack.feature.premium.presentation.PremiumScreenRoot
 import com.yusufteker.healthtrack.feature.profile.presentation.InitialProfileSetupScreenRoot
 import com.yusufteker.healthtrack.feature.profile.presentation.ProfileScreenRoot
+import com.yusufteker.healthtrack.feature.profile.presentation.ProfileTab
 import com.yusufteker.healthtrack.feature.weight.presentation.WeightScreenRoot
 import com.yusufteker.healthtrack.feature.weight.presentation.components.BleScaleMeasureDialogContent
 import com.yusufteker.healthtrack.feature.weight.presentation.components.BleScaleSheetCoordinator
@@ -279,6 +280,13 @@ private fun AppContent(
             }
             var isProfileScreenOpen by remember(session.hasActiveSession) {
                 mutableStateOf(false)
+            }
+            var profileInitialTab by remember(session.hasActiveSession) {
+                mutableStateOf(ProfileTab.PROFILE_GOALS)
+            }
+            val openDeviceSettings: () -> Unit = {
+                profileInitialTab = ProfileTab.DEVICES_ACCOUNT
+                isProfileScreenOpen = true
             }
             var isAnalyticsScreenOpen by remember(session.hasActiveSession) {
                 mutableStateOf(initialOpenAnalytics)
@@ -1075,9 +1083,14 @@ private fun AppContent(
                     @OptIn(ExperimentalComposeUiApi::class)
                     BackHandler(enabled = true) {
                         isProfileScreenOpen = false
+                        profileInitialTab = ProfileTab.PROFILE_GOALS
                     }
                     ProfileScreenRoot(
-                        onBack = { isProfileScreenOpen = false },
+                        initialTab = profileInitialTab,
+                        onBack = {
+                            isProfileScreenOpen = false
+                            profileInitialTab = ProfileTab.PROFILE_GOALS
+                        },
                         onThemeAccentChanged = { currentThemeColor = it },
                         onDarkModeChanged = { isDark = it },
                         onOpenPremium = if (storeBillingClient.isStoreConnected) {
@@ -1280,6 +1293,7 @@ private fun AppContent(
                                     IconButton(
                                         onClick = {
                                             friendActivityMonitor.markNotificationsAsRead()
+                                            profileInitialTab = ProfileTab.PROFILE_GOALS
                                             isProfileScreenOpen = true
                                         },
                                         modifier = Modifier.size(38.dp).bounceClick()
@@ -1457,9 +1471,13 @@ private fun AppContent(
                                             }
                                         } else null,
                                         onOpenGuestAuth = { isGuestAuthOpen = true },
+                                        onOpenDeviceSettings = openDeviceSettings,
                                         onShowToast = showToast
                                     )
-                                    HealthTab.WEIGHT -> WeightScreenRoot(onShowToast = showToast)
+                                    HealthTab.WEIGHT -> WeightScreenRoot(
+                                        onOpenDeviceSettings = openDeviceSettings,
+                                        onShowToast = showToast
+                                    )
                                     HealthTab.CHALLENGE -> ChallengeScreenRoot(
                                         pendingFriendIdToChallenge = pendingChallengeFriendId,
                                         onConsumePendingFriendId = { pendingChallengeFriendId = null },
@@ -1497,6 +1515,7 @@ private fun AppContent(
                                 FriendActivityType.FOLLOW_REQUEST -> {
                                     gamificationSectionOpen = null
                                     isAnalyticsScreenOpen = false
+                                    profileInitialTab = ProfileTab.PROFILE_GOALS
                                     isProfileScreenOpen = true
                                 }
                                 FriendActivityType.CHALLENGE_INVITE,

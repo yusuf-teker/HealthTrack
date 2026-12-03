@@ -71,6 +71,58 @@ fun OnboardingWorkoutStepDarkPreview() {
 
 @Preview
 @Composable
+fun OnboardingWatchSyncStepDarkPreview() {
+    HealthTrackTheme(darkTheme = true, language = AppLanguage.TR) {
+        OnboardingScreen(
+            state = createInitialOnboardingState(AppLanguage.TR).copy(
+                microStep = OnboardingMicroStep.WORKOUT_WATCH_SYNC
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun OnboardingWatchSyncStepLightPreview() {
+    HealthTrackTheme(darkTheme = false, language = AppLanguage.TR) {
+        OnboardingScreen(
+            state = createInitialOnboardingState(AppLanguage.TR).copy(
+                microStep = OnboardingMicroStep.WORKOUT_WATCH_SYNC
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun OnboardingScaleSyncStepDarkPreview() {
+    HealthTrackTheme(darkTheme = true, language = AppLanguage.TR) {
+        OnboardingScreen(
+            state = createInitialOnboardingState(AppLanguage.TR).copy(
+                microStep = OnboardingMicroStep.WEIGHT_SCALE_SYNC
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun OnboardingScaleSyncStepLightPreview() {
+    HealthTrackTheme(darkTheme = false, language = AppLanguage.EN) {
+        OnboardingScreen(
+            state = createInitialOnboardingState(AppLanguage.EN).copy(
+                microStep = OnboardingMicroStep.WEIGHT_SCALE_SYNC
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
 fun OnboardingReadyStepDarkPreview() {
     HealthTrackTheme(darkTheme = true, language = AppLanguage.TR) {
         OnboardingScreen(
