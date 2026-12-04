@@ -7,7 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
 import androidx.health.connect.client.request.AggregateRequest
@@ -63,6 +65,7 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
     var pendingDays by remember { mutableStateOf(30) }
     var pendingCallback by remember { mutableStateOf<((Result<DeviceHealthSnapshot>) -> Unit)?>(null) }
     var hasRequestedBodyCompPermissions by remember { mutableStateOf(false) }
+    var hasRequestedBackgroundPermission by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
@@ -88,6 +91,9 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
 
         coroutineScope.launch {
             val result = readHealthConnectData(context, pendingDays, grantedPermissions)
+            if (result.isSuccess) {
+                BackgroundHealthSyncScheduler.ensureScheduledIfEnabled(context)
+            }
             callback(result)
         }
     }
@@ -142,17 +148,35 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
                         val granted = client.permissionController.getGrantedPermissions()
                         val hasAllCore = granted.containsAll(CORE_READ_PERMISSIONS)
                         val missingBodyComp = !granted.containsAll(BODY_COMPOSITION_PERMISSIONS)
+                        val bgSupported = isBackgroundHealthReadSupported(client)
+                        val missingBg = bgSupported &&
+                            !granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
 
-                        if (hasAllCore && (!missingBodyComp || hasRequestedBodyCompPermissions)) {
+                        if (
+                            hasAllCore &&
+                            (!missingBodyComp || hasRequestedBodyCompPermissions) &&
+                            (!missingBg || hasRequestedBackgroundPermission)
+                        ) {
                             val result = readHealthConnectData(context, days, granted)
+                            if (result.isSuccess) {
+                                BackgroundHealthSyncScheduler.ensureScheduledIfEnabled(context)
+                            }
                             onResult(result)
                         } else {
                             if (missingBodyComp) {
                                 hasRequestedBodyCompPermissions = true
                             }
+                            if (missingBg) {
+                                hasRequestedBackgroundPermission = true
+                            }
                             pendingDays = days
                             pendingCallback = onResult
-                            permissionLauncher.launch(REQUIRED_PERMISSIONS)
+                            val permissionsToRequest = if (bgSupported) {
+                                REQUIRED_PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+                            } else {
+                                REQUIRED_PERMISSIONS
+                            }
+                            permissionLauncher.launch(permissionsToRequest)
                         }
                     } catch (e: Exception) {
                         Napier.e("Health Connect başlatma hatası: ${e.message}", e, tag = "DEVICE_SYNC")
@@ -173,6 +197,9 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
                         val hasAnyCore = granted.any { it in CORE_READ_PERMISSIONS }
                         if (hasAnyCore) {
                             val result = readHealthConnectData(context, days, granted)
+                            if (result.isSuccess) {
+                                BackgroundHealthSyncScheduler.ensureScheduledIfEnabled(context)
+                            }
                             onResult(result)
                         }
                     } catch (e: Exception) {
@@ -204,6 +231,34 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
             }
         }
     }
+}
+
+@OptIn(ExperimentalFeatureAvailabilityApi::class)
+private fun isBackgroundHealthReadSupported(client: HealthConnectClient): Boolean = runCatching {
+    client.features.getFeatureStatus(
+        HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND
+    ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+}.getOrDefault(false)
+
+internal suspend fun readHealthConnectSnapshotForBackground(
+    context: Context,
+    days: Int = 3
+): Result<DeviceHealthSnapshot>? {
+    if (HealthConnectClient.getSdkStatus(context, HEALTH_CONNECT_PACKAGE) != HealthConnectClient.SDK_AVAILABLE) {
+        return null
+    }
+    return runCatching {
+        val client = HealthConnectClient.getOrCreate(context)
+        if (!isBackgroundHealthReadSupported(client)) return null
+        val granted = client.permissionController.getGrantedPermissions()
+        if (!granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)) {
+            return null
+        }
+        if (granted.none { it in CORE_READ_PERMISSIONS }) {
+            return null
+        }
+        return readHealthConnectData(context, days, granted)
+    }.getOrNull()
 }
 
 private fun openHealthConnectStorePage(context: Context) {

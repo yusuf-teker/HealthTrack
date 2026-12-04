@@ -152,3 +152,44 @@ fun ProfileScreenHuaweiConnectedPreview() {
         )
     }
 }
+
+@Preview
+@Composable
+fun ProfileNotificationsThemeDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        ProfileScreen(
+            state = populatedProfileState.copy(
+                dailyRecapPopupEnabled = false,
+                weeklySummaryPopupEnabled = true,
+                widgetReminderEnabled = false,
+                workoutDeviceTipEnabled = true,
+                weightScaleTipEnabled = false
+            ),
+            onIntent = {},
+            onBack = {},
+            onLogout = {},
+            initialTab = ProfileTab.NOTIFICATIONS_THEME
+        )
+    }
+}
+
+@Preview
+@Composable
+fun ProfileNotificationsThemeLightPreview() {
+    HealthTrackTheme(darkTheme = false, themeAccent = AppThemeColor.TEAL) {
+        ProfileScreen(
+            state = populatedProfileState.copy(
+                isDarkMode = false,
+                dailyRecapPopupEnabled = false,
+                weeklySummaryPopupEnabled = true,
+                widgetReminderEnabled = true,
+                workoutDeviceTipEnabled = false,
+                weightScaleTipEnabled = true
+            ),
+            onIntent = {},
+            onBack = {},
+            onLogout = {},
+            initialTab = ProfileTab.NOTIFICATIONS_THEME
+        )
+    }
+}

@@ -132,4 +132,39 @@ class DailyRecapBuilderTest {
         assertTrue(snapshot.workout.tone == DailyRecapTone.POSITIVE)
         assertTrue(snapshot.workout.messageTr.contains("2"))
     }
+
+    @Test
+    fun tokenStorage_dailyRecapPopupToggleAndTipFlowsWorkReactively() {
+        val tokenStorage = TokenStorage(MapSettings())
+        val userId = 42
+        tokenStorage.saveSession(
+            userId = userId,
+            name = "Test",
+            username = "test",
+            accessToken = "tok",
+            refreshToken = "ref"
+        )
+
+        // Disable Daily Recap popup -> suppressed even on a brand new calendar day
+        tokenStorage.setDailyRecapPopupEnabled(false)
+        assertFalse(tokenStorage.isDailyRecapPopupEnabled())
+        assertFalse(tokenStorage.shouldShowDailyRecapPopup(userId, "2026-12-01"))
+
+        // Re-enable -> shown again
+        tokenStorage.setDailyRecapPopupEnabled(true)
+        assertTrue(tokenStorage.isDailyRecapPopupEnabled())
+        assertTrue(tokenStorage.shouldShowDailyRecapPopup(userId, "2026-12-01"))
+
+        // Reactive tip dismissal flows update immediately
+        assertFalse(tokenStorage.workoutDeviceTipDismissedFlow.value)
+        assertFalse(tokenStorage.weightScaleTipDismissedFlow.value)
+        tokenStorage.setWorkoutDeviceTipDismissed(true)
+        tokenStorage.setWeightScaleTipDismissed(true)
+        assertTrue(tokenStorage.workoutDeviceTipDismissedFlow.value)
+        assertTrue(tokenStorage.weightScaleTipDismissedFlow.value)
+        tokenStorage.setWorkoutDeviceTipDismissed(false)
+        tokenStorage.setWeightScaleTipDismissed(false)
+        assertFalse(tokenStorage.workoutDeviceTipDismissedFlow.value)
+        assertFalse(tokenStorage.weightScaleTipDismissedFlow.value)
+    }
 }

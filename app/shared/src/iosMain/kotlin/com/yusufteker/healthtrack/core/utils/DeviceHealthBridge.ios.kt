@@ -20,7 +20,7 @@ private const val MAX_SYNC_DAYS = 90
 private const val WEIGHT_MATCH_WINDOW_MS = 900_000L // ±15 minutes
 private const val STEP_BUCKET_MS = 900_000L // 15-minute deduplication window
 
-private data class HealthKitSampleTypes(
+internal data class HealthKitSampleTypes(
     val bodyMass: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierBodyMass),
     val bodyFat: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierBodyFatPercentage),
     val leanMass: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierLeanBodyMass),
@@ -93,6 +93,7 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
                         return@requestAuthorizationToShareTypes
                     }
 
+                    IosBackgroundHealthSyncBridge.registerObserversIfAuthorized()
                     executeHealthKitSync(
                         store = store,
                         days = days,
@@ -117,6 +118,7 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
                     readTypes = readTypes
                 ) { requestStatus, error ->
                     if (error == null && requestStatus == HKAuthorizationRequestStatusUnnecessary) {
+                        IosBackgroundHealthSyncBridge.registerObserversIfAuthorized()
                         executeHealthKitSync(
                             store = store,
                             days = days,
@@ -153,7 +155,7 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
     }
 }
 
-private fun executeHealthKitSync(
+internal fun executeHealthKitSync(
     store: HKHealthStore,
     days: Int,
     types: HealthKitSampleTypes,

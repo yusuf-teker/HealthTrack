@@ -1747,6 +1747,18 @@ private fun AppContent(
                         onDismiss = {
                             tokenStorage.markDailyRecapSeen(activeDailyRecap.todayIso, session.userId)
                             dailyRecapPopupData = null
+                        },
+                        onDisableDailyRecap = {
+                            tokenStorage.setDailyRecapPopupEnabled(false)
+                            tokenStorage.markDailyRecapSeen(activeDailyRecap.todayIso, session.userId)
+                            dailyRecapPopupData = null
+                            showToast(
+                                trEn(
+                                    "Günlük özet kapatıldı. Profil > Bildirim & Tema'dan tekrar açabilirsin.",
+                                    "Daily recap disabled. You can re-enable it in Profile > Alerts & Theme.",
+                                    currentLanguage
+                                )
+                            )
                         }
                     )
                 }
@@ -1764,6 +1776,18 @@ private fun AppContent(
                         onDismiss = {
                             tokenStorage.markWeeklySummarySeen(activeWeeklySummary.weekMondayIso, session.userId)
                             weeklySummaryPopupData = null
+                        },
+                        onDisableWeeklySummary = {
+                            tokenStorage.setWeeklySummaryPopupEnabled(false)
+                            tokenStorage.markWeeklySummarySeen(activeWeeklySummary.weekMondayIso, session.userId)
+                            weeklySummaryPopupData = null
+                            showToast(
+                                trEn(
+                                    "Haftalık özet kapatıldı. Profil > Bildirim & Tema'dan tekrar açabilirsin.",
+                                    "Weekly summary disabled. You can re-enable it in Profile > Alerts & Theme.",
+                                    currentLanguage
+                                )
+                            )
                         }
                     )
                 }

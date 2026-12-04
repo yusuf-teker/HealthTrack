@@ -7,6 +7,7 @@ import com.yusufteker.healthtrack.core.database.HealthAndroidDbContext
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.network.HealthTrackRuntimeConfig
 import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.utils.BackgroundHealthSyncScheduler
 import com.yusufteker.healthtrack.di.initKoin
 import io.github.aakira.napier.DebugAntilog
 import io.github.aakira.napier.Napier
@@ -42,6 +43,11 @@ class HealthTrackApplication : Application() {
             val koin = KoinPlatformTools.defaultContext().getOrNull() ?: return@launch
             runCatching { koin.get<TokenStorage>() }
             runCatching { koin.get<HealthDatabase>() }
+            BackgroundHealthSyncScheduler.init(this@HealthTrackApplication)
+            val autoSyncEnabled = runCatching {
+                koin.get<TokenStorage>().isAutoDeviceSyncEnabled()
+            }.getOrDefault(true)
+            BackgroundHealthSyncScheduler.syncSchedule(this@HealthTrackApplication, autoSyncEnabled)
             // Defer non-critical notification channel & GMS/HMS push token refresh until after first frame
             delay(1500L)
             runCatching {

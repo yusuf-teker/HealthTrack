@@ -7,6 +7,8 @@ import WidgetKit
 import Shared
 
 final class SwiftWidgetPlatformDelegate: NSObject, IosWidgetPlatformDelegate {
+    static let shared = SwiftWidgetPlatformDelegate()
+
     func reloadAllTimelines() {
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -35,6 +37,8 @@ final class SwiftAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         if FirebaseApp.app() == nil {
             FirebaseApp.configure()
         }
+        IosWidgetSwiftBridge.shared.register(delegate: SwiftWidgetPlatformDelegate.shared)
+        IosBackgroundHealthSyncBridge.shared.registerObserversIfAuthorized()
         UNUserNotificationCenter.current().delegate = self
         Messaging.messaging().delegate = self
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, error in
@@ -52,6 +56,7 @@ final class SwiftAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        IosBackgroundHealthSyncBridge.shared.registerObserversIfAuthorized()
         application.registerForRemoteNotifications()
         Messaging.messaging().token { token, error in
             if let error = error {
@@ -158,13 +163,12 @@ final class SwiftAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
 @main
 struct iOSApp: App {
     @UIApplicationDelegateAdaptor(SwiftAppDelegate.self) private var appDelegate
-    private let widgetDelegate = SwiftWidgetPlatformDelegate()
 
     init() {
         if FirebaseApp.app() == nil {
             FirebaseApp.configure()
         }
-        IosWidgetSwiftBridge.shared.register(delegate: widgetDelegate)
+        IosWidgetSwiftBridge.shared.register(delegate: SwiftWidgetPlatformDelegate.shared)
     }
 
     var body: some Scene {

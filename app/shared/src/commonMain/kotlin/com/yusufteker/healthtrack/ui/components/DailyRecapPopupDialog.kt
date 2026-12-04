@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +74,8 @@ fun DailyRecapPopupDialog(
     onOpenWorkoutClick: () -> Unit,
     onDismiss: () -> Unit,
     activeChallenges: List<ChallengeDto> = emptyList(),
-    onOpenChallengeClick: ((String) -> Unit)? = null
+    onOpenChallengeClick: ((String) -> Unit)? = null,
+    onDisableDailyRecap: (() -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
     val lang = appLang()
@@ -253,6 +256,28 @@ fun DailyRecapPopupDialog(
                                 color = HealthColors.Primary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
+                            )
+                        }
+                    }
+
+                    if (onDisableDailyRecap != null) {
+                        TextButton(
+                            onClick = onDisableDailyRecap,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bounceClick()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VisibilityOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = str("Tekrar gösterme", "Don't show again"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

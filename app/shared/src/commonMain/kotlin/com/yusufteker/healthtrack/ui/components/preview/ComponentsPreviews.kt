@@ -699,7 +699,8 @@ fun WeeklySummaryPopupDarkPreview() {
         WeeklySummaryPopupDialog(
             summary = WeeklySummarySnapshot.sample(),
             onOpenAnalyticsClick = {},
-            onDismiss = {}
+            onDismiss = {},
+            onDisableWeeklySummary = {}
         )
     }
 }
@@ -711,7 +712,8 @@ fun WeeklySummaryPopupLightPreview() {
         WeeklySummaryPopupDialog(
             summary = WeeklySummarySnapshot.sample(),
             onOpenAnalyticsClick = {},
-            onDismiss = {}
+            onDismiss = {},
+            onDisableWeeklySummary = {}
         )
     }
 }
@@ -723,7 +725,8 @@ fun DailyRecapPopupOverAndInactiveDarkPreview() {
         DailyRecapPopupDialog(
             recap = DailyRecapSnapshot.sampleOverAndInactive(),
             onOpenWorkoutClick = {},
-            onDismiss = {}
+            onDismiss = {},
+            onDisableDailyRecap = {}
         )
     }
 }
@@ -735,7 +738,8 @@ fun DailyRecapPopupOverAndInactiveLightPreview() {
         DailyRecapPopupDialog(
             recap = DailyRecapSnapshot.sampleOverAndInactive(),
             onOpenWorkoutClick = {},
-            onDismiss = {}
+            onDismiss = {},
+            onDisableDailyRecap = {}
         )
     }
 }

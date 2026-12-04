@@ -989,6 +989,113 @@ fun ProfileScreen(
                     }
                 }
 
+                // ── Section: Açılır Pencereler & İpuçları (Tekrar Gösterme Ayarları) ──
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(HealthColors.PrimaryGlow.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = null,
+                                    tint = HealthColors.PrimaryGlow,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = str("Açılır Pencereler & İpuçları", "Popups & Hints"),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = str(
+                                        "\"Tekrar gösterme\" dediğiniz pencereleri buradan açıp kapatın",
+                                        "Re-enable or mute popups and tips you dismissed"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+
+                        PopupPreferenceToggleRow(
+                            icon = Icons.Rounded.WbSunny,
+                            iconTint = HealthColors.PrimaryGlow,
+                            title = str("Günlük Özet Penceresi", "Daily Recap Popup"),
+                            subtitle = str(
+                                "Açılışta dünkü beslenme ve spor değerlendirmesi",
+                                "Yesterday's nutrition and workout recap on launch"
+                            ),
+                            checked = state.dailyRecapPopupEnabled,
+                            onCheckedChange = { onIntent(ProfileIntent.OnDailyRecapPopupEnabledChanged(it)) }
+                        )
+                        PopupPreferenceToggleRow(
+                            icon = Icons.Rounded.TrendingUp,
+                            iconTint = HealthColors.NutrientProtein,
+                            title = str("Haftalık Özet Penceresi", "Weekly Summary Popup"),
+                            subtitle = str(
+                                "Pazartesi günleri geçen haftanın performans özeti",
+                                "Previous week's performance recap every Monday"
+                            ),
+                            checked = state.weeklySummaryPopupEnabled,
+                            onCheckedChange = { onIntent(ProfileIntent.OnWeeklySummaryPopupEnabledChanged(it)) }
+                        )
+                        PopupPreferenceToggleRow(
+                            icon = Icons.Rounded.Widgets,
+                            iconTint = Color(0xFF38BDF8),
+                            title = str("Widget Ekleme Hatırlatması", "Widget Setup Reminder"),
+                            subtitle = str(
+                                "Ana ekran widget'ı ekli değilken gösterilen öneri",
+                                "Prompt shown when no home screen widget is pinned"
+                            ),
+                            checked = state.widgetReminderEnabled,
+                            onCheckedChange = { onIntent(ProfileIntent.OnWidgetReminderEnabledChanged(it)) }
+                        )
+                        PopupPreferenceToggleRow(
+                            icon = Icons.Rounded.Watch,
+                            iconTint = MaterialTheme.colorScheme.tertiary,
+                            title = str("Spor: Saat Bağlama İpucu", "Workout: Watch Connect Tip"),
+                            subtitle = str(
+                                "Saat bağlı değilken Spor ekranındaki yönlendirme kartı",
+                                "Guide banner shown on Workouts when no watch is linked"
+                            ),
+                            checked = state.workoutDeviceTipEnabled,
+                            onCheckedChange = { onIntent(ProfileIntent.OnWorkoutDeviceTipEnabledChanged(it)) }
+                        )
+                        PopupPreferenceToggleRow(
+                            icon = Icons.Rounded.Scale,
+                            iconTint = HealthColors.Primary,
+                            title = str("Kilo: Tartı Bağlama İpucu", "Weight: Scale Connect Tip"),
+                            subtitle = str(
+                                "Tartı bağlı değilken Kilo ekranındaki yönlendirme kartı",
+                                "Guide banner shown on Weight when no scale is linked"
+                            ),
+                            checked = state.weightScaleTipEnabled,
+                            onCheckedChange = { onIntent(ProfileIntent.OnWeightScaleTipEnabledChanged(it)) }
+                        )
+                    }
+                }
+
                 // ── Home Screen Widget Card ──
                 if (onOpenWidgetPromo != null) {
                     GlassCard(
@@ -1437,12 +1544,24 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = str("Otomatik Eşitleme", "Automatic Sync"),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = str("Otomatik Eşitleme", "Automatic Sync"),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = str(
+                                    "Uygulama kapalıyken de saat/tartı verilerini çekip widget'ları günceller",
+                                    "Syncs watch/scale data in the background and keeps widgets updated"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = state.isAutoDeviceSyncEnabled,
@@ -1956,6 +2075,70 @@ private fun ActiveHuaweiCloudStrip(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PopupPreferenceToggleRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(
+        onClick = { onCheckedChange(!checked) },
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bounceClick()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(iconTint.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange
+            )
         }
     }
 }

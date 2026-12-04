@@ -56,13 +56,15 @@ class WorkoutViewModel(
 
     init {
         viewModelScope.launch {
-            combine(tokenStorage.hasConnectedDeviceFlow, tokenStorage.isHuaweiConnectedFlow) { dev, hw ->
-                dev || hw
-            }.collect { connected ->
+            combine(
+                tokenStorage.hasConnectedDeviceFlow,
+                tokenStorage.isHuaweiConnectedFlow,
+                tokenStorage.workoutDeviceTipDismissedFlow
+            ) { dev, hw, dismissed ->
+                !(dev || hw) && !dismissed
+            }.collect { showTip ->
                 _state.update {
-                    it.copy(
-                        showWatchConnectTip = !connected && !tokenStorage.isWorkoutDeviceTipDismissed()
-                    )
+                    it.copy(showWatchConnectTip = showTip)
                 }
             }
         }

@@ -30,6 +30,12 @@ class TokenStorage(private val settings: Settings = Settings()) {
     private val _isHuaweiConnectedFlow = MutableStateFlow(isHuaweiConnected())
     val isHuaweiConnectedFlow: StateFlow<Boolean> = _isHuaweiConnectedFlow.asStateFlow()
 
+    private val _workoutDeviceTipDismissedFlow = MutableStateFlow(isWorkoutDeviceTipDismissed())
+    val workoutDeviceTipDismissedFlow: StateFlow<Boolean> = _workoutDeviceTipDismissedFlow.asStateFlow()
+
+    private val _weightScaleTipDismissedFlow = MutableStateFlow(isWeightScaleTipDismissed())
+    val weightScaleTipDismissedFlow: StateFlow<Boolean> = _weightScaleTipDismissedFlow.asStateFlow()
+
     private val _friendsCountFlow = MutableStateFlow(getFriendsCount())
     val friendsCountFlow: StateFlow<Int> = _friendsCountFlow.asStateFlow()
 
@@ -233,6 +239,11 @@ class TokenStorage(private val settings: Settings = Settings()) {
         settings.putString("${KEY_LAST_SEEN_WEEKLY_SUMMARY_MONDAY}_$userId", weekMondayIso)
     }
 
+    fun isWeeklySummaryPopupEnabled(): Boolean = settings.getBoolean(KEY_WEEKLY_SUMMARY_POPUP_ENABLED, true)
+    fun setWeeklySummaryPopupEnabled(enabled: Boolean) {
+        settings.putBoolean(KEY_WEEKLY_SUMMARY_POPUP_ENABLED, enabled)
+    }
+
     /**
      * Returns true strictly once per completed week (identified by [prevWeekMondayIso])
      * when the user has an active session and meaningful data for that week.
@@ -242,7 +253,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
         prevWeekMondayIso: String,
         hasEnoughData: Boolean
     ): Boolean {
-        if (!hasActiveSession() || userId == 0 || prevWeekMondayIso.isBlank() || !hasEnoughData) return false
+        if (!hasActiveSession() || userId == 0 || prevWeekMondayIso.isBlank() || !hasEnoughData || !isWeeklySummaryPopupEnabled()) return false
         return getLastSeenWeeklySummaryMonday(userId) != prevWeekMondayIso
     }
 
@@ -256,8 +267,13 @@ class TokenStorage(private val settings: Settings = Settings()) {
         settings.putString("${KEY_LAST_SEEN_DAILY_RECAP_DATE}_$userId", todayIso)
     }
 
+    fun isDailyRecapPopupEnabled(): Boolean = settings.getBoolean(KEY_DAILY_RECAP_POPUP_ENABLED, true)
+    fun setDailyRecapPopupEnabled(enabled: Boolean) {
+        settings.putBoolean(KEY_DAILY_RECAP_POPUP_ENABLED, enabled)
+    }
+
     fun shouldShowDailyRecapPopup(userId: Int, todayIso: String): Boolean {
-        if (!hasActiveSession() || userId == 0 || todayIso.isBlank()) return false
+        if (!hasActiveSession() || userId == 0 || todayIso.isBlank() || !isDailyRecapPopupEnabled()) return false
         return getLastSeenDailyRecapDate(userId) != todayIso
     }
 
@@ -559,7 +575,9 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_LAST_LOCAL_REMINDER_SENT_MS = "ht_last_local_reminder_sent_ms"
         private const val KEY_LAST_APP_ACTIVE_MS = "ht_last_app_active_ms"
         private const val KEY_LAST_SEEN_WEEKLY_SUMMARY_MONDAY = "ht_last_seen_weekly_summary_monday"
+        private const val KEY_WEEKLY_SUMMARY_POPUP_ENABLED = "ht_weekly_summary_popup_enabled"
         private const val KEY_LAST_SEEN_DAILY_RECAP_DATE = "ht_last_seen_daily_recap_date"
+        private const val KEY_DAILY_RECAP_POPUP_ENABLED = "ht_daily_recap_popup_enabled"
         private const val KEY_CUSTOM_GEMINI_API_KEY = "ht_custom_gemini_api_key"
         private const val KEY_IS_PREMIUM = "ht_is_premium"
         private const val KEY_PREMIUM_UNTIL = "ht_premium_until"
@@ -613,6 +631,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
 
     fun setWorkoutDeviceTipDismissed(dismissed: Boolean) {
         settings.putBoolean(KEY_WORKOUT_DEVICE_TIP_DISMISSED, dismissed)
+        _workoutDeviceTipDismissedFlow.value = dismissed
     }
 
     fun isWeightScaleTipDismissed(): Boolean =
@@ -620,6 +639,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
 
     fun setWeightScaleTipDismissed(dismissed: Boolean) {
         settings.putBoolean(KEY_WEIGHT_SCALE_TIP_DISMISSED, dismissed)
+        _weightScaleTipDismissedFlow.value = dismissed
     }
 
     fun hasConnectedDevice(): Boolean = settings.getBoolean(KEY_HAS_CONNECTED_DEVICE, false)

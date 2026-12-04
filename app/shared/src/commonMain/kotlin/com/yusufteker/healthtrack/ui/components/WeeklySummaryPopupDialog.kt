@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,7 +67,8 @@ import kotlin.math.abs
 fun WeeklySummaryPopupDialog(
     summary: WeeklySummarySnapshot,
     onOpenAnalyticsClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onDisableWeeklySummary: (() -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
     val lang = appLang()
@@ -416,6 +418,26 @@ fun WeeklySummaryPopupDialog(
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+
+                    if (onDisableWeeklySummary != null) {
+                        TextButton(
+                            onClick = onDisableWeeklySummary,
+                            modifier = Modifier.fillMaxWidth().bounceClick()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VisibilityOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = str("Tekrar gösterme", "Don't show again"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

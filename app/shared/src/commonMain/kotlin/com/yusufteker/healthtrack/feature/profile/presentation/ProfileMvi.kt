@@ -33,6 +33,11 @@ data class ProfileState(
     val weightReminderHour: Int = 8,
     val weightReminderMinute: Int = 0,
     val foodReminderEnabled: Boolean = true,
+    val dailyRecapPopupEnabled: Boolean = true,
+    val weeklySummaryPopupEnabled: Boolean = true,
+    val widgetReminderEnabled: Boolean = true,
+    val workoutDeviceTipEnabled: Boolean = true,
+    val weightScaleTipEnabled: Boolean = true,
     val isAutoDeviceSyncEnabled: Boolean = true,
     val hasConnectedDevice: Boolean = false,
     val isHuaweiConnected: Boolean = false,
@@ -111,6 +116,11 @@ sealed interface ProfileIntent {
         val minute: Int
     ) : ProfileIntent
     data class OnFoodReminderChanged(val enabled: Boolean) : ProfileIntent
+    data class OnDailyRecapPopupEnabledChanged(val enabled: Boolean) : ProfileIntent
+    data class OnWeeklySummaryPopupEnabledChanged(val enabled: Boolean) : ProfileIntent
+    data class OnWidgetReminderEnabledChanged(val enabled: Boolean) : ProfileIntent
+    data class OnWorkoutDeviceTipEnabledChanged(val enabled: Boolean) : ProfileIntent
+    data class OnWeightScaleTipEnabledChanged(val enabled: Boolean) : ProfileIntent
     data class OnAutoDeviceSyncChanged(val enabled: Boolean) : ProfileIntent
     data class OnThemeModeChanged(val isDark: Boolean) : ProfileIntent
     data class OnThemeAccentChanged(val accent: AppThemeColor) : ProfileIntent

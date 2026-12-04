@@ -85,3 +85,12 @@
 -keep class com.hianalytics.android.** { *; }
 -dontwarn com.huawei.hms.**
 -dontwarn com.huawei.agconnect.**
+
+# AndroidX Room & WorkManager (R8 full mode strips WorkDatabase_Impl.<init>() otherwise)
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}

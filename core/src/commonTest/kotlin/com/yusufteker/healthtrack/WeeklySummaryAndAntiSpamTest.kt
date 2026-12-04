@@ -164,6 +164,25 @@ class WeeklySummaryAndAntiSpamTest {
                 hasEnoughData = true
             )
         )
+
+        // Disabled via "Don't show again" -> suppressed even for a new week, re-enabled -> allowed again
+        tokenStorage.setWeeklySummaryPopupEnabled(false)
+        assertFalse(tokenStorage.isWeeklySummaryPopupEnabled())
+        assertFalse(
+            tokenStorage.shouldShowWeeklySummaryPopup(
+                userId = 12,
+                prevWeekMondayIso = "2026-11-23",
+                hasEnoughData = true
+            )
+        )
+        tokenStorage.setWeeklySummaryPopupEnabled(true)
+        assertTrue(
+            tokenStorage.shouldShowWeeklySummaryPopup(
+                userId = 12,
+                prevWeekMondayIso = "2026-11-23",
+                hasEnoughData = true
+            )
+        )
     }
 
     // ─────────────────────────────────────────────────────────────

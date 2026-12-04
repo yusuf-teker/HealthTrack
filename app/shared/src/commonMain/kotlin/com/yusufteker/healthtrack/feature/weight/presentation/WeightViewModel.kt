@@ -54,11 +54,14 @@ class WeightViewModel(
 
     init {
         viewModelScope.launch {
-            tokenStorage.hasConnectedDeviceFlow.collect { connected ->
+            combine(
+                tokenStorage.hasConnectedDeviceFlow,
+                tokenStorage.weightScaleTipDismissedFlow
+            ) { connected, dismissed ->
+                !connected && !dismissed
+            }.collect { showTip ->
                 _state.update {
-                    it.copy(
-                        showScaleConnectTip = !connected && !tokenStorage.isWeightScaleTipDismissed()
-                    )
+                    it.copy(showScaleConnectTip = showTip)
                 }
             }
         }

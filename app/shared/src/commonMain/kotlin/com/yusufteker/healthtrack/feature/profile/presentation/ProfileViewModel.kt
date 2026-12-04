@@ -21,6 +21,7 @@ import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
 import com.yusufteker.healthtrack.core.sync.GamificationManager
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.sync.SyncState
+import com.yusufteker.healthtrack.core.utils.BackgroundHealthSyncController
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.theme.AppThemeColor
@@ -161,6 +162,11 @@ class ProfileViewModel(
         val weightReminderHour = tokenStorage.getWeightReminderHour()
         val weightReminderMinute = tokenStorage.getWeightReminderMinute()
         val foodReminder = tokenStorage.isFoodReminderEnabled()
+        val dailyRecapPopupEnabled = tokenStorage.isDailyRecapPopupEnabled()
+        val weeklySummaryPopupEnabled = tokenStorage.isWeeklySummaryPopupEnabled()
+        val widgetReminderEnabled = tokenStorage.isWidgetReminderEnabled()
+        val workoutDeviceTipEnabled = !tokenStorage.isWorkoutDeviceTipDismissed()
+        val weightScaleTipEnabled = !tokenStorage.isWeightScaleTipDismissed()
         val autoDeviceSync = tokenStorage.isAutoDeviceSyncEnabled()
         val hasConnectedDevice = tokenStorage.hasConnectedDevice()
         val isHuaweiConnected = tokenStorage.isHuaweiConnected()
@@ -186,6 +192,11 @@ class ProfileViewModel(
             weightReminderHour = weightReminderHour,
             weightReminderMinute = weightReminderMinute,
             foodReminderEnabled = foodReminder,
+            dailyRecapPopupEnabled = dailyRecapPopupEnabled,
+            weeklySummaryPopupEnabled = weeklySummaryPopupEnabled,
+            widgetReminderEnabled = widgetReminderEnabled,
+            workoutDeviceTipEnabled = workoutDeviceTipEnabled,
+            weightScaleTipEnabled = weightScaleTipEnabled,
             isAutoDeviceSyncEnabled = autoDeviceSync,
             hasConnectedDevice = hasConnectedDevice,
             isHuaweiConnected = isHuaweiConnected,
@@ -345,8 +356,29 @@ class ProfileViewModel(
                     _effects.send(ProfileEffect.ShowToast(msg))
                 }
             }
+            is ProfileIntent.OnDailyRecapPopupEnabledChanged -> {
+                tokenStorage.setDailyRecapPopupEnabled(intent.enabled)
+                _state.update { it.copy(dailyRecapPopupEnabled = intent.enabled) }
+            }
+            is ProfileIntent.OnWeeklySummaryPopupEnabledChanged -> {
+                tokenStorage.setWeeklySummaryPopupEnabled(intent.enabled)
+                _state.update { it.copy(weeklySummaryPopupEnabled = intent.enabled) }
+            }
+            is ProfileIntent.OnWidgetReminderEnabledChanged -> {
+                tokenStorage.setWidgetReminderEnabled(intent.enabled)
+                _state.update { it.copy(widgetReminderEnabled = intent.enabled) }
+            }
+            is ProfileIntent.OnWorkoutDeviceTipEnabledChanged -> {
+                tokenStorage.setWorkoutDeviceTipDismissed(!intent.enabled)
+                _state.update { it.copy(workoutDeviceTipEnabled = intent.enabled) }
+            }
+            is ProfileIntent.OnWeightScaleTipEnabledChanged -> {
+                tokenStorage.setWeightScaleTipDismissed(!intent.enabled)
+                _state.update { it.copy(weightScaleTipEnabled = intent.enabled) }
+            }
             is ProfileIntent.OnAutoDeviceSyncChanged -> {
                 tokenStorage.setAutoDeviceSyncEnabled(intent.enabled)
+                BackgroundHealthSyncController.syncSchedule(intent.enabled)
                 _state.update { it.copy(isAutoDeviceSyncEnabled = intent.enabled) }
             }
             is ProfileIntent.OnThemeModeChanged -> {
@@ -478,7 +510,13 @@ class ProfileViewModel(
                 _state.update { current ->
                     current.copy(
                         fitnessGoal = currentFitnessGoal,
-                        profileImageUrl = tokenStorage.getProfileImageUrl()
+                        profileImageUrl = tokenStorage.getProfileImageUrl(),
+                        dailyRecapPopupEnabled = tokenStorage.isDailyRecapPopupEnabled(),
+                        weeklySummaryPopupEnabled = tokenStorage.isWeeklySummaryPopupEnabled(),
+                        widgetReminderEnabled = tokenStorage.isWidgetReminderEnabled(),
+                        workoutDeviceTipEnabled = !tokenStorage.isWorkoutDeviceTipDismissed(),
+                        weightScaleTipEnabled = !tokenStorage.isWeightScaleTipDismissed(),
+                        isAutoDeviceSyncEnabled = tokenStorage.isAutoDeviceSyncEnabled()
                     )
                 }
                 refreshSocialData()
