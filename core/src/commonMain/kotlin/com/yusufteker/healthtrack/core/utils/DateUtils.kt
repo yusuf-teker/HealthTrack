@@ -7,6 +7,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
 private val TURKISH_MONTHS = listOf(
@@ -56,6 +57,29 @@ fun getTodayIso(): String {
  */
 fun currentTimeMillis(): Long {
     return Clock.System.now().toEpochMilliseconds()
+}
+
+/**
+ * Returns the current hour of day (0..23) in the system default timezone.
+ */
+fun getCurrentLocalHour(): Int {
+    return try {
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
+    } catch (_: Throwable) {
+        12
+    }
+}
+
+/**
+ * Returns the current local (hour 0..23, minute 0..59) in the system default timezone.
+ */
+fun getCurrentLocalHourAndMinute(): Pair<Int, Int> {
+    return try {
+        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+        now.hour to now.minute
+    } catch (_: Throwable) {
+        12 to 0
+    }
 }
 
 /**

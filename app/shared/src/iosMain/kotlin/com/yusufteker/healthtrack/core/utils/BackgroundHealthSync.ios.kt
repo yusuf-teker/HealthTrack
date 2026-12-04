@@ -69,11 +69,10 @@ object IosBackgroundHealthSyncBridge {
 
         val store = healthStore ?: HKHealthStore().also { healthStore = it }
         val types = HealthKitSampleTypes()
-        val readTypes = types.toReadSet()
 
         store.getRequestStatusForAuthorizationToShareTypes(
             typesToShare = emptySet<HKSampleType>(),
-            readTypes = readTypes
+            readTypes = types.toCoreReadSet()
         ) { requestStatus, error ->
             if (error != null || requestStatus != HKAuthorizationRequestStatusUnnecessary) {
                 return@getRequestStatusForAuthorizationToShareTypes
@@ -86,6 +85,7 @@ object IosBackgroundHealthSyncBridge {
                     types.bodyMass?.let { add(it to HKUpdateFrequencyImmediate) }
                     types.stepCount?.let { add(it to HKUpdateFrequencyHourly) }
                     types.activeEnergy?.let { add(it to HKUpdateFrequencyHourly) }
+                    types.sleepAnalysis?.let { add(it to HKUpdateFrequencyHourly) }
                 }
 
                 observedTypes.forEach { (sampleType, frequency) ->

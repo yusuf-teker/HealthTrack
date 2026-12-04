@@ -5,6 +5,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.AnalysisPeriodType
 import com.yusufteker.healthtrack.core.model.HealthAiReport
+import com.yusufteker.healthtrack.core.sync.AdaptiveTdeeResult
+import com.yusufteker.healthtrack.core.sync.CalibrationConfidence
+import com.yusufteker.healthtrack.core.sync.CorrelationCategory
+import com.yusufteker.healthtrack.core.sync.CorrelationTone
+import com.yusufteker.healthtrack.core.sync.CrossDomainCorrelation
 import com.yusufteker.healthtrack.theme.AppThemeColor
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
 
@@ -64,7 +69,44 @@ private val populatedAnalyticsState = AnalyticsState(
     previewProteinG = 142,
     previewTargetProteinG = 145,
     previewWeightKg = 72.6,
-    previewLoggedDays = 6
+    previewLoggedDays = 6,
+    adaptiveTdee = AdaptiveTdeeResult.Calibrated(
+        estimatedTrueTdee = 2620,
+        currentTargetCalories = 2200,
+        recommendedTargetCalories = 2200,
+        deltaFromCurrentTarget = 0,
+        avgDailyIntakeKcal = 2140,
+        weeklyWeightChangeKg = -0.4,
+        analyzedFoodDays = 14,
+        spanDays = 14,
+        confidence = CalibrationConfidence.HIGH,
+        explanationTr = "Son 14 günde ortalama 2140 kcal alarak haftada -0.4 kg verdin. Gerçek harcaman ~2620 kcal ve mevcut 2200 kcal hedefin hedefinle uyumlu.",
+        explanationEn = "Averaging 2140 kcal over 14 days, you lost 0.4 kg/week. Your estimated true expenditure is ~2620 kcal/day."
+    ),
+    crossDomainCorrelations = listOf(
+        CrossDomainCorrelation(
+            id = "corr_sleep_nutrition",
+            category = CorrelationCategory.SLEEP_NUTRITION,
+            badgeMetric = "+290 kcal",
+            titleTr = "Uyku × Beslenme İlişkisi",
+            titleEn = "Sleep × Nutrition Link",
+            detailTr = "6.5 saatten az uyuduğun günlerde iyi uyuduğun günlere kıyasla ortalama +290 kcal ve +34g karbonhidrat daha fazla alıyorsun.",
+            detailEn = "On days with <6.5h sleep, you consume +290 kcal and +34g carbs more on average.",
+            tone = CorrelationTone.ATTENTION,
+            sampleDays = 14
+        ),
+        CrossDomainCorrelation(
+            id = "corr_workout_protein",
+            category = CorrelationCategory.WORKOUT_PROTEIN,
+            badgeMetric = "+26g P",
+            titleTr = "Antrenman × Protein Disiplini",
+            titleEn = "Workout × Protein Consistency",
+            detailTr = "Antrenman günlerinde protein alımın dinlenme günlerine göre +26g daha yüksek (%88 vs %56 hedef uyumu).",
+            detailEn = "On workout days your protein averages +26g higher than rest days.",
+            tone = CorrelationTone.POSITIVE,
+            sampleDays = 14
+        )
+    )
 )
 
 @Preview

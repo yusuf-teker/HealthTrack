@@ -43,6 +43,21 @@ class HealthTrackFirebaseMessagingService : FirebaseMessagingService() {
     companion object {
         const val CHANNEL_ID = "ht_friend_activity_push"
         const val EXTRA_PUSH_NOTIFICATION_ID = "ht_push_notification_id"
+        private const val KEY_SEEN_PUSH_DEDUP_IDS = "ht_seen_push_dedup_ids"
+        private const val MAX_DEDUP_IDS = 40
+
+        private fun isDuplicateAndRecord(prefs: android.content.SharedPreferences, dedupKey: String): Boolean {
+            synchronized(this) {
+                val existing = prefs.getString(KEY_SEEN_PUSH_DEDUP_IDS, null)
+                    ?.split("|")
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty()
+                if (dedupKey in existing) return true
+                val updated = (existing + dedupKey).takeLast(MAX_DEDUP_IDS)
+                prefs.edit().putString(KEY_SEEN_PUSH_DEDUP_IDS, updated.joinToString("|")).apply()
+                return false
+            }
+        }
 
         fun handleIncomingPushPayload(
             context: Context,
@@ -59,9 +74,17 @@ class HealthTrackFirebaseMessagingService : FirebaseMessagingService() {
             val actorUsername = data["actorUsername"]
             val actorUserId = data["actorUserId"]?.toIntOrNull() ?: 0
             val sportType = data["sportType"]
-            val id = data["notificationId"] ?: messageId
+            val explicitNotificationId = data["notificationId"]?.trim()?.takeIf { it.isNotBlank() }
+            val id = explicitNotificationId ?: messageId
 
             val prefs = context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+            val dedupKey = explicitNotificationId
+                ?: "${typeRaw.orEmpty()}_${actorUserId}_${System.currentTimeMillis() / 120_000L}"
+            if (isDuplicateAndRecord(prefs, dedupKey)) {
+                Napier.d("Duplicate push dropped: $dedupKey", tag = "FCM")
+                return
+            }
+
             val storage = TokenStorage(com.russhwolf.settings.SharedPreferencesSettings(prefs))
             if (typeRaw != null && typeRaw.equals("WORKOUT", ignoreCase = true) && actorUserId > 0) {
                 if (!storage.isFriendWorkoutTrackingEnabled(actorUserId)) {
@@ -73,10 +96,15 @@ class HealthTrackFirebaseMessagingService : FirebaseMessagingService() {
 
             val isFriendActivity = typeRaw != null && (
                 typeRaw.equals("WORKOUT", ignoreCase = true) ||
-                    typeRaw.equals("FOLLOW_REQUEST", ignoreCase = true)
+                    typeRaw.equals("FOLLOW_REQUEST", ignoreCase = true) ||
+                    typeRaw.equals("CHALLENGE_INVITE", ignoreCase = true) ||
+                    typeRaw.equals("CHALLENGE_UPDATE", ignoreCase = true)
                 )
             val openTab = data["open_tab"]?.takeIf { it.isNotBlank() }
-                ?: if (isFriendActivity) "LEADERBOARD" else null
+                ?: data["targetTab"]?.takeIf { it.isNotBlank() }
+                ?: if (typeRaw.equals("WORKOUT", ignoreCase = true) || typeRaw.equals("FOLLOW_REQUEST", ignoreCase = true)) {
+                    "LEADERBOARD"
+                } else null
 
             val event = FriendNotificationBus.emitFromPushPayload(
                 id = id,
@@ -93,13 +121,21 @@ class HealthTrackFirebaseMessagingService : FirebaseMessagingService() {
             if (!foreground && isFriendActivity) {
                 persistPendingNotification(context, event)
             }
-            showSystemNotification(
-                context = context,
-                title = title ?: event.actorName,
-                body = body ?: event.messageTr,
-                eventId = event.id,
-                openTab = openTab
-            )
+            val restConfig = storage.getRestModeConfig()
+            val suppressForRestMode = restConfig.isActiveOn() &&
+                restConfig.muteReminders &&
+                typeRaw.equals("WORKOUT", ignoreCase = true)
+            // In foreground, FriendNotificationBus already shows the live in-app banner;
+            // only raise a system tray notification when backgrounded (and not muted by Rest Mode).
+            if (!foreground && !suppressForRestMode) {
+                showSystemNotification(
+                    context = context,
+                    title = title ?: event.actorName,
+                    body = body ?: event.messageTr,
+                    eventId = event.id,
+                    openTab = openTab
+                )
+            }
         }
 
         private fun showSystemNotification(

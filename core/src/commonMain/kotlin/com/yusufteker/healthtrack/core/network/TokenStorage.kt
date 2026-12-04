@@ -1,15 +1,20 @@
 package com.yusufteker.healthtrack.core.network
 
 import com.russhwolf.settings.Settings
+import com.yusufteker.healthtrack.core.model.DeviceSleepRecord
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FriendBaselineEntry
 import com.yusufteker.healthtrack.core.model.FriendNotificationEvent
 import com.yusufteker.healthtrack.core.model.FriendNotificationJsonCodec
+import com.yusufteker.healthtrack.core.model.RestModeConfig
 import com.yusufteker.healthtrack.core.model.UserSession
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
+import com.yusufteker.healthtrack.core.utils.getTodayIso
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -36,8 +41,25 @@ class TokenStorage(private val settings: Settings = Settings()) {
     private val _weightScaleTipDismissedFlow = MutableStateFlow(isWeightScaleTipDismissed())
     val weightScaleTipDismissedFlow: StateFlow<Boolean> = _weightScaleTipDismissedFlow.asStateFlow()
 
+    private val sleepJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private val _sleepRecordsFlow = MutableStateFlow(getSleepRecords())
+    val sleepRecordsFlow: StateFlow<List<DeviceSleepRecord>> = _sleepRecordsFlow.asStateFlow()
+
     private val _friendsCountFlow = MutableStateFlow(getFriendsCount())
     val friendsCountFlow: StateFlow<Int> = _friendsCountFlow.asStateFlow()
+
+    private val _restModeFlow = MutableStateFlow(loadRestModeConfigRaw())
+    val restModeFlow: StateFlow<RestModeConfig> = _restModeFlow.asStateFlow()
+
+    private val _excludedFoodIngredientsFlow = MutableStateFlow(getExcludedFoodIngredients())
+    val excludedFoodIngredientsFlow: StateFlow<Set<String>> = _excludedFoodIngredientsFlow.asStateFlow()
+
+    private val _favoriteFoodIngredientsFlow = MutableStateFlow(getFavoriteFoodIngredients())
+    val favoriteFoodIngredientsFlow: StateFlow<Set<String>> = _favoriteFoodIngredientsFlow.asStateFlow()
 
     @OptIn(ExperimentalTime::class)
     fun isPremium(): Boolean {
@@ -338,6 +360,9 @@ class TokenStorage(private val settings: Settings = Settings()) {
         _isPremiumFlow.value = false
         _premiumUntilFlow.value = null
         _friendsCountFlow.value = 0
+        _sleepRecordsFlow.value = getSleepRecords(UserSession.GUEST_USER_ID)
+        _excludedFoodIngredientsFlow.value = getExcludedFoodIngredients(UserSession.GUEST_USER_ID)
+        _favoriteFoodIngredientsFlow.value = getFavoriteFoodIngredients(UserSession.GUEST_USER_ID)
 
         _sessionFlow.value = UserSession(
             userId = UserSession.GUEST_USER_ID,
@@ -422,6 +447,9 @@ class TokenStorage(private val settings: Settings = Settings()) {
             isGuest = false
         )
         _friendsCountFlow.value = getFriendsCount(userId)
+        _sleepRecordsFlow.value = getSleepRecords(userId)
+        _excludedFoodIngredientsFlow.value = getExcludedFoodIngredients(userId)
+        _favoriteFoodIngredientsFlow.value = getFavoriteFoodIngredients(userId)
     }
 
     fun getAvatarId(): String? = settings.getStringOrNull(KEY_AVATAR_ID)
@@ -484,6 +512,9 @@ class TokenStorage(private val settings: Settings = Settings()) {
         _isPremiumFlow.value = false
         _premiumUntilFlow.value = null
         _friendsCountFlow.value = 0
+        _sleepRecordsFlow.value = emptyList()
+        _excludedFoodIngredientsFlow.value = emptySet()
+        _favoriteFoodIngredientsFlow.value = emptySet()
 
         _sessionFlow.value = UserSession(
             userId = 0,
@@ -603,7 +634,53 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_FAVORITE_FOOD_INGREDIENTS = "ht_favorite_food_ingredients"
         private const val KEY_WORKOUT_DEVICE_TIP_DISMISSED = "ht_workout_device_tip_dismissed"
         private const val KEY_WEIGHT_SCALE_TIP_DISMISSED = "ht_weight_scale_tip_dismissed"
+        private const val KEY_SLEEP_RECORDS_PREFIX = "ht_device_sleep_records"
         const val KEY_SOCIAL_FRIENDS_COUNT_PREFIX = "ht_social_friends_count"
+        private const val KEY_REST_MODE_CONFIG = "ht_rest_mode_config"
+    }
+
+    private fun loadRestModeConfigRaw(): RestModeConfig {
+        val raw = settings.getStringOrNull(KEY_REST_MODE_CONFIG) ?: return RestModeConfig()
+        return runCatching {
+            sleepJson.decodeFromString<RestModeConfig>(raw)
+        }.getOrDefault(RestModeConfig())
+    }
+
+    fun getRestModeConfig(todayIso: String = getTodayIso()): RestModeConfig {
+        val current = loadRestModeConfigRaw()
+        val end = current.endDateIso?.takeIf { it.isNotBlank() }
+        if (current.isEnabled && end != null && todayIso > end) {
+            val archived = current.allProtectedDatesUpTo(end).sorted().takeLast(90).toSet()
+            val expiredConfig = current.copy(
+                isEnabled = false,
+                startDateIso = "",
+                endDateIso = null,
+                historicalProtectedDates = archived
+            )
+            saveRestModeConfig(expiredConfig)
+            return expiredConfig
+        }
+        return current
+    }
+
+    fun saveRestModeConfig(config: RestModeConfig) {
+        val trimmedHistory = config.historicalProtectedDates.sorted().takeLast(90).toSet()
+        val sanitized = config.copy(historicalProtectedDates = trimmedHistory)
+        settings.putString(KEY_REST_MODE_CONFIG, sleepJson.encodeToString(sanitized))
+        _restModeFlow.value = sanitized
+    }
+
+    fun disableRestMode(todayIso: String = getTodayIso()): RestModeConfig {
+        val current = loadRestModeConfigRaw()
+        val archived = current.allProtectedDatesUpTo(todayIso).sorted().takeLast(90).toSet()
+        val disabled = current.copy(
+            isEnabled = false,
+            startDateIso = "",
+            endDateIso = null,
+            historicalProtectedDates = archived
+        )
+        saveRestModeConfig(disabled)
+        return disabled
     }
 
     fun getFriendsCount(userId: Int = getUserId()): Int {
@@ -724,6 +801,9 @@ class TokenStorage(private val settings: Settings = Settings()) {
         } else {
             settings.putString(key, clean.joinToString("||"))
         }
+        if (userId == getUserId()) {
+            _excludedFoodIngredientsFlow.value = clean
+        }
     }
 
     fun getFavoriteFoodIngredients(userId: Int = getUserId()): Set<String> {
@@ -740,6 +820,9 @@ class TokenStorage(private val settings: Settings = Settings()) {
             settings.remove(key)
         } else {
             settings.putString(key, clean.joinToString("||"))
+        }
+        if (userId == getUserId()) {
+            _favoriteFoodIngredientsFlow.value = clean
         }
     }
 
@@ -878,5 +961,49 @@ class TokenStorage(private val settings: Settings = Settings()) {
     fun setChallengeNudgeUnlockAtMs(challengeId: String, unlockAtMs: Long, userId: Int = getUserId()) {
         if (challengeId.isBlank() || userId <= 0) return
         settings.putLong("challenge_nudge_unlock_${userId}_$challengeId", unlockAtMs)
+    }
+
+    fun getSleepRecords(userId: Int = getUserId()): List<DeviceSleepRecord> {
+        if (userId == 0) return emptyList()
+        val raw = settings.getStringOrNull("${KEY_SLEEP_RECORDS_PREFIX}_$userId") ?: return emptyList()
+        return runCatching {
+            sleepJson.decodeFromString<List<DeviceSleepRecord>>(raw)
+        }.getOrDefault(emptyList())
+    }
+
+    fun getSleepRecordForDate(dateIso: String, userId: Int = getUserId()): DeviceSleepRecord? {
+        if (userId == 0 || dateIso.isBlank()) return null
+        return getSleepRecords(userId).firstOrNull { it.date == dateIso }
+    }
+
+    fun upsertSleepRecords(records: List<DeviceSleepRecord>, userId: Int = getUserId()) {
+        if (userId == 0 || records.isEmpty()) return
+        val existingByDate = getSleepRecords(userId).associateBy { it.date }.toMutableMap()
+        records.filter { it.date.isNotBlank() && it.totalSleepMinutes > 0 }.forEach { incoming ->
+            val prev = existingByDate[incoming.date]
+            val merged = if (prev == null) {
+                incoming
+            } else {
+                val preferIncomingDuration = incoming.totalSleepMinutes >= prev.totalSleepMinutes
+                val base = if (preferIncomingDuration) incoming else prev
+                base.copy(
+                    restingHeartRateBpm = incoming.restingHeartRateBpm ?: prev.restingHeartRateBpm,
+                    hrvMs = incoming.hrvMs ?: prev.hrvMs,
+                    deepMinutes = maxOf(incoming.deepMinutes, prev.deepMinutes),
+                    remMinutes = maxOf(incoming.remMinutes, prev.remMinutes),
+                    coreMinutes = maxOf(incoming.coreMinutes, prev.coreMinutes),
+                    awakeMinutes = maxOf(incoming.awakeMinutes, prev.awakeMinutes),
+                    inBedMinutes = maxOf(incoming.inBedMinutes, prev.inBedMinutes)
+                )
+            }
+            existingByDate[incoming.date] = merged
+        }
+        val sorted = existingByDate.values
+            .sortedByDescending { it.date }
+            .take(14)
+        settings.putString("${KEY_SLEEP_RECORDS_PREFIX}_$userId", sleepJson.encodeToString(sorted))
+        if (userId == getUserId()) {
+            _sleepRecordsFlow.value = sorted
+        }
     }
 }

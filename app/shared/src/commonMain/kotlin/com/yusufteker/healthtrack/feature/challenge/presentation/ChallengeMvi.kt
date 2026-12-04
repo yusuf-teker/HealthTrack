@@ -14,12 +14,18 @@ enum class ChallengeTabSection(val titleTr: String, val titleEn: String) {
 }
 
 data class ChallengeCreateFormState(
+    val mode: ChallengeMode = ChallengeMode.COOP,
     val title: String = "",
     val type: ChallengeType = ChallengeType.WORKOUT_DAYS,
     val targetDaysPerWeek: Int = 3,
     val minWorkoutMinutes: Int = 20,
     val customMinutesInput: String = "20",
     val calorieTolerancePercent: Int = 5,
+    val coopGoalType: CoopGoalType = CoopGoalType.CALORIES_BURNED,
+    val coopTargetInput: String = "25000",
+    val rewardEmoji: String = "✈️",
+    val rewardTitle: String = "",
+    val penaltyTitle: String = "",
     val durationPreset: ChallengeDurationPreset = ChallengeDurationPreset.ONE_MONTH,
     val customWeeksInput: String = "4",
     val selectedFriendIds: Set<Int> = emptySet(),
@@ -35,6 +41,9 @@ data class ChallengeCreateFormState(
 
     val effectiveMinMinutes: Int
         get() = customMinutesInput.toIntOrNull()?.coerceIn(5, 300) ?: minWorkoutMinutes
+
+    val effectiveCoopTarget: Int
+        get() = coopTargetInput.toIntOrNull()?.coerceIn(0, 10_000_000) ?: 0
 }
 
 data class ChallengeState(
@@ -53,6 +62,7 @@ data class ChallengeState(
     val detailError: String? = null,
     val isNudging: Boolean = false,
     val isLeavingChallenge: Boolean = false,
+    val isClaimingReward: Boolean = false,
     val nudgeUnlockAtByChallengeId: Map<String, Long> = emptyMap(),
 
     // Create Sheet
@@ -74,6 +84,9 @@ sealed interface ChallengeIntent {
     // Create flow
     data class OnOpenCreateSheet(
         val preselectedFriendId: Int? = null,
+        val presetMode: ChallengeMode? = null,
+        val presetCoopGoalType: CoopGoalType? = null,
+        val presetCoopTarget: Int? = null,
         val presetType: ChallengeType? = null,
         val presetDays: Int? = null,
         val presetMinutes: Int? = null,
@@ -81,6 +94,12 @@ sealed interface ChallengeIntent {
         val presetWeeks: Int? = null
     ) : ChallengeIntent
     data object OnDismissCreateSheet : ChallengeIntent
+    data class OnModeSelected(val mode: ChallengeMode) : ChallengeIntent
+    data class OnCoopGoalTypeSelected(val goalType: CoopGoalType) : ChallengeIntent
+    data class OnCoopTargetChanged(val raw: String) : ChallengeIntent
+    data class OnRewardEmojiSelected(val emoji: String) : ChallengeIntent
+    data class OnRewardTitleChanged(val title: String) : ChallengeIntent
+    data class OnPenaltyTitleChanged(val penalty: String) : ChallengeIntent
     data class OnTitleChanged(val title: String) : ChallengeIntent
     data class OnTypeSelected(val type: ChallengeType) : ChallengeIntent
     data class OnTargetDaysSelected(val days: Int) : ChallengeIntent
@@ -100,6 +119,7 @@ sealed interface ChallengeIntent {
     data object OnDismissDetail : ChallengeIntent
     data class OnLeaveOrCancelChallenge(val challengeId: String) : ChallengeIntent
     data class OnNudgeChallenge(val challengeId: String) : ChallengeIntent
+    data class OnClaimReward(val challengeId: String) : ChallengeIntent
 
     data object OnDismissInfoMessage : ChallengeIntent
     data object OnDismissErrorMessage : ChallengeIntent

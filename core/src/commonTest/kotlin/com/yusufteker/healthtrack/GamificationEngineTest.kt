@@ -832,5 +832,41 @@ class GamificationEngineTest {
             "Expected optimistic AI explicitScore=67 on junk snacks to be capped < 40, got ${optimisticAiEval.score}"
         )
     }
+
+    @Test
+    fun restModeProtectedDatesBridgeStreakWithoutFabricatingFakeDays() {
+        val activeBefore = listOf("2026-11-10", "2026-11-11").mapIndexed { idx, d ->
+            FoodLog(id = "f_b_$idx", userId = 1, date = d, rawText = "Kahvaltı", totalCalories = 400)
+        }
+        val activeAfter = listOf("2026-11-14", "2026-11-15").mapIndexed { idx, d ->
+            FoodLog(id = "f_a_$idx", userId = 1, date = d, rawText = "Kahvaltı", totalCalories = 400)
+        }
+        val restDates = setOf("2026-11-12", "2026-11-13")
+
+        val bridged = GamificationEngine.evaluate(
+            foods = activeBefore + activeAfter,
+            workouts = emptyList(),
+            weights = emptyList(),
+            waters = emptyList(),
+            nutritionGoal = NutritionGoal(id = "g1", userId = 1),
+            todayIso = "2026-11-15",
+            protectedRestDates = restDates
+        )
+        assertEquals(4, bridged.currentStreakDays)
+        assertEquals(4, bridged.longestStreakDays)
+
+        // Rest days alone with zero actual logs must yield 0 streak
+        val restOnly = GamificationEngine.evaluate(
+            foods = emptyList(),
+            workouts = emptyList(),
+            weights = emptyList(),
+            waters = emptyList(),
+            nutritionGoal = NutritionGoal(id = "g1", userId = 1),
+            todayIso = "2026-11-13",
+            protectedRestDates = restDates
+        )
+        assertEquals(0, restOnly.currentStreakDays)
+        assertTrue(restOnly.isRestDayProtected)
+    }
 }
 

@@ -354,5 +354,53 @@ class FriendActivityMonitorTest {
 
         collectorJob.cancel()
     }
+
+    @Test
+    fun enqueueForImmediateDisplaySuppressesDuplicateActorAndTypeEvenWithDifferentIds() {
+        val storage = TokenStorage(MapSettings())
+        val apiClient = HealthApiClient(storage, baseUrl = "http://127.0.0.1:0")
+        val monitor = FriendActivityMonitor(apiClient, storage)
+
+        val pushEvent = FriendNotificationEvent(
+            id = "push_workout_10_w1",
+            actorUserId = 10,
+            actorName = "Ece",
+            type = FriendActivityType.WORKOUT,
+            titleTr = "Ece koşu yaptı",
+            titleEn = "Ece went for a run",
+            messageTr = "+300 kcal",
+            messageEn = "+300 kcal"
+        )
+        val pollEventSameActor = FriendNotificationEvent(
+            id = "act_10_2026-12-04_burn_300",
+            actorUserId = 10,
+            actorName = "Ece",
+            type = FriendActivityType.WORKOUT,
+            titleTr = "Ece spor yaptı",
+            titleEn = "Ece worked out",
+            messageTr = "+300 kcal",
+            messageEn = "+300 kcal"
+        )
+        val differentActorEvent = FriendNotificationEvent(
+            id = "push_workout_11_w2",
+            actorUserId = 11,
+            actorName = "Mert",
+            type = FriendActivityType.WORKOUT,
+            titleTr = "Mert spor yaptı",
+            titleEn = "Mert worked out",
+            messageTr = "+400 kcal",
+            messageEn = "+400 kcal"
+        )
+
+        monitor.enqueueForImmediateDisplay(pushEvent)
+        monitor.enqueueForImmediateDisplay(pollEventSameActor) // dropped within 60s
+        monitor.enqueueForImmediateDisplay(differentActorEvent) // queued
+
+        assertEquals("push_workout_10_w1", monitor.currentBanner.value?.id)
+        monitor.dismissCurrentBanner()
+        assertEquals("push_workout_11_w2", monitor.currentBanner.value?.id)
+        monitor.dismissCurrentBanner()
+        assertNull(monitor.currentBanner.value)
+    }
 }
 

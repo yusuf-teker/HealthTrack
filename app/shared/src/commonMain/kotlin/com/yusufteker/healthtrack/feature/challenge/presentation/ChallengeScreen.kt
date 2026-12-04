@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.feature.challenge.presentation.components.ChallengeDetailSheet
@@ -75,6 +76,7 @@ fun ChallengeScreen(
             detail = detail,
             isNudging = state.isNudging,
             isLeaving = state.isLeavingChallenge,
+            isClaimingReward = state.isClaimingReward,
             nudgeUnlockAtMs = state.nudgeUnlockAtByChallengeId[detail.challenge.id],
             onIntent = onIntent,
             onDismiss = { onIntent(ChallengeIntent.OnDismissDetail) }
@@ -108,8 +110,8 @@ fun ChallengeScreen(
                     )
                     Text(
                         text = str(
-                            "1v1 düello & grup yarışmaları",
-                            "1v1 duels & group competitions"
+                            "Ortak hedefler, 1v1 düello & grup yarışmaları",
+                            "Co-op goals, 1v1 duels & group competitions"
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -384,14 +386,18 @@ private fun ActiveChallengesSection(
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
         )
         running.forEach { ch ->
-            if (ch.isGroup) {
-                GroupChallengeCard(
+            when {
+                ch.isCoop -> CoopChallengeCard(
                     challenge = ch,
                     isDark = isDark,
                     onClick = { onIntent(ChallengeIntent.OnOpenDetail(ch.id)) }
                 )
-            } else {
-                DuelChallengeCard(
+                ch.isGroup -> GroupChallengeCard(
+                    challenge = ch,
+                    isDark = isDark,
+                    onClick = { onIntent(ChallengeIntent.OnOpenDetail(ch.id)) }
+                )
+                else -> DuelChallengeCard(
                     challenge = ch,
                     isDark = isDark,
                     onClick = { onIntent(ChallengeIntent.OnOpenDetail(ch.id)) }
@@ -494,6 +500,8 @@ private fun IncomingInviteCard(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }
+
+            ChallengeStakesBanner(challenge = challenge)
 
             if (!challenge.note.isNullOrBlank()) {
                 Text(
@@ -613,6 +621,9 @@ private fun DuelChallengeCard(
                     )
                 }
             }
+
+            // Stakes Showcase (Reward / Penalty)
+            ChallengeStakesBanner(challenge = challenge)
 
             // VS Row
             Row(
@@ -819,6 +830,8 @@ private fun GroupChallengeCard(
                 }
             }
 
+            ChallengeStakesBanner(challenge = challenge)
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 displayRows.forEach { p ->
                     val rank = accepted.indexOfFirst { it.userId == p.userId } + 1
@@ -976,6 +989,27 @@ private fun EmptyChallengeState(
                     onClick = {
                         onIntent(
                             ChallengeIntent.OnOpenCreateSheet(
+                                presetMode = ChallengeMode.COOP,
+                                presetCoopGoalType = CoopGoalType.CALORIES_BURNED,
+                                presetCoopTarget = 25_000,
+                                presetWeeks = 4
+                            )
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = str("🤝 25K Ortak", "🤝 25K Co-op"),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        onIntent(
+                            ChallengeIntent.OnOpenCreateSheet(
+                                presetMode = ChallengeMode.COMPETITIVE,
                                 presetType = ChallengeType.WORKOUT_DAYS,
                                 presetDays = 3,
                                 presetMinutes = 20,
@@ -996,6 +1030,7 @@ private fun EmptyChallengeState(
                     onClick = {
                         onIntent(
                             ChallengeIntent.OnOpenCreateSheet(
+                                presetMode = ChallengeMode.COMPETITIVE,
                                 presetType = ChallengeType.CALORIE_LIMIT,
                                 presetDays = 5,
                                 presetTolerance = 5,
@@ -1217,36 +1252,231 @@ private fun ChampionsAndHistorySection(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = ch.localizedTitle(lang),
+                                text = ch.localizedRewardDisplay(lang) ?: ch.localizedTitle(lang),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${ch.localizedDurationLabel(lang)} • ${ch.localizedRuleSummary(lang)}",
+                                text = if (ch.isCoop) {
+                                    "${formatChallengeNumber(ch.coopCurrentValue)}/${formatChallengeNumber(ch.coopTargetValue)} ${ch.coopGoalTypeEnum.localizedUnit(lang)} • %${ch.coopProgressPercent}"
+                                } else {
+                                    "${ch.localizedDurationLabel(lang)} • ${ch.localizedRuleSummary(lang)}"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        val coopWon = ch.isCoop && ch.coopSucceeded
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (meWon) Color(0xFF10B981).copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                            color = if (meWon || coopWon) Color(0xFF10B981).copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                         ) {
                             Text(
                                 text = when {
+                                    ch.isCoop && ch.coopSucceeded && ch.rewardClaimedAt != null -> str("Kutlandı ✓", "Celebrated ✓")
+                                    ch.isCoop && ch.coopSucceeded -> str("Ödül Açıldı 🎉", "Unlocked 🎉")
+                                    ch.isCoop -> str("Kaçtı 😈", "Missed 😈")
                                     ch.isTie -> str("Berabere", "Tie")
                                     meWon -> str("Kazandın 🏆", "Won 🏆")
                                     winner != null -> winner.name.substringBefore(" ")
                                     else -> str("Bitti", "Done")
                                 },
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (meWon) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (meWon || coopWon) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChallengeStakesBanner(
+    challenge: ChallengeDto,
+    modifier: Modifier = Modifier
+) {
+    val lang = appLang()
+    val rewardDisplay = challenge.localizedRewardDisplay(lang)
+    val penaltyDisplay = challenge.penaltyTitle?.trim()?.takeIf { it.isNotBlank() }
+    if (rewardDisplay == null && penaltyDisplay == null) return
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFFF59E0B).copy(alpha = 0.11f),
+        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.30f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (rewardDisplay != null) {
+                Text(
+                    text = "${str("🏆 ÖDÜL:", "🏆 REWARD:")} $rewardDisplay",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = Color(0xFFFACC15),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (penaltyDisplay != null) {
+                Text(
+                    text = "${str("😈 Ceza:", "😈 Stakes:")} $penaltyDisplay",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color(0xFFFB7185),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CoopChallengeCard(
+    challenge: ChallengeDto,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lang = appLang()
+    val gold = Color(0xFFFACC15)
+    val emerald = Color(0xFF10B981)
+    val unit = challenge.coopGoalTypeEnum.localizedUnit(lang)
+    val progressFrac = (challenge.coopProgressPercent / 100f).coerceIn(0f, 1f)
+    val accepted = challenge.participants.filter { it.inviteStatus == "ACCEPTED" }
+
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        borderGradient = listOf(gold.copy(alpha = 0.60f), emerald.copy(alpha = 0.45f)),
+        onClick = onClick
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = emerald.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = str("🤝 ORTAK HEDEF", "🤝 CO-OP GOAL"),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp
+                            ),
+                            color = emerald,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Text(
+                        text = "${accepted.size} ${str("Kişi", "Players")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (challenge.daysRemainingTotal > 0) {
+                    Text(
+                        text = str("${challenge.daysRemainingTotal} gün kaldı", "${challenge.daysRemainingTotal}d left"),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Prominent Reward Showcase or Fallback Title
+            val rewardDisplay = challenge.localizedRewardDisplay(lang)
+            val penaltyDisplay = challenge.penaltyTitle?.trim()?.takeIf { it.isNotBlank() }
+            if (rewardDisplay != null || penaltyDisplay != null) {
+                ChallengeStakesBanner(challenge = challenge)
+            } else {
+                Text(
+                    text = challenge.localizedTitle(lang),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Progress Bar + Numbers
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = "${formatChallengeNumber(challenge.coopCurrentValue)} / ${formatChallengeNumber(challenge.coopTargetValue)} $unit",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "%${challenge.coopProgressPercent}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                        color = emerald
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { progressFrac },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(9.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = emerald,
+                    trackColor = emerald.copy(alpha = 0.16f)
+                )
+            }
+
+            // Remaining Callout + Team Share Chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (challenge.coopRemainingValue > 0) {
+                        str(
+                            "🔥 Ödüle kalan: ${formatChallengeNumber(challenge.coopRemainingValue)} $unit",
+                            "🔥 Left: ${formatChallengeNumber(challenge.coopRemainingValue)} $unit"
+                        )
+                    } else {
+                        str("🎉 Ödül Kilidi Açıldı!", "🎉 Reward Unlocked!")
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = if (challenge.coopRemainingValue > 0) Color(0xFFF59E0B) else emerald
+                )
+
+                val shareSummary = accepted.take(2).joinToString(" · ") { p ->
+                    val label = if (p.isCurrentUser) trEn("Sen", "You", lang) else p.name.substringBefore(" ")
+                    "$label %${p.coopContributionPercent}"
+                }
+                if (shareSummary.isNotBlank()) {
+                    Text(
+                        text = shareSummary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,8 +50,9 @@ import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 @Composable
 fun FoodPhotoScanBottomSheet(
     isAnalyzing: Boolean,
-    initialTarget: FoodScanTarget = FoodScanTarget.DAILY_MEAL,
-    onAnalyze: (textOrPrompt: String, imageBase64: String?, target: FoodScanTarget) -> Unit,
+    initialTarget: FoodScanTarget = FoodScanTarget.INVENTORY,
+    onAnalyze: (textOrPrompt: String, imageBase64: String?, target: FoodScanTarget, customName: String?) -> Unit,
+    onLookupBarcode: (barcode: String, target: FoodScanTarget, customName: String?) -> Unit = { _, _, _ -> },
     onDismiss: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -64,6 +64,7 @@ fun FoodPhotoScanBottomSheet(
     var capturedPhoto by remember { mutableStateOf<CapturedPhoto?>(null) }
     var isCropDialogOpen by remember { mutableStateOf(false) }
 
+    var customProductName by remember { mutableStateOf("") }
     var labelInputText by remember { mutableStateOf("") }
     var labelPortionInfo by remember { mutableStateOf(trEn("1 paket / 1 porsiyon", "1 pack / 1 serving", lang)) }
     var ocrFailedNoText by remember { mutableStateOf(false) }
@@ -150,25 +151,28 @@ fun FoodPhotoScanBottomSheet(
                     }
                     Column {
                         Text(
-                            text = if (selectedTarget == FoodScanTarget.INVENTORY) {
-                                str("Envanter & Etiket Okuyucu 🏷️", "Inventory & Label Scanner 🏷️")
-                            } else {
-                                str("Besin Etiketi / Fiş Okuyucu 📸", "Nutrition Label / Receipt Scanner 📸")
+                            text = when (selectedTarget) {
+                                FoodScanTarget.INVENTORY -> str("Barkod & Etiket Tara", "Scan Barcode & Label")
+                                FoodScanTarget.DAILY_MEAL -> str("Barkod · Etiket · Tabak Tara", "Scan Barcode · Label · Plate")
+                                FoodScanTarget.MENU -> str("Restoran Menüsü Tara 🍽️", "Scan Restaurant Menu 🍽️")
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (selectedTarget == FoodScanTarget.INVENTORY) {
-                                str(
-                                    "Etiketi kırparak tarayın, envanterinize tam besin değerleriyle ekleyin",
-                                    "Crop & scan the label to save it to your inventory with full nutrition values"
+                            text = when (selectedTarget) {
+                                FoodScanTarget.INVENTORY -> str(
+                                    "Ürün barkodunu veya besin etiketini çekin, envantere kaydedin",
+                                    "Scan product barcode or nutrition label to save to inventory"
                                 )
-                            } else {
-                                str(
-                                    "Besin tablosu veya fişi kırparak tarayın",
-                                    "Crop & scan a nutrition facts table or receipt"
+                                FoodScanTarget.DAILY_MEAL -> str(
+                                    "Barkod, besin etiketi veya yemek fotoğrafı çekin",
+                                    "Snap a barcode, nutrition label, or meal photo"
+                                )
+                                FoodScanTarget.MENU -> str(
+                                    "Menü fotoğrafı çekin, çıkan yemekleri kutucuklardan seçin",
+                                    "Snap a menu photo and pick dishes from selectable boxes"
                                 )
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -189,7 +193,7 @@ fun FoodPhotoScanBottomSheet(
                 }
             }
 
-            // ── Target Switcher: Günlük Öğün vs Envanterim ──
+            // ── Target Switcher: Envanterim vs Günlük Öğün vs Menü ──
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = if (isDark) HealthColors.SurfaceContainerLow else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -200,21 +204,28 @@ fun FoodPhotoScanBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     TargetSegmentTab(
-                        title = str("📅 Günlük Öğün", "📅 Daily Meal"),
-                        subtitle = str("Bugünün günlüğüne ekle", "Add to today's log"),
+                        title = str("🏷️ Envanter", "🏷️ Inventory"),
+                        subtitle = str("Kalıcı ürün", "Reusable item"),
+                        isSelected = selectedTarget == FoodScanTarget.INVENTORY,
+                        modifier = Modifier.weight(1f),
+                        onClick = { selectedTarget = FoodScanTarget.INVENTORY }
+                    )
+                    TargetSegmentTab(
+                        title = str("📅 Öğün", "📅 Meal"),
+                        subtitle = str("Tek tabak/etiket", "Plate / label"),
                         isSelected = selectedTarget == FoodScanTarget.DAILY_MEAL,
                         modifier = Modifier.weight(1f),
                         onClick = { selectedTarget = FoodScanTarget.DAILY_MEAL }
                     )
                     TargetSegmentTab(
-                        title = str("🏷️ Envanterim", "🏷️ Inventory"),
-                        subtitle = str("Kalıcı ürün olarak ekle", "Save as reusable item"),
-                        isSelected = selectedTarget == FoodScanTarget.INVENTORY,
+                        title = str("🍽️ Menü", "🍽️ Menu"),
+                        subtitle = str("Kutu kutu seç", "Pick dishes"),
+                        isSelected = selectedTarget == FoodScanTarget.MENU,
                         modifier = Modifier.weight(1f),
-                        onClick = { selectedTarget = FoodScanTarget.INVENTORY }
+                        onClick = { selectedTarget = FoodScanTarget.MENU }
                     )
                 }
             }
@@ -242,22 +253,35 @@ fun FoodPhotoScanBottomSheet(
                             color = HealthColors.Primary
                         )
                         Column {
+                            val isBarcodeScan = !capturedPhoto?.detectedBarcode.isNullOrBlank()
                             Text(
-                                text = str("Yapay Zeka Analiz Ediyor...", "AI Is Analyzing..."),
+                                text = if (isBarcodeScan) {
+                                    str("Barkod Sorgulanıyor...", "Looking Up Barcode...")
+                                } else {
+                                    str("Yapay Zeka Analiz Ediyor...", "AI Is Analyzing...")
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (selectedTarget == FoodScanTarget.INVENTORY) {
+                                text = if (isBarcodeScan) {
                                     str(
+                                        "Ürün bilgileri ücretsiz OpenFoodFacts veritabanından getiriliyor...",
+                                        "Fetching product nutrition from the free OpenFoodFacts database..."
+                                    )
+                                } else when (selectedTarget) {
+                                    FoodScanTarget.INVENTORY -> str(
                                         "Ürün isimleri, paket birimleri ve tüm makrolar envanter formatına dönüştürülüyor...",
                                         "Converting product names, package units, and macros into inventory format..."
                                     )
-                                } else {
-                                    str(
+                                    FoodScanTarget.DAILY_MEAL -> str(
                                         "Etiketteki besin değerleri günlüğünüze aktarılıyor...",
                                         "Extracting nutrition values from the label into your log..."
+                                    )
+                                    FoodScanTarget.MENU -> str(
+                                        "Menüdeki yemekler ayrıştırılıyor — birazdan kutucuklardan seçebileceksin...",
+                                        "Parsing dishes on the menu into selectable option boxes..."
                                     )
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -268,23 +292,49 @@ fun FoodPhotoScanBottomSheet(
                 }
             }
 
+            // ── Optional Custom Product Name (for Inventory) ──
+            if (selectedTarget == FoodScanTarget.INVENTORY) {
+                OutlinedTextField(
+                    value = customProductName,
+                    onValueChange = { customProductName = it },
+                    label = { Text(str("Ürün Adı (Opsiyonel)", "Product Name (Optional)")) },
+                    placeholder = {
+                        Text(
+                            str("Boş bırakırsan AI / barkod belirler", "Leave blank to use AI / barcode name"),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             // ── Action Buttons: Camera & Gallery ──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val resolvedCustomName = customProductName.trim().takeIf { it.isNotBlank() }
                 Button(
                     onClick = {
                         cameraLauncher.launchCamera { photo ->
                             capturedPhoto = photo
-                            if (photo.imageBitmap != null) {
-                                isCropDialogOpen = true
-                            }
-                            if (!photo.extractedText.isNullOrBlank()) {
-                                labelInputText = photo.extractedText
+                            val barcode = photo.detectedBarcode
+                            if (!barcode.isNullOrBlank()) {
+                                isCropDialogOpen = false
                                 ocrFailedNoText = false
+                                onLookupBarcode(barcode, selectedTarget, resolvedCustomName)
                             } else {
-                                ocrFailedNoText = true
+                                if (photo.imageBitmap != null) {
+                                    isCropDialogOpen = true
+                                }
+                                if (!photo.extractedText.isNullOrBlank()) {
+                                    labelInputText = photo.extractedText
+                                    ocrFailedNoText = false
+                                } else {
+                                    ocrFailedNoText = true
+                                }
                             }
                         }
                     },
@@ -297,7 +347,7 @@ fun FoodPhotoScanBottomSheet(
                         containerColor = HealthColors.Primary,
                         contentColor = Color.White
                     ),
-                    enabled = !cameraLauncher.isScanning
+                    enabled = !cameraLauncher.isScanning && !isAnalyzing
                 ) {
                     Icon(
                         imageVector = Icons.Default.CameraAlt,
@@ -316,14 +366,21 @@ fun FoodPhotoScanBottomSheet(
                     onClick = {
                         cameraLauncher.launchGallery { photo ->
                             capturedPhoto = photo
-                            if (photo.imageBitmap != null) {
-                                isCropDialogOpen = true
-                            }
-                            if (!photo.extractedText.isNullOrBlank()) {
-                                labelInputText = photo.extractedText
+                            val barcode = photo.detectedBarcode
+                            if (!barcode.isNullOrBlank()) {
+                                isCropDialogOpen = false
                                 ocrFailedNoText = false
+                                onLookupBarcode(barcode, selectedTarget, resolvedCustomName)
                             } else {
-                                ocrFailedNoText = true
+                                if (photo.imageBitmap != null) {
+                                    isCropDialogOpen = true
+                                }
+                                if (!photo.extractedText.isNullOrBlank()) {
+                                    labelInputText = photo.extractedText
+                                    ocrFailedNoText = false
+                                } else {
+                                    ocrFailedNoText = true
+                                }
                             }
                         }
                     },
@@ -335,7 +392,7 @@ fun FoodPhotoScanBottomSheet(
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = HealthColors.Primary
                     ),
-                    enabled = !cameraLauncher.isScanning
+                    enabled = !cameraLauncher.isScanning && !isAnalyzing
                 ) {
                     Icon(
                         imageVector = Icons.Default.PhotoLibrary,
@@ -374,8 +431,8 @@ fun FoodPhotoScanBottomSheet(
                         )
                         Text(
                             text = str(
-                                "Besin tablosu yüksek çözünürlükle taranıyor (ML Kit OCR)...",
-                                "Scanning nutrition table in high resolution (ML Kit OCR)..."
+                                "Barkod ve besin tablosu taranıyor...",
+                                "Scanning barcode and nutrition label..."
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
@@ -487,58 +544,6 @@ fun FoodPhotoScanBottomSheet(
                 }
             }
 
-            // ── Quick Samples Chips for Labels ──
-            Text(
-                text = str("Hızlı Örnekler:", "Quick Examples:"),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SampleChip(str("🍫 Fellas Protein Bar (45g)", "🍫 Protein Bar (45g)")) {
-                    labelInputText = trEn(
-                        "Fellas Protein Bar (45g): 100g'da 375 kcal, 33g protein, 24g karb, 11g yağ, 16g lif, magnezyum 90mg",
-                        "Protein Bar (45g): per 100g 375 kcal, 33g protein, 24g carbs, 11g fat, 16g fiber, magnesium 90mg",
-                        lang
-                    )
-                    labelPortionInfo = trEn("1 adet (45g)", "1 bar (45g)", lang)
-                    ocrFailedNoText = false
-                }
-                SampleChip(str("🥣 Yulaf Ezmesi (50g)", "🥣 Rolled Oats (50g)")) {
-                    labelInputText = trEn(
-                        "Eti Lifalif Yulaf: 100g için 356 kcal, 12.5g protein, 60g karb, 7g yağ, 10g lif, 120mg magnezyum",
-                        "Rolled Oats: per 100g 356 kcal, 12.5g protein, 60g carbs, 7g fat, 10g fiber, 120mg magnesium",
-                        lang
-                    )
-                    labelPortionInfo = trEn("50 gram", "50g", lang)
-                    ocrFailedNoText = false
-                }
-                SampleChip(str("🥛 Proteinli Süt (330ml)", "🥛 Protein Milk (330ml)")) {
-                    labelInputText = trEn(
-                        "Pınar Protein Süt: 100ml'de 52 kcal, 7.8g protein, 4.8g karb, 0.1g yağ, 150mg kalsiyum, 1.2ug B12",
-                        "Protein Milk: per 100ml 52 kcal, 7.8g protein, 4.8g carbs, 0.1g fat, 150mg calcium, 1.2ug B12",
-                        lang
-                    )
-                    labelPortionInfo = trEn("1 şişe (330ml)", "1 bottle (330ml)", lang)
-                    ocrFailedNoText = false
-                }
-                SampleChip(str("🧾 Market Fişi (3 Kalem)", "🧾 Grocery Receipt (3 Items)")) {
-                    labelInputText = trEn(
-                        "MİGROS TİC. A.Ş.\n1x Pınar Protein Süt 500ml\n1x Eti Lifalif Yulaf 500g\n1x Muz İthal 1kg",
-                        "FRESH MARKET RECEIPT\n1x High-Protein Milk 500ml\n1x Rolled Oats 500g\n1x Bananas 1kg",
-                        lang
-                    )
-                    labelPortionInfo = trEn("1 paket / adet", "1 pack / unit", lang)
-                    ocrFailedNoText = false
-                }
-            }
-
             // ── Editable Label Text Field ──
             OutlinedTextField(
                 value = labelInputText,
@@ -548,19 +553,26 @@ fun FoodPhotoScanBottomSheet(
                 },
                 label = {
                     Text(
-                        if (selectedTarget == FoodScanTarget.INVENTORY) {
-                            str("Taranan Envanter / Ürün Metni", "Scanned Inventory / Product Text")
-                        } else {
-                            str("Taranan / Girilen Besin Tablosu Metni", "Scanned / Entered Nutrition Label Text")
+                        when (selectedTarget) {
+                            FoodScanTarget.INVENTORY -> str("Taranan Envanter / Ürün Metni", "Scanned Inventory / Product Text")
+                            FoodScanTarget.DAILY_MEAL -> str("Taranan / Girilen Besin Tablosu Metni", "Scanned / Entered Nutrition Label Text")
+                            FoodScanTarget.MENU -> str("Menü Metni (İsteğe Bağlı)", "Menu Text (Optional)")
                         }
                     )
                 },
                 placeholder = {
                     Text(
-                        str(
-                            "Kameradan taranan veya elle girilen metin: 100g için 280 kcal, 22g protein, 18g karb, 9g yağ...",
-                            "Text scanned from camera or entered manually: per 100g 280 kcal, 22g protein, 18g carbs, 9g fat..."
-                        ),
+                        if (selectedTarget == FoodScanTarget.MENU) {
+                            str(
+                                "Örn: Makarna, Izgara Tavuk, Hamburger, Mercimek Çorbası... (veya yukarıdan fotoğraf çek)",
+                                "E.g.: Pasta, Grilled Chicken, Burger, Lentil Soup... (or snap a menu photo)"
+                            )
+                        } else {
+                            str(
+                                "Kameradan taranan veya elle girilen metin: 100g için 280 kcal, 22g protein, 18g karb, 9g yağ...",
+                                "Text scanned from camera or entered manually: per 100g 280 kcal, 22g protein, 18g carbs, 9g fat..."
+                            )
+                        },
                         style = MaterialTheme.typography.bodySmall
                     )
                 },
@@ -596,18 +608,41 @@ fun FoodPhotoScanBottomSheet(
             Button(
                 onClick = {
                     val promptBase = labelInputText.trim()
-                    val fullPrompt = if (selectedTarget == FoodScanTarget.DAILY_MEAL) {
-                        trEn(
-                            "$promptBase (Tüketilen porsiyon: $labelPortionInfo)",
-                            "$promptBase (Consumed serving: $labelPortionInfo)",
-                            lang
-                        )
-                    } else {
-                        promptBase
+                    val fullPrompt = when (selectedTarget) {
+                        FoodScanTarget.MENU -> if (promptBase.isBlank()) {
+                            trEn(
+                                "Fotoğraftaki restoran menüsündeki yemekleri ayrı ayrı çıkar",
+                                "Extract all distinct dishes from this restaurant menu photo",
+                                lang
+                            )
+                        } else {
+                            promptBase
+                        }
+                        FoodScanTarget.DAILY_MEAL -> if (promptBase.isBlank()) {
+                            trEn(
+                                "Fotoğraftaki yemeği ve porsiyonunu analiz et (Tüketilen porsiyon: $labelPortionInfo)",
+                                "Analyze the meal and portion in this photo (Consumed serving: $labelPortionInfo)",
+                                lang
+                            )
+                        } else {
+                            trEn(
+                                "$promptBase (Tüketilen porsiyon: $labelPortionInfo)",
+                                "$promptBase (Consumed serving: $labelPortionInfo)",
+                                lang
+                            )
+                        }
+                        FoodScanTarget.INVENTORY -> promptBase
                     }
-                    onAnalyze(fullPrompt, null, selectedTarget)
+                    // In MENU mode always send imageBase64 when captured so Gemini Vision sees menu layout cleanly
+                    val imagePayload = if (selectedTarget == FoodScanTarget.MENU || promptBase.isBlank()) {
+                        capturedPhoto?.base64
+                    } else null
+                    val resolvedName = if (selectedTarget == FoodScanTarget.INVENTORY) {
+                        customProductName.trim().takeIf { it.isNotBlank() }
+                    } else null
+                    onAnalyze(fullPrompt, imagePayload, selectedTarget, resolvedName)
                 },
-                enabled = labelInputText.isNotBlank() && !isAnalyzing,
+                enabled = (labelInputText.isNotBlank() || !capturedPhoto?.base64.isNullOrBlank()) && !isAnalyzing,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
@@ -626,10 +661,10 @@ fun FoodPhotoScanBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (selectedTarget == FoodScanTarget.INVENTORY) {
-                        str("AI ile Envanterime Çıkar ve Kaydet", "Extract & Save to Inventory with AI")
-                    } else {
-                        str("AI ile Besin Değerlerini Çıkar ve Ekle", "Extract & Add Nutrition with AI")
+                    text = when (selectedTarget) {
+                        FoodScanTarget.INVENTORY -> str("AI ile Envanterime Çıkar ve Kaydet", "Extract & Save to Inventory with AI")
+                        FoodScanTarget.DAILY_MEAL -> str("AI ile Besin Değerlerini Çıkar ve Ekle", "Extract & Add Nutrition with AI")
+                        FoodScanTarget.MENU -> str("AI ile Menü Seçeneklerini Çıkar", "Extract Menu Options with AI")
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -685,30 +720,5 @@ private fun TargetSegmentTab(
                 color = subtitleColor
             )
         }
-    }
-}
-
-@Composable
-private fun SampleChip(
-    text: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-        ),
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-        )
     }
 }

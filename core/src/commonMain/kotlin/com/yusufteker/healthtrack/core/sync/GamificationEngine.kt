@@ -29,7 +29,8 @@ object GamificationEngine {
         latestWeightKg: Double? = null,
         todayIso: String = getTodayIso(),
         hasConnectedDevice: Boolean = false,
-        friendsCount: Int = 0
+        friendsCount: Int = 0,
+        protectedRestDates: Set<String> = emptySet()
     ): GamificationSummary {
         val activeFoods = foods.filter { !it.isDeleted && it.totalCalories > 0 }
         // Exclude passive daily step entries synced from Health Connect / Apple Health so
@@ -85,9 +86,10 @@ object GamificationEngine {
         val isActiveToday = activeDates.contains(todayIso)
         val yesterdayIso = shiftDateIso(todayIso, -1)
         val yesterdayBurned = workoutByDate[yesterdayIso].orEmpty().sumOf { it.caloriesBurned }
-        val isRestDayProtected = yesterdayBurned >= WorkoutIncentiveEngine.REST_DAY_CALORIE_THRESHOLD
+        val isRestDayProtected = yesterdayBurned >= WorkoutIncentiveEngine.REST_DAY_CALORIE_THRESHOLD ||
+            protectedRestDates.contains(todayIso)
 
-        val (currentStreak, longestStreak) = calculateStreaks(todayIso, activeDates)
+        val (currentStreak, longestStreak) = calculateStreaks(todayIso, activeDates, protectedRestDates)
 
         val fiberTarget = nutritionGoal.fiberG.coerceAtLeast(20.0)
 
@@ -408,7 +410,11 @@ object GamificationEngine {
         )
     }
 
-    internal fun calculateStreaks(todayIso: String, activeDates: Set<String>): Pair<Int, Int> {
+    internal fun calculateStreaks(
+        todayIso: String,
+        activeDates: Set<String>,
+        protectedDates: Set<String> = emptySet()
+    ): Pair<Int, Int> {
         if (activeDates.isEmpty()) return 0 to 0
 
         val sorted = activeDates.sorted()
@@ -420,21 +426,39 @@ object GamificationEngine {
                 run++
                 if (run > longest) longest = run
             } else if (diff > 1) {
-                run = 1
+                val allGapProtected = (1 until diff).all { offset ->
+                    protectedDates.contains(shiftDateIso(sorted[i - 1], offset))
+                }
+                if (allGapProtected) {
+                    run++
+                    if (run > longest) longest = run
+                } else {
+                    run = 1
+                }
             }
         }
 
-        val yesterdayIso = shiftDateIso(todayIso, -1)
-        var cursor = when {
-            activeDates.contains(todayIso) -> todayIso
-            activeDates.contains(yesterdayIso) -> yesterdayIso
-            else -> return 0 to longest
-        }
-
+        // Walk backwards from todayIso; protected rest dates act as bridges without breaking streak
+        var cursor = todayIso
         var current = 0
-        while (activeDates.contains(cursor)) {
-            current++
-            cursor = shiftDateIso(cursor, -1)
+        var guard = 0
+        while (guard < 400) {
+            guard++
+            when {
+                activeDates.contains(cursor) -> {
+                    current++
+                    cursor = shiftDateIso(cursor, -1)
+                }
+                protectedDates.contains(cursor) -> {
+                    // Rest mode protects the streak across this date without inflating logged days
+                    cursor = shiftDateIso(cursor, -1)
+                }
+                cursor == todayIso -> {
+                    // User hasn't logged today yet — check yesterday
+                    cursor = shiftDateIso(cursor, -1)
+                }
+                else -> break
+            }
         }
         return current to longest.coerceAtLeast(current)
     }

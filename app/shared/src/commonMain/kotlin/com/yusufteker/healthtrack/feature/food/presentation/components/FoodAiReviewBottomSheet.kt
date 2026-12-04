@@ -14,10 +14,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
@@ -41,6 +44,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,15 +67,104 @@ import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 import kotlin.math.roundToInt
 
+private data class PortionSpec(
+    val baseAmount: Double?,
+    val unit: String,
+    val isWeightOrVolume: Boolean
+)
+
+private data class EditableReviewItemState(
+    val baseItem: FoodItem,
+    val spec: PortionSpec,
+    val nameText: String,
+    val amountText: String,
+    val portionText: String
+)
+
+private fun formatEditableNumber(value: Double): String {
+    val rounded = (value * 10.0).roundToInt() / 10.0
+    return if (rounded % 1.0 == 0.0) {
+        rounded.toInt().toString()
+    } else {
+        rounded.toString()
+    }
+}
+
+private fun parsePortionSpec(portion: String): PortionSpec {
+    val trimmed = portion.trim()
+    val weightMatch = Regex(
+        """(\d+(?:[.,]\d+)?)\s*(g|gr|gram|ml|lt|l)\b""",
+        RegexOption.IGNORE_CASE
+    ).find(trimmed)
+    if (weightMatch != null) {
+        val rawNum = weightMatch.groupValues[1].replace(',', '.').toDoubleOrNull()
+        val rawUnit = weightMatch.groupValues[2].lowercase()
+        if (rawNum != null && rawNum > 0.0) {
+            return when (rawUnit) {
+                "lt", "l" -> PortionSpec(rawNum * 1000.0, "ml", isWeightOrVolume = true)
+                "ml" -> PortionSpec(rawNum, "ml", isWeightOrVolume = true)
+                else -> PortionSpec(rawNum, "g", isWeightOrVolume = true)
+            }
+        }
+    }
+
+    val genericMatch = Regex("""^(\d+(?:[.,]\d+)?)\s*(.+)$""").find(trimmed)
+    if (genericMatch != null) {
+        val num = genericMatch.groupValues[1].replace(',', '.').toDoubleOrNull()
+        val unit = genericMatch.groupValues[2].trim()
+        if (num != null && num > 0.0 && unit.isNotBlank()) {
+            return PortionSpec(num, unit, isWeightOrVolume = false)
+        }
+    }
+
+    return PortionSpec(baseAmount = null, unit = "", isWeightOrVolume = false)
+}
+
+private fun resolveEditableFoodItem(entry: EditableReviewItemState): FoodItem {
+    val finalName = entry.nameText.trim().ifBlank { entry.baseItem.name }
+    val baseAmount = entry.spec.baseAmount
+    if (baseAmount != null && baseAmount > 0.0) {
+        val newAmount = entry.amountText.replace(',', '.').toDoubleOrNull()
+        if (newAmount != null && newAmount > 0.0) {
+            val factor = newAmount / baseAmount
+            val formattedNum = formatEditableNumber(newAmount)
+            val resolvedPortion = if (entry.spec.isWeightOrVolume) {
+                "$formattedNum${entry.spec.unit}"
+            } else {
+                "$formattedNum ${entry.spec.unit}"
+            }
+            return entry.baseItem.copy(
+                name = finalName,
+                formattedPortion = resolvedPortion,
+                calories = (entry.baseItem.calories * factor).roundToInt().coerceAtLeast(0),
+                proteinG = ((entry.baseItem.proteinG * factor) * 10.0).roundToInt() / 10.0,
+                carbsG = ((entry.baseItem.carbsG * factor) * 10.0).roundToInt() / 10.0,
+                fatG = ((entry.baseItem.fatG * factor) * 10.0).roundToInt() / 10.0,
+                fiberG = ((entry.baseItem.fiberG * factor) * 10.0).roundToInt() / 10.0,
+                micronutrients = entry.baseItem.micronutrients.map { micro ->
+                    micro.copy(amount = ((micro.amount * factor) * 10.0).roundToInt() / 10.0)
+                }
+            )
+        }
+        return entry.baseItem.copy(name = finalName)
+    }
+
+    return entry.baseItem.copy(
+        name = finalName,
+        formattedPortion = entry.portionText.trim().ifBlank { entry.baseItem.formattedPortion }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoodAiReviewBottomSheet(
     aiResult: FoodAiResultDto,
     target: FoodScanTarget = FoodScanTarget.DAILY_MEAL,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    onSaveToInventory: (() -> Unit)? = null,
-    onSaveSingleItemToInventory: ((FoodItem) -> Unit)? = null
+    onConfirm: (List<FoodItem>) -> Unit,
+    onSaveToInventory: ((List<FoodItem>) -> Unit)? = null,
+    onSaveSingleItemToInventory: ((FoodItem) -> Unit)? = null,
+    onSwitchToMenuPicker: (() -> Unit)? = null
 ) {
     val spotlightController = LocalSpotlightController.current
     val isOnboardingGuide = spotlightController?.activeTargetId == SpotlightTargetId.FOOD_REVIEW_CONFIRM &&
@@ -87,9 +181,28 @@ fun FoodAiReviewBottomSheet(
     var isConfirming by remember { mutableStateOf(false) }
     var isSavingInventory by remember { mutableStateOf(false) }
 
-    val totalProtein = aiResult.items.sumOf { it.proteinG }
-    val totalCarbs = aiResult.items.sumOf { it.carbsG }
-    val totalFat = aiResult.items.sumOf { it.fatG }
+    val editableEntries = remember(aiResult) {
+        mutableStateListOf<EditableReviewItemState>().apply {
+            addAll(
+                aiResult.items.map { item ->
+                    val spec = parsePortionSpec(item.formattedPortion)
+                    EditableReviewItemState(
+                        baseItem = item,
+                        spec = spec,
+                        nameText = item.name,
+                        amountText = spec.baseAmount?.let(::formatEditableNumber).orEmpty(),
+                        portionText = item.formattedPortion
+                    )
+                }
+            )
+        }
+    }
+
+    val resolvedItems = editableEntries.map(::resolveEditableFoodItem)
+    val totalCalories = if (resolvedItems.isNotEmpty()) resolvedItems.sumOf { it.calories } else aiResult.totalCalories
+    val totalProtein = resolvedItems.sumOf { it.proteinG }
+    val totalCarbs = resolvedItems.sumOf { it.carbsG }
+    val totalFat = resolvedItems.sumOf { it.fatG }
 
     ModalBottomSheet(
         onDismissRequest = { if (!isOnboardingGuide) onDismiss() },
@@ -108,6 +221,7 @@ fun FoodAiReviewBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clearFocusOnTap()
                 .padding(horizontal = 20.dp)
                 .padding(top = if (isOnboardingGuide) 18.dp else 0.dp)
         ) {
@@ -201,10 +315,10 @@ fun FoodAiReviewBottomSheet(
 
                 // AI Meal Health Score & Encouraging Quote Banner
                 if (target == FoodScanTarget.DAILY_MEAL) {
-                    val healthEvaluation = remember(aiResult) {
+                    val healthEvaluation = remember(resolvedItems, totalCalories, aiResult.summary) {
                         MealHealthEvaluator.evaluate(
-                            items = aiResult.items,
-                            totalCalories = aiResult.totalCalories,
+                            items = resolvedItems,
+                            totalCalories = totalCalories,
                             summary = aiResult.summary
                         )
                     }
@@ -261,7 +375,7 @@ fun FoodAiReviewBottomSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "${aiResult.totalCalories} kcal",
+                                    text = "$totalCalories kcal",
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -289,15 +403,46 @@ fun FoodAiReviewBottomSheet(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (onSwitchToMenuPicker != null && target == FoodScanTarget.DAILY_MEAL && aiResult.items.size >= 3 && !isOnboardingGuide) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = HealthColors.Primary.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(onClick = onSwitchToMenuPicker)
+                                .bounceClick()
+                        ) {
+                            Text(
+                                text = str("🍽️ Kutu Kutu Seç", "🍽️ Pick Boxes"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = HealthColors.Primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
 
                 // Food Items List
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    aiResult.items.forEach { item ->
+                    editableEntries.forEachIndexed { index, entry ->
+                        val resolvedItem = resolvedItems.getOrNull(index) ?: entry.baseItem
                         ReviewFoodItemCard(
-                            item = item,
+                            entry = entry,
+                            resolvedItem = resolvedItem,
+                            initiallyExpanded = target == FoodScanTarget.INVENTORY && editableEntries.size == 1 && !isOnboardingGuide,
+                            allowEditing = !isOnboardingGuide,
+                            onNameChange = { updatedName ->
+                                editableEntries[index] = entry.copy(nameText = updatedName)
+                            },
+                            onAmountChange = { updatedAmount ->
+                                editableEntries[index] = entry.copy(amountText = updatedAmount)
+                            },
+                            onPortionChange = { updatedPortion ->
+                                editableEntries[index] = entry.copy(portionText = updatedPortion)
+                            },
                             onSaveToInventory = onSaveSingleItemToInventory?.let { action ->
-                                { action(item) }
+                                { action(resolvedItem) }
                             }
                         )
                     }
@@ -333,7 +478,11 @@ fun FoodAiReviewBottomSheet(
                             onClick = {
                                 if (!isSavingInventory && !isConfirming) {
                                     isSavingInventory = true
-                                    if (onSaveToInventory != null) onSaveToInventory() else onConfirm()
+                                    if (onSaveToInventory != null) {
+                                        onSaveToInventory(resolvedItems)
+                                    } else {
+                                        onConfirm(resolvedItems)
+                                    }
                                 }
                             },
                             enabled = !isSavingInventory && !isConfirming,
@@ -401,7 +550,7 @@ fun FoodAiReviewBottomSheet(
                                 onClick = {
                                     if (!isConfirming && !isSavingInventory) {
                                         isConfirming = true
-                                        onConfirm()
+                                        onConfirm(resolvedItems)
                                     }
                                 },
                                 enabled = !isConfirming && !isSavingInventory,
@@ -467,7 +616,7 @@ fun FoodAiReviewBottomSheet(
                             onClick = {
                                 if (!isConfirming && !isSavingInventory) {
                                     isConfirming = true
-                                    onConfirm()
+                                    onConfirm(resolvedItems)
                                 }
                             },
                             enabled = !isConfirming && !isSavingInventory,
@@ -539,7 +688,7 @@ fun FoodAiReviewBottomSheet(
                                     onClick = {
                                         if (!isSavingInventory && !isConfirming) {
                                             isSavingInventory = true
-                                            onSaveToInventory()
+                                            onSaveToInventory(resolvedItems)
                                         }
                                     },
                                     enabled = !isSavingInventory && !isConfirming,
@@ -808,10 +957,17 @@ private fun MacroBadge(label: String, value: String, color: Color) {
 
 @Composable
 private fun ReviewFoodItemCard(
-    item: FoodItem,
+    entry: EditableReviewItemState,
+    resolvedItem: FoodItem,
+    initiallyExpanded: Boolean,
+    allowEditing: Boolean,
+    onNameChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onPortionChange: (String) -> Unit,
     onSaveToInventory: (() -> Unit)? = null
 ) {
     var isSaved by remember { mutableStateOf(false) }
+    var isEditing by remember(entry.baseItem) { mutableStateOf(initiallyExpanded) }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -821,7 +977,7 @@ private fun ReviewFoodItemCard(
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -830,7 +986,7 @@ private fun ReviewFoodItemCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.name,
+                        text = resolvedItem.name,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -838,18 +994,178 @@ private fun ReviewFoodItemCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = item.formattedPortion,
+                        text = resolvedItem.formattedPortion,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                Text(
-                    text = "${item.calories} kcal",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = HealthColors.Primary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "${resolvedItem.calories} kcal",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = HealthColors.Primary
+                    )
+                    if (allowEditing) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isEditing) {
+                                HealthColors.Primary.copy(alpha = 0.16f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                            },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { isEditing = !isEditing }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isEditing) Icons.Default.Check else Icons.Default.Edit,
+                                    contentDescription = null,
+                                    tint = if (isEditing) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = if (isEditing) str("Tamam", "Done") else str("Düzenle", "Edit"),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isEditing) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Inline Editor: Product Name + Default Serving Size / Weight Scaling
+            if (isEditing && allowEditing) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.65f))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = entry.nameText,
+                        onValueChange = onNameChange,
+                        label = { Text(str("Ürün / Öğün Adı", "Product / Meal Name")) },
+                        placeholder = {
+                            Text(
+                                text = entry.baseItem.name,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        supportingText = {
+                            Text(
+                                text = str(
+                                    "Boş bırakırsan önerilen ad (${entry.baseItem.name}) kullanılır",
+                                    "Leave blank to keep suggested name (${entry.baseItem.name})"
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (entry.spec.baseAmount != null) {
+                        OutlinedTextField(
+                            value = entry.amountText,
+                            onValueChange = onAmountChange,
+                            label = {
+                                Text(
+                                    str(
+                                        "Varsayılan Ölçü (${entry.spec.unit})",
+                                        "Default Size (${entry.spec.unit})"
+                                    )
+                                )
+                            },
+                            suffix = { Text(entry.spec.unit, fontWeight = FontWeight.Bold) },
+                            supportingText = {
+                                Text(
+                                    text = str(
+                                        "Ölçü değişince kalori ve makrolar otomatik ölçeklenir (${entry.baseItem.formattedPortion} → ${resolvedItem.formattedPortion})",
+                                        "Calories & macros scale automatically (${entry.baseItem.formattedPortion} → ${resolvedItem.formattedPortion})"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (entry.spec.isWeightOrVolume) {
+                            val quickAmounts = if (entry.spec.unit == "ml") {
+                                listOf("100", "200", "250", "330", "500")
+                            } else {
+                                listOf("30", "45", "50", "60", "100")
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                quickAmounts.forEach { preset ->
+                                    val isSelected = entry.amountText.replace(',', '.') == preset
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isSelected) {
+                                            HealthColors.Primary.copy(alpha = 0.2f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                        },
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSelected) {
+                                                HealthColors.Primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                            }
+                                        ),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable { onAmountChange(preset) }
+                                    ) {
+                                        Text(
+                                            text = "$preset${entry.spec.unit}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = entry.portionText,
+                            onValueChange = onPortionChange,
+                            label = { Text(str("Varsayılan Ölçü / Porsiyon", "Default Serving Size")) },
+                            placeholder = { Text(entry.baseItem.formattedPortion) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
 
             // Macros row + Single item inventory save button
@@ -863,7 +1179,7 @@ private fun ReviewFoodItemCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Protein: ${item.proteinG.toInt()}g",
+                        text = "Protein: ${formatEditableNumber(resolvedItem.proteinG)}g",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -873,7 +1189,10 @@ private fun ReviewFoodItemCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                     Text(
-                        text = str("Karb: ${item.carbsG.toInt()}g", "Carbs: ${item.carbsG.toInt()}g"),
+                        text = str(
+                            "Karb: ${formatEditableNumber(resolvedItem.carbsG)}g",
+                            "Carbs: ${formatEditableNumber(resolvedItem.carbsG)}g"
+                        ),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -883,7 +1202,10 @@ private fun ReviewFoodItemCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                     Text(
-                        text = str("Yağ: ${item.fatG.toInt()}g", "Fat: ${item.fatG.toInt()}g"),
+                        text = str(
+                            "Yağ: ${formatEditableNumber(resolvedItem.fatG)}g",
+                            "Fat: ${formatEditableNumber(resolvedItem.fatG)}g"
+                        ),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -924,12 +1246,12 @@ private fun ReviewFoodItemCard(
             }
 
             // Micronutrients if present
-            if (item.micronutrients.isNotEmpty()) {
+            if (resolvedItem.micronutrients.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    item.micronutrients.take(3).forEach { micro ->
+                    resolvedItem.micronutrients.take(3).forEach { micro ->
                         Text(
                             text = "${micro.name}: ${micro.amount}${micro.unit}",
                             fontSize = 10.sp,

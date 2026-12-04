@@ -31,7 +31,8 @@ object MealPreferencesCatalog {
             emoji = "🥛",
             matchKeywords = listOf(
                 "süt", "yoğurt", "peynir", "lor", "kaşar", "kefir", "ayran", "krema", "tereyağ", "laktoz",
-                "milk", "yogurt", "cheese", "cottage", "dairy", "whey", "butter", "cream"
+                "milk", "yogurt", "cheese", "cottage", "dairy", "whey", "butter", "cream",
+                "parmesan", "mozzarella", "cheddar", "alfredo", "beşamel", "sütlaç", "dondurma"
             )
         ),
         MealIngredientOption(
@@ -48,7 +49,10 @@ object MealPreferencesCatalog {
             emoji = "🌾",
             matchKeywords = listOf(
                 "gluten", "buğday", "ekmek", "lavaş", "dürüm", "makarna", "bulgur", "un", "simit",
-                "bisküvi", "kraker", "yulaf", "wheat", "bread", "wrap", "pasta", "flour", "oat"
+                "bisküvi", "kraker", "yulaf", "wheat", "bread", "wrap", "pasta", "flour", "oat",
+                "burger", "hamburger", "pizza", "pide", "lahmacun", "börek", "mantı",
+                "spagetti", "penne", "fettuccine", "lazanya", "tost", "sandviç", "sandwich",
+                "waffle", "krep", "kruvasan"
             )
         ),
         MealIngredientOption(

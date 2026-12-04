@@ -11,16 +11,23 @@ import com.yusufteker.healthtrack.core.network.AiQuotaExceededException
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
+import com.yusufteker.healthtrack.core.sync.BioTelemetryScoreEngine
 import com.yusufteker.healthtrack.core.sync.DailyMealPlanEngine
+import com.yusufteker.healthtrack.core.sync.MealRoutineEngine
+import com.yusufteker.healthtrack.core.sync.MealRoutineSuggestion
 import com.yusufteker.healthtrack.core.sync.SmartMealEngine
 import com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.utils.ExternalAppLauncher
+import com.yusufteker.healthtrack.core.utils.FoodPortionScaler
+import com.yusufteker.healthtrack.core.utils.MealSlotResolver
+import com.yusufteker.healthtrack.core.utils.getCurrentLocalHourAndMinute
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
@@ -38,7 +45,8 @@ class FoodViewModel(
     private val _state = MutableStateFlow(
         FoodState(
             fitnessGoal = tokenStorage.getUserFitnessGoal(),
-            isDailyMealSuggestionBannerVisible = tokenStorage.getDailyMealPlanDismissedDate() != getTodayIso()
+            isDailyMealSuggestionBannerVisible = tokenStorage.getDailyMealPlanDismissedDate() != getTodayIso(),
+            restModeConfig = tokenStorage.getRestModeConfig()
         )
     )
     val state: StateFlow<FoodState> = _state.asStateFlow()
@@ -55,10 +63,60 @@ class FoodViewModel(
     private var waterObservationJob: Job? = null
     private var workoutObservationJob: Job? = null
     private var dailyMealPlanObservationJob: Job? = null
+    private var aiCalculationJob: Job? = null
+    private var undoExpiryJob: Job? = null
 
     private var cachedWeights: List<WeightEntry> = emptyList()
     private var cachedAllFoodLogs: List<FoodLog> = emptyList()
     private var cachedRecent3DaysFoodNames: Set<String> = emptySet()
+    private var cachedSleepRecords: List<DeviceSleepRecord> = tokenStorage.getSleepRecords()
+    private var cachedYesterdayBurnedCalories: Int = 0
+
+    private fun recomputeBioTelemetry(current: FoodState): FoodState {
+        val pro = current.items.sumOf { it.proteinG }
+        val carbs = current.items.sumOf { it.carbsG }
+        val fat = current.items.sumOf { it.fatG }
+        val fiber = current.items.sumOf { it.fiberG }
+        val waterMl = current.waterEntry?.amountMl ?: 0
+
+        val nutritionScore = BioTelemetryScoreEngine.calculateNutritionScore(
+            consumedCalories = current.totalCalories,
+            targetCalories = current.nutritionGoal.calories,
+            proteinG = pro,
+            proteinTargetG = current.effectiveProteinTarget,
+            carbsG = carbs,
+            carbsTargetG = current.nutritionGoal.carbsG,
+            fatG = fat,
+            fatTargetG = current.nutritionGoal.fatG,
+            fiberG = fiber,
+            fiberTargetG = current.nutritionGoal.fiberG,
+            waterMl = waterMl,
+            waterTargetMl = current.dynamicWaterTargetMl
+        )
+
+        val sleepRecord = cachedSleepRecords.firstOrNull { it.date == current.selectedDate }
+        val sleepScore = sleepRecord?.let { BioTelemetryScoreEngine.calculateSleepScore(it) }
+
+        val (nowHour, nowMinute) = getCurrentLocalHourAndMinute()
+        val energyBank = BioTelemetryScoreEngine.calculateEnergyBank(
+            sleepScore = sleepScore,
+            burnedCalories = current.burnedCalories,
+            workoutDurationMinutes = current.workoutDurationMinutes,
+            yesterdayBurnedCalories = cachedYesterdayBurnedCalories,
+            nutritionScore = nutritionScore,
+            waterMl = waterMl,
+            waterTargetMl = current.dynamicWaterTargetMl,
+            currentHour = nowHour,
+            currentMinute = nowMinute,
+            isToday = current.selectedDate == getTodayIso()
+        )
+
+        return current.copy(
+            nutritionScore = nutritionScore,
+            sleepScore = sleepScore,
+            energyBank = energyBank
+        )
+    }
 
     private fun recomputeRecent3DaysFoodNames(selectedDate: String) {
         val cutoffDate = shiftDateIso(selectedDate, -3)
@@ -76,6 +134,28 @@ class FoodViewModel(
             .flatMap { it.items }
             .filter { it.name.isNotBlank() }
         return mergeDuplicateFoodItems(raw)
+    }
+
+    private fun computeYesterdayItemsBySlot(yesterdayItems: List<FoodItem>): Map<MealSlotType, List<FoodItem>> {
+        if (yesterdayItems.isEmpty()) return emptyMap()
+        return yesterdayItems.groupBy { MealSlotResolver.resolveItemSlot(it) }
+    }
+
+    private fun computeRoutineSuggestion(
+        selectedDate: String,
+        activeSlot: MealSlotType,
+        currentItems: List<FoodItem>,
+        dismissedSlotKey: String?
+    ): MealRoutineSuggestion? {
+        val slotKey = "$selectedDate|${activeSlot.name}"
+        if (dismissedSlotKey == slotKey) return null
+        val todaySlotItems = currentItems.filter { MealSlotResolver.resolveItemSlot(it) == activeSlot }
+        return MealRoutineEngine.buildSuggestion(
+            allFoodLogs = cachedAllFoodLogs,
+            selectedDate = selectedDate,
+            activeSlot = activeSlot,
+            todayItemsInSlot = todaySlotItems
+        )
     }
 
     private data class DayWeightInfo(
@@ -175,6 +255,45 @@ class FoodViewModel(
                     }
                 }
         }
+        viewModelScope.launch {
+            tokenStorage.sleepRecordsFlow.collect { records ->
+                cachedSleepRecords = records
+                _state.update { recomputeBioTelemetry(it) }
+            }
+        }
+        viewModelScope.launch {
+            tokenStorage.restModeFlow.collect { restConfig ->
+                _state.update { it.copy(restModeConfig = restConfig) }
+            }
+        }
+        viewModelScope.launch {
+            tokenStorage.excludedFoodIngredientsFlow.collect { excluded ->
+                if (_state.value.excludedIngredients != excluded) {
+                    _state.update { it.copy(excludedIngredients = excluded) }
+                    updateSmartMealsAndSynergy()
+                }
+            }
+        }
+        viewModelScope.launch {
+            tokenStorage.favoriteFoodIngredientsFlow.collect { favorites ->
+                if (_state.value.favoriteIngredients != favorites) {
+                    _state.update { it.copy(favoriteIngredients = favorites) }
+                    updateSmartMealsAndSynergy()
+                }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                _state.update { current ->
+                    if (current.selectedDate == getTodayIso()) {
+                        recomputeBioTelemetry(current)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
     }
 
     private fun guestAiRequiredMessage(): String = trEn(
@@ -210,25 +329,37 @@ class FoodViewModel(
                 val isBannerVisible = isToday && tokenStorage.getDailyMealPlanDismissedDate() != today
                 recomputeRecent3DaysFoodNames(intent.newDate)
                 val yesterdayItems = resolveYesterdayItemsFor(intent.newDate)
+                val yesterdayBySlot = computeYesterdayItemsBySlot(yesterdayItems)
                 _state.update { current ->
-                    current.copy(
+                    val routine = computeRoutineSuggestion(
                         selectedDate = intent.newDate,
-                        rawText = "",
-                        fitnessGoal = fitnessGoal,
-                        selectedDateWeightKg = dayWeightInfo.weightKg,
-                        isWeightExactForDate = dayWeightInfo.isExactForDate,
-                        weightRecordDate = dayWeightInfo.recordDate,
-                        effectiveProteinTarget = dayWeightInfo.targetProtein,
-                        currentFoodLog = null,
-                        items = emptyList(),
-                        totalCalories = 0,
-                        burnedCalories = 0,
-                        addedMealSlotTypes = emptySet(),
-                        summary = null,
-                        nutrientBars = calculateBars(emptyList(), current.nutritionGoal, dayWeightInfo.targetProtein),
-                        isDailyMealSuggestionBannerVisible = isBannerVisible,
-                        yesterdayItems = yesterdayItems,
-                        yesterdayTotalCalories = yesterdayItems.sumOf { it.calories }
+                        activeSlot = current.selectedMealSlot,
+                        currentItems = emptyList(),
+                        dismissedSlotKey = current.dismissedRoutineSlotKey
+                    )
+                    recomputeBioTelemetry(
+                        current.copy(
+                            selectedDate = intent.newDate,
+                            rawText = "",
+                            fitnessGoal = fitnessGoal,
+                            selectedDateWeightKg = dayWeightInfo.weightKg,
+                            isWeightExactForDate = dayWeightInfo.isExactForDate,
+                            weightRecordDate = dayWeightInfo.recordDate,
+                            effectiveProteinTarget = dayWeightInfo.targetProtein,
+                            currentFoodLog = null,
+                            items = emptyList(),
+                            totalCalories = 0,
+                            burnedCalories = 0,
+                            workoutDurationMinutes = 0,
+                            addedMealSlotTypes = emptySet(),
+                            summary = null,
+                            nutrientBars = calculateBars(emptyList(), current.nutritionGoal, dayWeightInfo.targetProtein),
+                            isDailyMealSuggestionBannerVisible = isBannerVisible,
+                            yesterdayItems = yesterdayItems,
+                            yesterdayTotalCalories = yesterdayItems.sumOf { it.calories },
+                            yesterdayItemsBySlot = yesterdayBySlot,
+                            routineSuggestion = routine
+                        )
                     )
                 }
                 val userId = tokenStorage.getUserId()
@@ -240,8 +371,17 @@ class FoodViewModel(
             }
             is FoodIntent.OnRawTextChanged -> _state.update { it.copy(rawText = intent.text) }
             is FoodIntent.OnCalculateAiClicked -> calculateWithAi()
+            is FoodIntent.OnCancelAiCalculation -> cancelAiCalculation()
             is FoodIntent.OnSaveManualClicked -> saveManualLog()
             is FoodIntent.OnRemoveItem -> removeItem(intent.itemId)
+            is FoodIntent.OnUndoRemoveItem -> undoRemoveItem()
+            is FoodIntent.OnDismissUndoRemove -> dismissUndoRemove()
+            is FoodIntent.OnUpdateFoodItem -> updateFoodItem(intent.itemId, intent.updatedItem)
+            is FoodIntent.OnScaleFoodItem -> scaleFoodItem(intent.itemId, intent.multiplier)
+            is FoodIntent.OnSelectMealSlot -> selectMealSlot(intent.slot)
+            is FoodIntent.OnApplyRoutineSuggestion -> applyRoutineSuggestion()
+            is FoodIntent.OnDismissRoutineSuggestion -> dismissRoutineSuggestion()
+            is FoodIntent.OnRepeatYesterdayMealSlot -> repeatYesterdayMealSlot(intent.slot)
             is FoodIntent.OnClearFoodLog -> clearCurrentLog()
             is FoodIntent.OnAddItem -> addItem(
                 intent.name,
@@ -252,7 +392,8 @@ class FoodViewModel(
                 intent.fatG,
                 intent.fiberG,
                 intent.micronutrients,
-                intent.iconKey
+                intent.iconKey,
+                intent.mealSlot
             )
             is FoodIntent.OnAddMultipleItems -> addMultipleItems(intent.items, intent.summaryNote)
             is FoodIntent.OnQuickRepeatFoodItem -> quickRepeatFoodItem(intent.item)
@@ -275,7 +416,7 @@ class FoodViewModel(
             is FoodIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
             is FoodIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
             is FoodIntent.OnDismissAiReview -> _state.update { it.copy(isAiReviewSheetOpen = false, pendingAiResult = null) }
-            is FoodIntent.OnConfirmAiReview -> confirmAiReview()
+            is FoodIntent.OnConfirmAiReview -> confirmAiReview(intent.items)
             is FoodIntent.OnToggleFavoriteFood -> toggleFavorite(intent.foodId)
             is FoodIntent.OnHideFrequentFood -> hideFrequentFood(intent.foodName)
             is FoodIntent.OnOpenAddCustomFoodDialog -> _state.update {
@@ -346,12 +487,21 @@ class FoodViewModel(
             }
 
             // ── 2.D: Fotoğraf / Etiket Tarama ──
-            is FoodIntent.OnOpenPhotoScanSheet -> _state.update { it.copy(isPhotoScanSheetOpen = true) }
+            is FoodIntent.OnOpenPhotoScanSheet -> _state.update {
+                it.copy(
+                    isPhotoScanSheetOpen = true,
+                    photoScanTarget = FoodScanTarget.INVENTORY
+                )
+            }
             is FoodIntent.OnClosePhotoScanSheet -> _state.update { it.copy(isPhotoScanSheetOpen = false, isPhotoScanAnalyzing = false) }
             is FoodIntent.OnSetPhotoScanTarget -> _state.update { it.copy(photoScanTarget = intent.target) }
-            is FoodIntent.OnAnalyzePhotoOrLabel -> analyzePhotoOrLabel(intent.textOrPrompt, intent.imageBase64, intent.target)
+            is FoodIntent.OnAnalyzePhotoOrLabel -> analyzePhotoOrLabel(intent.textOrPrompt, intent.imageBase64, intent.target, intent.customName)
+            is FoodIntent.OnLookupBarcode -> lookupBarcodeProduct(intent.barcode, intent.target, intent.customName)
             is FoodIntent.OnSaveAiItemsToInventory -> saveAiItemsToInventory(intent.items)
             is FoodIntent.OnSaveSingleAiItemToInventory -> saveSingleAiItemToInventory(intent.item)
+            is FoodIntent.OnSwitchToMenuPicker -> _state.update {
+                it.copy(photoScanTarget = FoodScanTarget.MENU)
+            }
 
             // ── Market Listesi & Planora ──
             is FoodIntent.OnOpenGroceryListSheet -> {
@@ -415,6 +565,39 @@ class FoodViewModel(
             is FoodIntent.OnAddSuggestedMealSlot -> addSuggestedMealSlot(intent.slot)
             is FoodIntent.OnAddEntireDailyMealPlan -> addEntireDailyMealPlan()
             is FoodIntent.OnDismissCalorieLimitWarning -> _state.update { it.copy(calorieLimitWarning = null) }
+            is FoodIntent.OnRefreshBioTelemetry -> _state.update { recomputeBioTelemetry(it) }
+            is FoodIntent.OnOpenRestModeSheet -> _state.update { it.copy(isRestModeSheetOpen = true) }
+            is FoodIntent.OnCloseRestModeSheet -> _state.update { it.copy(isRestModeSheetOpen = false) }
+            is FoodIntent.OnActivateRestMode -> {
+                val today = getTodayIso()
+                val current = tokenStorage.getRestModeConfig(today)
+                val endIso = intent.durationDays?.let { days ->
+                    shiftDateIso(today, (days - 1).coerceAtLeast(0))
+                }
+                val newConfig = RestModeConfig(
+                    isEnabled = true,
+                    reason = intent.reason,
+                    startDateIso = if (current.isActiveOn(today) && current.startDateIso.isNotBlank()) current.startDateIso else today,
+                    endDateIso = endIso,
+                    muteReminders = intent.muteReminders,
+                    historicalProtectedDates = current.historicalProtectedDates
+                )
+                tokenStorage.saveRestModeConfig(newConfig)
+                _state.update { it.copy(restModeConfig = newConfig, isRestModeSheetOpen = false) }
+            }
+            is FoodIntent.OnDisableRestMode -> {
+                val disabled = tokenStorage.disableRestMode()
+                _state.update {
+                    it.copy(
+                        restModeConfig = disabled,
+                        isRestModeSheetOpen = false,
+                        infoMessage = trEn(
+                            "Dinlenme modu kapatıldı. Kaldığın yerden devam! 💪",
+                            "Rest mode turned off. Right back on track! 💪"
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -481,9 +664,11 @@ class FoodViewModel(
 
     private fun addSuggestedMealSlot(slot: MealSlotSuggestion) {
         if (slot.itemsToAdd.isEmpty()) return
+        val now = currentTime()
+        val taggedItems = slot.itemsToAdd.map { it.copy(mealSlot = slot.slot, loggedAt = now) }
         val slotLabel = slot.slot.localizedLabel(LocalizationManager.currentLanguage)
         addMultipleItems(
-            slot.itemsToAdd,
+            taggedItems,
             trEn("$slotLabel eklendi: ${slot.title}", "$slotLabel added: ${slot.title}")
         )
         _state.update { it.copy(addedMealSlotTypes = it.addedMealSlotTypes + slot.slot) }
@@ -501,7 +686,10 @@ class FoodViewModel(
 
     private fun addEntireDailyMealPlan() {
         val plan = _state.value.dailyMealPlan ?: return
-        val allItems = plan.allSlots.map { it.itemsToAdd }.flatten()
+        val now = currentTime()
+        val allItems = plan.allSlots.flatMap { slot ->
+            slot.itemsToAdd.map { it.copy(mealSlot = slot.slot, loggedAt = now) }
+        }
         if (allItems.isEmpty()) return
         addMultipleItems(
             allItems,
@@ -571,12 +759,21 @@ class FoodViewModel(
                 val selectedDate = _state.value.selectedDate
                 recomputeRecent3DaysFoodNames(selectedDate)
                 val yesterdayItems = resolveYesterdayItemsFor(selectedDate)
+                val yesterdayBySlot = computeYesterdayItemsBySlot(yesterdayItems)
 
-                _state.update {
-                    it.copy(
+                _state.update { current ->
+                    val routine = computeRoutineSuggestion(
+                        selectedDate = selectedDate,
+                        activeSlot = current.selectedMealSlot,
+                        currentItems = current.items,
+                        dismissedSlotKey = current.dismissedRoutineSlotKey
+                    )
+                    current.copy(
                         frequentFoods = frequent,
                         yesterdayItems = yesterdayItems,
-                        yesterdayTotalCalories = yesterdayItems.sumOf { y -> y.calories }
+                        yesterdayTotalCalories = yesterdayItems.sumOf { y -> y.calories },
+                        yesterdayItemsBySlot = yesterdayBySlot,
+                        routineSuggestion = routine
                     )
                 }
                 updateSmartMealsAndSynergy()
@@ -795,17 +992,26 @@ class FoodViewModel(
                     val totalCals = items.sumOf { it.calories }
                     val dayWeightInfo = resolveDayWeightAndProtein(date)
                     val fitnessGoal = tokenStorage.getUserFitnessGoal()
-                    current.copy(
-                        currentFoodLog = primaryLog,
-                        items = items,
-                        totalCalories = totalCals,
-                        summary = primaryLog?.summary,
-                        fitnessGoal = fitnessGoal,
-                        selectedDateWeightKg = dayWeightInfo.weightKg,
-                        isWeightExactForDate = dayWeightInfo.isExactForDate,
-                        weightRecordDate = dayWeightInfo.recordDate,
-                        effectiveProteinTarget = dayWeightInfo.targetProtein,
-                        nutrientBars = calculateBars(items, current.nutritionGoal, dayWeightInfo.targetProtein)
+                    val routine = computeRoutineSuggestion(
+                        selectedDate = date,
+                        activeSlot = current.selectedMealSlot,
+                        currentItems = items,
+                        dismissedSlotKey = current.dismissedRoutineSlotKey
+                    )
+                    recomputeBioTelemetry(
+                        current.copy(
+                            currentFoodLog = primaryLog,
+                            items = items,
+                            totalCalories = totalCals,
+                            summary = primaryLog?.summary,
+                            fitnessGoal = fitnessGoal,
+                            selectedDateWeightKg = dayWeightInfo.weightKg,
+                            isWeightExactForDate = dayWeightInfo.isExactForDate,
+                            weightRecordDate = dayWeightInfo.recordDate,
+                            effectiveProteinTarget = dayWeightInfo.targetProtein,
+                            nutrientBars = calculateBars(items, current.nutritionGoal, dayWeightInfo.targetProtein),
+                            routineSuggestion = routine
+                        )
                     )
                 }
                 updateSmartMealsAndSynergy()
@@ -824,14 +1030,16 @@ class FoodViewModel(
                     } else {
                         tokenStorage.getUserFitnessGoal()
                     }
-                    current.copy(
-                        nutritionGoal = goal,
-                        fitnessGoal = fitnessGoal,
-                        selectedDateWeightKg = dayWeightInfo.weightKg,
-                        isWeightExactForDate = dayWeightInfo.isExactForDate,
-                        weightRecordDate = dayWeightInfo.recordDate,
-                        effectiveProteinTarget = dayWeightInfo.targetProtein,
-                        nutrientBars = calculateBars(current.items, goal, dayWeightInfo.targetProtein)
+                    recomputeBioTelemetry(
+                        current.copy(
+                            nutritionGoal = goal,
+                            fitnessGoal = fitnessGoal,
+                            selectedDateWeightKg = dayWeightInfo.weightKg,
+                            isWeightExactForDate = dayWeightInfo.isExactForDate,
+                            weightRecordDate = dayWeightInfo.recordDate,
+                            effectiveProteinTarget = dayWeightInfo.targetProtein,
+                            nutrientBars = calculateBars(current.items, goal, dayWeightInfo.targetProtein)
+                        )
                     )
                 }
             }
@@ -861,16 +1069,18 @@ class FoodViewModel(
                 _state.update { current ->
                     val dayWeightInfo = resolveDayWeightAndProtein(current.selectedDate)
                     val fitnessGoal = tokenStorage.getUserFitnessGoal()
-                    current.copy(
-                        latestWeightKg = latest,
-                        weightDifferenceKg = diff,
-                        recentWeights = recentWeights,
-                        fitnessGoal = fitnessGoal,
-                        selectedDateWeightKg = dayWeightInfo.weightKg,
-                        isWeightExactForDate = dayWeightInfo.isExactForDate,
-                        weightRecordDate = dayWeightInfo.recordDate,
-                        effectiveProteinTarget = dayWeightInfo.targetProtein,
-                        nutrientBars = calculateBars(current.items, current.nutritionGoal, dayWeightInfo.targetProtein)
+                    recomputeBioTelemetry(
+                        current.copy(
+                            latestWeightKg = latest,
+                            weightDifferenceKg = diff,
+                            recentWeights = recentWeights,
+                            fitnessGoal = fitnessGoal,
+                            selectedDateWeightKg = dayWeightInfo.weightKg,
+                            isWeightExactForDate = dayWeightInfo.isExactForDate,
+                            weightRecordDate = dayWeightInfo.recordDate,
+                            effectiveProteinTarget = dayWeightInfo.targetProtein,
+                            nutrientBars = calculateBars(current.items, current.nutritionGoal, dayWeightInfo.targetProtein)
+                        )
                     )
                 }
             }
@@ -880,7 +1090,7 @@ class FoodViewModel(
     private fun calculateWithAi() {
         val rawText = _state.value.rawText.trim()
         val date = _state.value.selectedDate
-        val userId = tokenStorage.getUserId()
+        val targetSlot = _state.value.selectedMealSlot
 
         if (!tokenStorage.isAuthenticated()) {
             _state.update { it.copy(errorMessage = guestAiRequiredMessage()) }
@@ -899,25 +1109,44 @@ class FoodViewModel(
             return
         }
 
-        viewModelScope.launch {
-            _state.update { it.copy(isCalculatingAi = true, errorMessage = null, infoMessage = null) }
+        aiCalculationJob?.cancel()
+        aiCalculationJob = viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    isCalculatingAi = true,
+                    pendingAiQueryText = rawText,
+                    rawText = "",
+                    errorMessage = null,
+                    infoMessage = null
+                )
+            }
 
             val result = apiClient.analyzeFood(rawText, date)
             result.onSuccess { aiResult ->
+                val taggedAt = currentTime()
+                val taggedItems = aiResult.items.map { item ->
+                    item.copy(
+                        mealSlot = item.mealSlot ?: targetSlot,
+                        loggedAt = item.loggedAt ?: taggedAt
+                    )
+                }
                 _state.update {
                     it.copy(
                         isCalculatingAi = false,
-                        pendingAiResult = aiResult,
+                        pendingAiQueryText = null,
+                        pendingAiResult = aiResult.copy(items = taggedItems),
                         isAiReviewSheetOpen = true,
-                        rawText = ""
+                        photoScanTarget = FoodScanTarget.DAILY_MEAL
                     )
                 }
                 refreshAiQuota()
             }.onFailure { err ->
+                if (err is kotlinx.coroutines.CancellationException) return@onFailure
                 if (err is AiQuotaExceededException) {
                     _state.update {
                         it.copy(
                             isCalculatingAi = false,
+                            pendingAiQueryText = null,
                             errorMessage = err.message,
                             aiQuota = err.quota ?: it.aiQuota
                         )
@@ -934,6 +1163,7 @@ class FoodViewModel(
                 _state.update {
                     it.copy(
                         isCalculatingAi = false,
+                        pendingAiQueryText = null,
                         errorMessage = displayMsg
                     )
                 }
@@ -941,7 +1171,18 @@ class FoodViewModel(
         }
     }
 
-    private fun confirmAiReview() {
+    private fun cancelAiCalculation() {
+        aiCalculationJob?.cancel()
+        aiCalculationJob = null
+        _state.update {
+            it.copy(
+                isCalculatingAi = false,
+                pendingAiQueryText = null
+            )
+        }
+    }
+
+    private fun confirmAiReview(editedItems: List<FoodItem>? = null) {
         val aiResult = _state.value.pendingAiResult ?: return
         val date = _state.value.selectedDate
         val userId = tokenStorage.getUserId()
@@ -953,8 +1194,14 @@ class FoodViewModel(
             try {
                 val previousCalories = _state.value.totalCalories
                 val baseItems = existingLog?.items?.takeIf { it.isNotEmpty() } ?: _state.value.items
-                val incomingItems = aiResult.items.map { item ->
-                    if (item.id.isBlank()) item.copy(id = Uuid.random().toString()) else item
+                val sourceItems = editedItems?.takeIf { it.isNotEmpty() } ?: aiResult.items
+                val activeSlot = _state.value.selectedMealSlot
+                val incomingItems = sourceItems.map { item ->
+                    item.copy(
+                        id = if (item.id.isBlank()) Uuid.random().toString() else item.id,
+                        mealSlot = item.mealSlot ?: activeSlot,
+                        loggedAt = item.loggedAt ?: now
+                    )
                 }
                 // Place newly logged / repeated AI items first so recent items appear at top of log
                 val combinedItems = mergeDuplicateFoodItems(incomingItems + baseItems)
@@ -981,18 +1228,27 @@ class FoodViewModel(
 
                 val dayWeightInfo = resolveDayWeightAndProtein(date)
                 _state.update {
-                    it.copy(
-                        currentFoodLog = newLog,
-                        items = combinedItems,
-                        totalCalories = totalCals,
-                        summary = aiResult.summary,
-                        nutrientBars = calculateBars(combinedItems, it.nutritionGoal, dayWeightInfo.targetProtein),
-                        isAiReviewSheetOpen = false,
-                        pendingAiResult = null,
-                        rawText = "",
-                        infoMessage = trEn(
-                            "AI ile besin analizi onaylandı ve kaydedildi.",
-                            "AI nutrition analysis approved and saved."
+                    val routine = computeRoutineSuggestion(
+                        selectedDate = date,
+                        activeSlot = it.selectedMealSlot,
+                        currentItems = combinedItems,
+                        dismissedSlotKey = it.dismissedRoutineSlotKey
+                    )
+                    recomputeBioTelemetry(
+                        it.copy(
+                            currentFoodLog = newLog,
+                            items = combinedItems,
+                            totalCalories = totalCals,
+                            summary = aiResult.summary,
+                            nutrientBars = calculateBars(combinedItems, it.nutritionGoal, dayWeightInfo.targetProtein),
+                            isAiReviewSheetOpen = false,
+                            pendingAiResult = null,
+                            rawText = "",
+                            routineSuggestion = routine,
+                            infoMessage = trEn(
+                                "AI ile besin analizi onaylandı ve kaydedildi.",
+                                "AI nutrition analysis approved and saved."
+                            )
                         )
                     )
                 }
@@ -1054,9 +1310,12 @@ class FoodViewModel(
         fatG: Double = 0.0,
         fiberG: Double = 0.0,
         micronutrients: List<Micronutrient> = emptyList(),
-        iconKey: String? = null
+        iconKey: String? = null,
+        mealSlot: MealSlotType? = null
     ) {
         val previousCalories = _state.value.totalCalories
+        val resolvedSlot = mealSlot ?: _state.value.selectedMealSlot
+        val now = currentTime()
         val newItem = FoodItem(
             id = Uuid.random().toString(),
             name = name.trim(),
@@ -1067,7 +1326,9 @@ class FoodViewModel(
             fatG = fatG,
             fiberG = fiberG,
             micronutrients = micronutrients,
-            iconKey = iconKey
+            iconKey = iconKey,
+            mealSlot = resolvedSlot,
+            loggedAt = now
         )
         val currentItems = mergeDuplicateFoodItems(listOf(newItem) + _state.value.items)
         updateItemsInDb(currentItems)
@@ -1076,7 +1337,13 @@ class FoodViewModel(
 
     private fun quickRepeatFoodItem(item: FoodItem) {
         val previousCalories = _state.value.totalCalories
-        val cloned = item.copy(id = Uuid.random().toString())
+        val now = currentTime()
+        val resolvedSlot = item.mealSlot ?: _state.value.selectedMealSlot
+        val cloned = item.copy(
+            id = Uuid.random().toString(),
+            mealSlot = resolvedSlot,
+            loggedAt = now
+        )
         val currentItems = mergeDuplicateFoodItems(listOf(cloned) + _state.value.items)
         updateItemsInDb(currentItems)
         checkCalorieLimitExceeded(previousCalories = previousCalories, newCalories = currentItems.sumOf { it.calories })
@@ -1093,7 +1360,14 @@ class FoodViewModel(
     private fun repeatYesterdayAllMeals() {
         val yesterdayItems = _state.value.yesterdayItems
         if (yesterdayItems.isEmpty()) return
-        val clonedItems = yesterdayItems.map { it.copy(id = Uuid.random().toString()) }
+        val now = currentTime()
+        val clonedItems = yesterdayItems.map {
+            it.copy(
+                id = Uuid.random().toString(),
+                mealSlot = MealSlotResolver.resolveItemSlot(it),
+                loggedAt = now
+            )
+        }
         val totalKcal = clonedItems.sumOf { it.calories }
         val msg = trEn(
             "✓ Dünkü ${clonedItems.size} öğün ($totalKcal kcal) AI kotasız eklendi",
@@ -1108,8 +1382,14 @@ class FoodViewModel(
     private fun addMultipleItems(itemsToAdd: List<FoodItem>, summaryNote: String? = null) {
         if (itemsToAdd.isEmpty()) return
         val previousCalories = _state.value.totalCalories
+        val now = currentTime()
+        val activeSlot = _state.value.selectedMealSlot
         val normalized = itemsToAdd.map { item ->
-            if (item.id.isBlank()) item.copy(id = Uuid.random().toString()) else item
+            item.copy(
+                id = if (item.id.isBlank()) Uuid.random().toString() else item.id,
+                mealSlot = item.mealSlot ?: activeSlot,
+                loggedAt = item.loggedAt ?: now
+            )
         }
         val currentItems = mergeDuplicateFoodItems(normalized + _state.value.items)
         updateItemsInDb(currentItems)
@@ -1121,6 +1401,7 @@ class FoodViewModel(
 
     private fun checkCalorieLimitExceeded(previousCalories: Int, newCalories: Int) {
         val current = _state.value
+        if (current.restModeConfig.isActiveOn(current.selectedDate)) return
         val target = current.nutritionGoal.calories
         if (target > 0 && newCalories > target && newCalories > previousCalories) {
             _state.update {
@@ -1143,12 +1424,14 @@ class FoodViewModel(
     private fun mergeDuplicateFoodItems(items: List<FoodItem>): List<FoodItem> {
         if (items.size <= 1) return items
         return items
-            .groupBy { it.name.trim().lowercase() }
+            .groupBy { "${it.name.trim().lowercase()}|${MealSlotResolver.resolveItemSlot(it).name}" }
             .map { (_, group) ->
                 if (group.size == 1) {
                     group.first()
                 } else {
                     val first = group.first()
+                    val resolvedSlot = MealSlotResolver.resolveItemSlot(first)
+                    val latestLoggedAt = group.mapNotNull { it.loggedAt }.maxOrNull()
                     val totalCount = group.sumOf { extractPortionMultiplier(it.formattedPortion) }
                     val mergedPortion = buildMergedPortionLabel(first.name, group.map { it.formattedPortion }, totalCount)
                     val mergedMicros = group
@@ -1166,7 +1449,9 @@ class FoodViewModel(
                         fatG = kotlin.math.round(group.sumOf { it.fatG } * 10.0) / 10.0,
                         fiberG = kotlin.math.round(group.sumOf { it.fiberG } * 10.0) / 10.0,
                         micronutrients = mergedMicros,
-                        iconKey = group.firstNotNullOfOrNull { it.iconKey }
+                        iconKey = group.firstNotNullOfOrNull { it.iconKey },
+                        mealSlot = resolvedSlot,
+                        loggedAt = latestLoggedAt
                     )
                 }
             }
@@ -1217,22 +1502,51 @@ class FoodViewModel(
     }
 
     private fun removeItem(itemId: String) {
-        val currentItems = _state.value.items.filter { it.id != itemId && it.name != itemId }
-        val date = _state.value.selectedDate
+        val currentState = _state.value
+        val removedItem = currentState.items.firstOrNull { it.id == itemId || it.name == itemId }
+        val currentItems = currentState.items.filter { it.id != itemId && it.name != itemId }
+        val date = currentState.selectedDate
+        val deletedRecord = removedItem?.let {
+            RecentlyDeletedFoodItem(item = it, date = date, deletedAtMs = currentTime())
+        }
+
+        if (deletedRecord != null) {
+            undoExpiryJob?.cancel()
+            undoExpiryJob = viewModelScope.launch {
+                delay(5500L)
+                _state.update { st ->
+                    if (st.recentlyDeletedItem == deletedRecord) {
+                        st.copy(recentlyDeletedItem = null)
+                    } else {
+                        st
+                    }
+                }
+            }
+        }
+
         if (currentItems.isEmpty()) {
-            val existingLog = _state.value.currentFoodLog?.takeIf { it.date == date }
+            val existingLog = currentState.currentFoodLog?.takeIf { it.date == date }
             if (existingLog != null) {
                 viewModelScope.launch {
                     database.deleteFood(existingLog.id)
                     _state.update {
-                        it.copy(
-                            currentFoodLog = null,
-                            rawText = "",
-                            summary = null,
-                            items = emptyList(),
-                            totalCalories = 0,
-                            nutrientBars = calculateBars(emptyList(), it.nutritionGoal),
-                            infoMessage = "Yiyecek silindi."
+                        val routine = computeRoutineSuggestion(
+                            selectedDate = date,
+                            activeSlot = it.selectedMealSlot,
+                            currentItems = emptyList(),
+                            dismissedSlotKey = it.dismissedRoutineSlotKey
+                        )
+                        recomputeBioTelemetry(
+                            it.copy(
+                                currentFoodLog = null,
+                                rawText = "",
+                                summary = null,
+                                items = emptyList(),
+                                totalCalories = 0,
+                                nutrientBars = calculateBars(emptyList(), it.nutritionGoal, it.effectiveProteinTarget),
+                                recentlyDeletedItem = deletedRecord,
+                                routineSuggestion = routine
+                            )
                         )
                     }
                     launch { syncEngine.sync() }
@@ -1240,20 +1554,194 @@ class FoodViewModel(
                 return
             } else {
                 _state.update {
-                    it.copy(
-                        items = emptyList(),
-                        totalCalories = 0,
-                        rawText = "",
-                        summary = null,
-                        nutrientBars = calculateBars(emptyList(), it.nutritionGoal),
-                        infoMessage = "Yiyecek silindi."
+                    val routine = computeRoutineSuggestion(
+                        selectedDate = date,
+                        activeSlot = it.selectedMealSlot,
+                        currentItems = emptyList(),
+                        dismissedSlotKey = it.dismissedRoutineSlotKey
+                    )
+                    recomputeBioTelemetry(
+                        it.copy(
+                            items = emptyList(),
+                            totalCalories = 0,
+                            rawText = "",
+                            summary = null,
+                            nutrientBars = calculateBars(emptyList(), it.nutritionGoal, it.effectiveProteinTarget),
+                            recentlyDeletedItem = deletedRecord,
+                            routineSuggestion = routine
+                        )
                     )
                 }
                 return
             }
         }
+        _state.update { it.copy(recentlyDeletedItem = deletedRecord) }
         updateItemsInDb(currentItems)
-        _state.update { it.copy(infoMessage = "Yiyecek silindi.") }
+    }
+
+    private fun undoRemoveItem() {
+        val deleted = _state.value.recentlyDeletedItem ?: return
+        undoExpiryJob?.cancel()
+        undoExpiryJob = null
+        _state.update { it.copy(recentlyDeletedItem = null) }
+
+        val restoredItem = deleted.item.copy(
+            id = deleted.item.id.ifBlank { Uuid.random().toString() }
+        )
+        val msg = trEn(
+            "✓ ${restoredItem.name} geri alındı",
+            "✓ Restored ${restoredItem.name}"
+        )
+
+        if (_state.value.selectedDate == deleted.date) {
+            val restoredList = mergeDuplicateFoodItems(listOf(restoredItem) + _state.value.items)
+            updateItemsInDb(restoredList)
+            _state.update { it.copy(infoMessage = msg) }
+        } else {
+            val userId = tokenStorage.getUserId()
+            if (userId != 0) {
+                viewModelScope.launch {
+                    val existing = database.getFoods(userId, deleted.date).firstOrNull()
+                    val now = currentTime()
+                    val updatedItems = mergeDuplicateFoodItems(listOf(restoredItem) + existing?.items.orEmpty())
+                    val totalCals = updatedItems.sumOf { it.calories }
+                    val updatedLog = if (existing != null) {
+                        existing.copy(
+                            items = updatedItems,
+                            totalCalories = totalCals,
+                            updatedAt = now,
+                            syncStatus = SyncStatus.PENDING
+                        )
+                    } else {
+                        FoodLog(
+                            id = "food_${userId}_${deleted.date}",
+                            userId = userId,
+                            date = deleted.date,
+                            rawText = updatedItems.joinToString(", ") { "${it.name} (${it.formattedPortion})" },
+                            summary = trEn("Günlük Öğün Kaydı", "Daily Meal Log"),
+                            totalCalories = totalCals,
+                            items = updatedItems,
+                            createdAt = now,
+                            updatedAt = now,
+                            syncStatus = SyncStatus.PENDING
+                        )
+                    }
+                    database.upsertFood(updatedLog)
+                    _state.update { it.copy(infoMessage = msg) }
+                    launch { syncEngine.sync() }
+                }
+            }
+        }
+    }
+
+    private fun dismissUndoRemove() {
+        undoExpiryJob?.cancel()
+        undoExpiryJob = null
+        _state.update { it.copy(recentlyDeletedItem = null) }
+    }
+
+    private fun updateFoodItem(itemId: String, updatedItem: FoodItem) {
+        val currentItems = _state.value.items
+        val index = currentItems.indexOfFirst { it.id == itemId || it.name == itemId }
+        if (index < 0) return
+
+        val mutable = currentItems.toMutableList()
+        mutable[index] = updatedItem.copy(
+            id = currentItems[index].id.ifBlank { Uuid.random().toString() },
+            loggedAt = updatedItem.loggedAt ?: currentItems[index].loggedAt ?: currentTime()
+        )
+        val merged = mergeDuplicateFoodItems(mutable)
+        updateItemsInDb(merged)
+        _state.update { current ->
+            val routine = computeRoutineSuggestion(
+                selectedDate = current.selectedDate,
+                activeSlot = current.selectedMealSlot,
+                currentItems = merged,
+                dismissedSlotKey = current.dismissedRoutineSlotKey
+            )
+            recomputeBioTelemetry(
+                current.copy(
+                    items = merged,
+                    totalCalories = merged.sumOf { it.calories },
+                    nutrientBars = calculateBars(merged, current.nutritionGoal, current.effectiveProteinTarget),
+                    routineSuggestion = routine,
+                    infoMessage = trEn(
+                        "✓ ${updatedItem.name} güncellendi (${updatedItem.calories} kcal)",
+                        "✓ Updated ${updatedItem.name} (${updatedItem.calories} kcal)"
+                    )
+                )
+            )
+        }
+    }
+
+    private fun scaleFoodItem(itemId: String, multiplier: Double) {
+        val existing = _state.value.items.firstOrNull { it.id == itemId || it.name == itemId } ?: return
+        val scaled = FoodPortionScaler.scaleItem(existing, multiplier)
+        updateFoodItem(itemId, scaled)
+    }
+
+    private fun selectMealSlot(slot: MealSlotType) {
+        _state.update { current ->
+            val routine = computeRoutineSuggestion(
+                selectedDate = current.selectedDate,
+                activeSlot = slot,
+                currentItems = current.items,
+                dismissedSlotKey = current.dismissedRoutineSlotKey
+            )
+            current.copy(
+                selectedMealSlot = slot,
+                routineSuggestion = routine
+            )
+        }
+    }
+
+    private fun applyRoutineSuggestion() {
+        val routine = _state.value.routineSuggestion ?: return
+        if (routine.items.isEmpty()) return
+        val now = currentTime()
+        val itemsToAdd = routine.items.map {
+            it.copy(
+                id = Uuid.random().toString(),
+                mealSlot = routine.slot,
+                loggedAt = now
+            )
+        }
+        val slotLabel = routine.slot.localizedLabel(LocalizationManager.currentLanguage)
+        val msg = trEn(
+            "✓ $slotLabel rutini (${routine.totalCalories} kcal) eklendi",
+            "✓ Added $slotLabel routine (${routine.totalCalories} kcal)"
+        )
+        _state.update { it.copy(routineSuggestion = null) }
+        addMultipleItems(itemsToAdd, msg)
+    }
+
+    private fun dismissRoutineSuggestion() {
+        _state.update { current ->
+            current.copy(
+                routineSuggestion = null,
+                dismissedRoutineSlotKey = "${current.selectedDate}|${current.selectedMealSlot.name}"
+            )
+        }
+    }
+
+    private fun repeatYesterdayMealSlot(slot: MealSlotType) {
+        val slotItems = _state.value.yesterdayItemsBySlot[slot].orEmpty()
+        if (slotItems.isEmpty()) return
+        val now = currentTime()
+        val cloned = slotItems.map {
+            it.copy(
+                id = Uuid.random().toString(),
+                mealSlot = slot,
+                loggedAt = now
+            )
+        }
+        val slotLabel = slot.localizedLabel(LocalizationManager.currentLanguage)
+        val totalKcal = cloned.sumOf { it.calories }
+        val msg = trEn(
+            "✓ Dünkü $slotLabel ($totalKcal kcal) eklendi",
+            "✓ Repeated yesterday's $slotLabel ($totalKcal kcal)"
+        )
+        addMultipleItems(cloned, msg)
     }
 
     private fun clearCurrentLog() {
@@ -1424,11 +1912,18 @@ class FoodViewModel(
     // ─────────────────────────────────────────────────────────────
 
     private fun observeWaterAndWorkouts(userId: Int, date: String) {
+        val yesterdayIso = shiftDateIso(date, -1)
+        val yWorkouts = database.getWorkouts(userId, yesterdayIso).filter { !it.isDeleted }
+        cachedYesterdayBurnedCalories = WorkoutTelemetryHelper.calculateEffectiveDailyBurn(
+            yWorkouts.filter { !it.isDailySteps },
+            yWorkouts.firstOrNull { it.isDailySteps }
+        )
+
         waterObservationJob?.cancel()
         waterObservationJob = viewModelScope.launch {
             database.observeWater(userId, date).collect { entry ->
                 _state.update { current ->
-                    current.copy(waterEntry = entry)
+                    recomputeBioTelemetry(current.copy(waterEntry = entry))
                 }
                 updateSmartMealsAndSynergy()
             }
@@ -1441,9 +1936,18 @@ class FoodViewModel(
                 val explicitWorkouts = activeWorkouts.filter { !it.isDailySteps }
                 val stepLog = activeWorkouts.firstOrNull { it.isDailySteps }
                 val totalBurned = WorkoutTelemetryHelper.calculateEffectiveDailyBurn(explicitWorkouts, stepLog)
+                val totalMinutes = explicitWorkouts.sumOf { it.durationMinutes }
                 val extraWater = (totalBurned / 200) * 350
                 val dynamicTarget = (2500 + extraWater).coerceIn(2000, 4500)
-                _state.update { it.copy(burnedCalories = totalBurned, dynamicWaterTargetMl = dynamicTarget) }
+                _state.update { current ->
+                    recomputeBioTelemetry(
+                        current.copy(
+                            burnedCalories = totalBurned,
+                            workoutDurationMinutes = totalMinutes,
+                            dynamicWaterTargetMl = dynamicTarget
+                        )
+                    )
+                }
             }
         }
     }
@@ -1455,7 +1959,7 @@ class FoodViewModel(
         val target = _state.value.dynamicWaterTargetMl
         viewModelScope.launch {
             val updated = database.addWater(userId, date, deltaMl, target)
-            _state.update { it.copy(waterEntry = updated) }
+            _state.update { recomputeBioTelemetry(it.copy(waterEntry = updated)) }
             updateSmartMealsAndSynergy()
             if (deltaMl > 0 && date != getTodayIso()) {
                 _effects.send(
@@ -1476,7 +1980,7 @@ class FoodViewModel(
         val date = _state.value.selectedDate
         viewModelScope.launch {
             database.resetWater(userId, date)
-            _state.update { it.copy(waterEntry = it.waterEntry?.copy(amountMl = 0)) }
+            _state.update { recomputeBioTelemetry(it.copy(waterEntry = it.waterEntry?.copy(amountMl = 0))) }
             updateSmartMealsAndSynergy()
             _effects.send(FoodEffect.ShowToast(trEn("Günlük su kaydı sıfırlandı.", "Daily water log reset.")))
         }
@@ -1794,7 +2298,8 @@ class FoodViewModel(
     private fun analyzePhotoOrLabel(
         textOrPrompt: String,
         imageBase64: String? = null,
-        target: FoodScanTarget = FoodScanTarget.DAILY_MEAL
+        target: FoodScanTarget = FoodScanTarget.INVENTORY,
+        customName: String? = null
     ) {
         if (!tokenStorage.isAuthenticated()) {
             _state.update {
@@ -1804,6 +2309,16 @@ class FoodViewModel(
                 )
             }
             return
+        }
+
+        val cleanCustomName = customName?.trim()?.takeIf { it.isNotBlank() }
+        val promptInput = if (cleanCustomName != null) {
+            trEn(
+                "$textOrPrompt (Ürün adı: $cleanCustomName)",
+                "$textOrPrompt (Product name: $cleanCustomName)"
+            )
+        } else {
+            textOrPrompt
         }
 
         val date = _state.value.selectedDate
@@ -1818,25 +2333,29 @@ class FoodViewModel(
             when (target) {
                 FoodScanTarget.INVENTORY -> {
                     if (!imageBase64.isNullOrBlank()) {
-                        "Inventory analysis of product/nutrition label or grocery receipt in the image: $textOrPrompt.\n\n" +
+                        "Inventory analysis of product/nutrition label or grocery receipt in the image: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. OUTPUT FORMAT: Extract each detected product with a clear name, standard serving/package unit (e.g., '100g' or '1 Pack (45g)'), calories, and complete macros/micronutrients for the user's inventory."
                     } else {
-                        "Nutrition Label or Grocery Receipt Inventory Text Analysis: $textOrPrompt.\n\n" +
+                        "Nutrition Label or Grocery Receipt Inventory Text Analysis: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. OUTPUT FORMAT: Extract each detected product with a clear name, standard serving/package unit (e.g., '100g' or '1 Pack (45g)'), calories, and complete macros/micronutrients for the user's inventory."
                     }
                 }
                 FoodScanTarget.DAILY_MEAL -> {
                     if (!imageBase64.isNullOrBlank()) {
-                        "Meal/plate or nutrition label analysis from the image: $textOrPrompt.\n\n" +
+                        "Meal/plate or nutrition label analysis from the image: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. OUTPUT FORMAT: Extract exact serving size, calories, protein, carbs, fat, fiber, and vitamin/mineral values."
                     } else {
-                        "Nutrition Facts Label or Meal Text Analysis: $textOrPrompt.\n\n" +
+                        "Nutrition Facts Label or Meal Text Analysis: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. OUTPUT FORMAT: Extract exact serving size, calories, protein, carbs, fat, fiber, and any vitamins/minerals on the label."
                     }
+                }
+                FoodScanTarget.MENU -> {
+                    "Restaurant menu scan: $promptInput.\n\n" +
+                    "Extract each distinct dish or drink visible on the menu as a separate item (max 15 items) with short clear names, standard 1-serving portions, and realistic calorie/macro estimates."
                 }
             }
         } else {
@@ -1853,45 +2372,68 @@ class FoodViewModel(
             when (target) {
                 FoodScanTarget.INVENTORY -> {
                     if (!imageBase64.isNullOrBlank()) {
-                        "Görseldeki ürün/besin etiketi veya market fişinin envanter analizi: $textOrPrompt.\n\n" +
+                        "Görseldeki ürün/besin etiketi veya market fişinin envanter analizi: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. ÇIKTI FORMATI: Lütfen tespit edilen her bir ürünü kullanıcının kendi kütüphanesine/envanterine ekleyebileceği net ürün ismi, standart porsiyon/paket birimi (örn '100g' veya '1 Paket (45g)'), kalori ve makro/mikro besinleriyle tam olarak çıkar."
                     } else {
-                        "Besin Değerleri Etiketi veya Market Fişi Envanter Metni Analizi: $textOrPrompt.\n\n" +
+                        "Besin Değerleri Etiketi veya Market Fişi Envanter Metni Analizi: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. ÇIKTI FORMATI: Lütfen tespit edilen her bir ürünü kullanıcının kendi kütüphanesine/envanterine ekleyebileceği net ürün ismi, standart porsiyon/paket birimi (örn '100g' veya '1 Paket (45g)'), kalori ve makro/mikro besinleriyle tam olarak çıkar."
                     }
                 }
                 FoodScanTarget.DAILY_MEAL -> {
                     if (!imageBase64.isNullOrBlank()) {
-                        "Görseldeki yemek/tabak veya besin etiketi analizi: $textOrPrompt.\n\n" +
+                        "Görseldeki yemek/tabak veya besin etiketi analizi: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. ÇIKTI FORMATI: Lütfen yemeğin/ürünün porsiyonunu, kalori, protein, karbonhidrat, yağ, lif ve vitamin/mineral değerlerini tam olarak çıkar."
                     } else {
-                        "Besin Değerleri Etiketi veya Tabak Metni Analizi: $textOrPrompt.\n\n" +
+                        "Besin Değerleri Etiketi veya Tabak Metni Analizi: $promptInput.\n\n" +
                         "$ocrDecimalFixInstruction\n\n" +
                         "4. ÇIKTI FORMATI: Lütfen ürünün veya tabağın porsiyonunu, kalori, protein, karbonhidrat, yağ, lif ve varsa etiket üzerindeki vitamin ve mineral değerlerini tam olarak çıkar."
                     }
                 }
+                FoodScanTarget.MENU -> {
+                    "Restoran menüsü taraması: $promptInput.\n\n" +
+                    "Menüdeki her bir yemeği/içeceği (en fazla 15 seçenek) kısa ve net isimle, 1 porsiyon standart ölçüyle ve tahmini kalori/makro değerleriyle ayrı ayrı çıkar."
+                }
             }
         }
 
+        val activeSlot = _state.value.selectedMealSlot
         viewModelScope.launch {
             _state.update {
                 it.copy(
                     isPhotoScanAnalyzing = true,
-                    isCalculatingAi = true,
                     photoScanTarget = target
                 )
             }
-            val result = apiClient.analyzeFood(structuredPrompt, date, imageBase64)
+            val result = apiClient.analyzeFood(
+                text = structuredPrompt,
+                date = date,
+                imageBase64 = imageBase64,
+                mode = if (target == FoodScanTarget.MENU) "MENU" else null
+            )
             result.onSuccess { aiResult ->
+                val now = currentTime()
+                val namedItems = if (cleanCustomName != null && aiResult.items.size == 1) {
+                    listOf(aiResult.items.first().copy(name = cleanCustomName))
+                } else {
+                    aiResult.items
+                }
+                val resolvedResult = aiResult.copy(
+                    items = namedItems.map { item ->
+                        item.copy(
+                            mealSlot = item.mealSlot ?: activeSlot,
+                            loggedAt = item.loggedAt ?: now
+                        )
+                    }
+                )
                 _state.update {
                     it.copy(
                         isCalculatingAi = false,
                         isPhotoScanAnalyzing = false,
                         isPhotoScanSheetOpen = false,
-                        pendingAiResult = aiResult,
+                        pendingAiResult = resolvedResult,
                         isAiReviewSheetOpen = true
                     )
                 }
@@ -1908,6 +2450,58 @@ class FoodViewModel(
                         isPhotoScanAnalyzing = false,
                         errorMessage = displayMsg,
                         aiQuota = (err as? AiQuotaExceededException)?.quota ?: it.aiQuota
+                    )
+                }
+            }
+        }
+    }
+
+    private fun lookupBarcodeProduct(
+        barcode: String,
+        target: FoodScanTarget,
+        customName: String? = null
+    ) {
+        val activeSlot = _state.value.selectedMealSlot
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    isPhotoScanAnalyzing = true,
+                    photoScanTarget = target
+                )
+            }
+            val cleanCustomName = customName?.trim()?.takeIf { it.isNotBlank() }
+            val result = apiClient.lookupProductByBarcode(barcode)
+            result.onSuccess { productResult ->
+                val now = currentTime()
+                val namedItems = if (cleanCustomName != null && productResult.items.size == 1) {
+                    listOf(productResult.items.first().copy(name = cleanCustomName))
+                } else {
+                    productResult.items
+                }
+                val resolvedResult = productResult.copy(
+                    items = namedItems.map { item ->
+                        item.copy(
+                            mealSlot = item.mealSlot ?: activeSlot,
+                            loggedAt = item.loggedAt ?: now
+                        )
+                    }
+                )
+                _state.update {
+                    it.copy(
+                        isPhotoScanAnalyzing = false,
+                        isPhotoScanSheetOpen = false,
+                        pendingAiResult = resolvedResult,
+                        isAiReviewSheetOpen = true
+                    )
+                }
+            }.onFailure { err ->
+                _state.update {
+                    it.copy(
+                        isPhotoScanAnalyzing = false,
+                        errorMessage = err.message ?: trEn(
+                            "Barkod bilgisi alınamadı. Besin etiketini taramayı deneyebilirsin.",
+                            "Could not look up barcode. Try scanning the nutrition label."
+                        )
                     )
                 }
             }

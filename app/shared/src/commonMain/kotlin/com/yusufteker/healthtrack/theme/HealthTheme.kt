@@ -35,16 +35,16 @@ fun HealthTrackTheme(
     val lightScheme = lightColorScheme(
         primary = themeAccent.primary,
         onPrimary = themeAccent.onPrimary,
-        primaryContainer = themeAccent.primaryContainer,
-        onPrimaryContainer = themeAccent.onPrimaryContainer,
-        secondary = HealthColors.Secondary,
-        onSecondary = HealthColors.OnSecondary,
-        secondaryContainer = HealthColors.SecondaryContainer,
-        onSecondaryContainer = HealthColors.OnSecondaryContainer,
-        tertiary = HealthColors.Tertiary,
-        onTertiary = HealthColors.OnTertiary,
-        tertiaryContainer = HealthColors.TertiaryContainer,
-        onTertiaryContainer = HealthColors.OnTertiaryContainer,
+        primaryContainer = themeAccent.lightPrimaryContainer,
+        onPrimaryContainer = themeAccent.lightOnPrimaryContainer,
+        secondary = HealthColors.SecondaryLight,
+        onSecondary = HealthColors.OnSecondaryLight,
+        secondaryContainer = HealthColors.SecondaryContainerLight,
+        onSecondaryContainer = HealthColors.OnSecondaryContainerLight,
+        tertiary = HealthColors.TertiaryLight,
+        onTertiary = HealthColors.OnTertiaryLight,
+        tertiaryContainer = HealthColors.TertiaryContainerLight,
+        onTertiaryContainer = HealthColors.OnTertiaryContainerLight,
         background = HealthColors.BackgroundLight,
         onBackground = HealthColors.OnBackgroundLight,
         surface = HealthColors.SurfaceLight,
@@ -53,10 +53,10 @@ fun HealthTrackTheme(
         onSurfaceVariant = HealthColors.OnSurfaceVariantLight,
         outline = HealthColors.OutlineLight,
         outlineVariant = HealthColors.OutlineVariantLight,
-        error = HealthColors.Error,
-        onError = HealthColors.OnError,
-        errorContainer = HealthColors.ErrorContainer,
-        onErrorContainer = HealthColors.OnErrorContainer,
+        error = HealthColors.ErrorLight,
+        onError = HealthColors.OnErrorLight,
+        errorContainer = HealthColors.ErrorContainerLight,
+        onErrorContainer = HealthColors.OnErrorContainerLight,
         inverseSurface = HealthColors.SurfaceContainer,
         inverseOnSurface = HealthColors.OnSurfaceDark,
         inversePrimary = themeAccent.primaryGlow
@@ -102,6 +102,7 @@ fun HealthTrackTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
+            typography = HealthTypography,
             content = content
         )
     }

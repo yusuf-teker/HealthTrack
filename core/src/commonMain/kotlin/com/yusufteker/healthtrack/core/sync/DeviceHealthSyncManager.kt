@@ -375,6 +375,10 @@ class DeviceHealthSyncManager(
             latestWeightEntry = activeWeightsAfterMerge.lastOrNull()
         }
 
+        if (snapshot.sleepRecords.isNotEmpty()) {
+            tokenStorage.upsertSleepRecords(snapshot.sleepRecords, userId)
+        }
+
         val sortedTouchedDates = touchedWorkoutDates.sorted()
 
         val summary = DeviceSyncSummary(

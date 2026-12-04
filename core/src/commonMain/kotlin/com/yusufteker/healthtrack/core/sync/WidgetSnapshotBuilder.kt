@@ -104,7 +104,8 @@ class WidgetSnapshotBuilder(
             latestWeightKg = latestWeight,
             todayIso = todayIso,
             hasConnectedDevice = tokenStorage.hasConnectedDevice(),
-            friendsCount = tokenStorage.getFriendsCount(userId)
+            friendsCount = tokenStorage.getFriendsCount(userId),
+            protectedRestDates = tokenStorage.getRestModeConfig(todayIso).allProtectedDatesUpTo(todayIso)
         )
 
         return WidgetTelemetrySnapshot(

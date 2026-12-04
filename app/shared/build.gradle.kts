@@ -55,6 +55,7 @@ kotlin {
             implementation(libs.androidx.health.connect)
             implementation(libs.androidx.work.runtime)
             implementation("com.google.mlkit:text-recognition:16.0.1")
+            implementation("com.google.mlkit:barcode-scanning:17.3.0")
         }
         commonMain.dependencies {
             api(project(":core"))

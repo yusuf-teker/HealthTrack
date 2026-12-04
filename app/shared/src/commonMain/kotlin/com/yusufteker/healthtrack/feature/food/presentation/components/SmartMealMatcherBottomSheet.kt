@@ -630,7 +630,7 @@ private fun TabSegment(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun IngredientPreferencesSection(
+internal fun IngredientPreferencesSection(
     title: String,
     subtitle: String,
     presets: List<MealIngredientOption>,

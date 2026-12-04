@@ -1,5 +1,12 @@
 package com.yusufteker.healthtrack.feature.food.presentation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +44,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Straighten
@@ -81,21 +89,26 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.yusufteker.healthtrack.core.model.CustomFoodItem
+import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.utils.WidgetDeepLinkBus
 import com.yusufteker.healthtrack.core.utils.rememberSpeechToTextLauncher
 import com.yusufteker.healthtrack.core.utils.rememberExternalAppLauncher
 import com.yusufteker.healthtrack.feature.food.presentation.components.DailyMealPlanBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.DailyMealSuggestionBanner
+import com.yusufteker.healthtrack.feature.food.presentation.components.FoodAutocompleteDropdown
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodHydrationAndSmartMealRow
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodPhotoScanBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.GroceryListBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.SmartMealMatcherBottomSheet
+import com.yusufteker.healthtrack.feature.food.presentation.components.buildFoodAutocompleteSuggestions
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
 import com.yusufteker.healthtrack.core.utils.toLocaleDoubleOrNull
 import com.yusufteker.healthtrack.feature.food.presentation.components.AddCustomFoodDialog
 import com.yusufteker.healthtrack.feature.food.presentation.components.EditGoalsDialog
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodAiReviewBottomSheet
+import com.yusufteker.healthtrack.feature.food.presentation.components.FoodMenuPickerBottomSheet
+import com.yusufteker.healthtrack.feature.profile.presentation.components.RestModeBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodBentoRow
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodTableCard
 import com.yusufteker.healthtrack.feature.food.presentation.components.GeneralMicronutrientsBottomSheet
@@ -106,9 +119,14 @@ import com.yusufteker.healthtrack.theme.LocalBottomBarVisibility
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.ui.components.BioTelemetrySheetType
 import com.yusufteker.healthtrack.ui.components.CalorieProgressGauge
 import com.yusufteker.healthtrack.ui.components.CalorieTelemetryColors
+import com.yusufteker.healthtrack.ui.components.DailyBioTelemetryStrip
+import com.yusufteker.healthtrack.ui.components.EnergyBankDetailSheet
+import com.yusufteker.healthtrack.ui.components.NutritionScoreDetailSheet
 import com.yusufteker.healthtrack.ui.components.ShimmeringAiButton
+import com.yusufteker.healthtrack.ui.components.SleepScoreDetailSheet
 import com.yusufteker.healthtrack.ui.components.DaysStripSelector
 import com.yusufteker.healthtrack.ui.components.ForkSpoonPlusIcon
 import com.yusufteker.healthtrack.ui.components.GlassCard
@@ -137,18 +155,21 @@ fun FoodScreen(
     var showGeneralMicrosSheet by remember { mutableStateOf(false) }
     var showInventoryStudio by remember { mutableStateOf(false) }
     var initialStudioItem by remember { mutableStateOf<CustomFoodItem?>(null) }
+    var activeBioSheet by remember { mutableStateOf<BioTelemetrySheetType?>(null) }
+    var isEditingFoodItemSheetOpen by remember { mutableStateOf(false) }
     var rawTextInput by remember { mutableStateOf(state.rawText) }
+    var lastInputFromVoice by remember { mutableStateOf(false) }
     val dismissKeyboard = rememberKeyboardDismisser()
     LaunchedEffect(state.rawText) {
         if (rawTextInput != state.rawText) {
             // Öğün eklendi / metin sıfırlandı -> klavyeyi otomatik kapat
             if (state.rawText.isBlank() && rawTextInput.isNotBlank()) dismissKeyboard()
             rawTextInput = state.rawText
+            if (state.rawText.isBlank()) lastInputFromVoice = false
         }
     }
-    // AI hesaplaması başladığında veya inceleme sayfası açıldığında klavye artık gerekmez
-    LaunchedEffect(state.isCalculatingAi, state.isAiReviewSheetOpen) {
-        if (state.isCalculatingAi || state.isAiReviewSheetOpen) dismissKeyboard()
+    LaunchedEffect(state.isAiReviewSheetOpen) {
+        if (state.isAiReviewSheetOpen) dismissKeyboard()
     }
 
     val aiInputFocusRequester = remember { FocusRequester() }
@@ -178,8 +199,11 @@ fun FoodScreen(
         state.isGroceryListSheetOpen ||
         state.isAiReviewSheetOpen ||
         state.isDailyMealPlanSheetOpen ||
+        state.isRestModeSheetOpen ||
         showManualAddSheet ||
-        showGeneralMicrosSheet
+        showGeneralMicrosSheet ||
+        isEditingFoodItemSheetOpen ||
+        activeBioSheet != null
 
     LaunchedEffect(isAnySheetOpen) {
         bottomBarVisibility.value = !isAnySheetOpen
@@ -196,17 +220,72 @@ fun FoodScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // ── Rest Mode Sleek Active Pill (Rendered ONLY when active — 0dp overhead otherwise) ──
+            if (state.restModeConfig.isActiveOn(state.selectedDate)) {
+                val lang = appLang()
+                val restEmerald = Color(0xFF10B981)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = restEmerald.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, restEmerald.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { onIntent(FoodIntent.OnOpenRestModeSheet) }
+                        .bounceClick()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${state.restModeConfig.localizedStatusSummary(state.selectedDate, lang)} · ${str("Serin korunuyor", "Streak protected")}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = restEmerald,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Text(
+                            text = str("Yönet", "Manage"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = restEmerald
+                        )
+                    }
+                }
+            }
+
             // ── Stitch Horizontal Days Strip with Week Badges ──
             DaysStripSelector(
                 selectedDate = state.selectedDate, onDateSelected = { newDate ->
                     onIntent(FoodIntent.OnDateChanged(newDate))
                 })
 
+            // ── Bevel 3-Tile Daily Bio-Telemetry Strip (Beslenme · Vücut Pili · Uyku/Efor) ──
+            DailyBioTelemetryStrip(
+                nutritionScore = state.nutritionScore,
+                energyBank = state.energyBank,
+                sleepScore = state.sleepScore,
+                onNutritionScoreClick = { activeBioSheet = BioTelemetrySheetType.NUTRITION },
+                onEnergyBankClick = {
+                    onIntent(FoodIntent.OnRefreshBioTelemetry)
+                    activeBioSheet = BioTelemetrySheetType.ENERGY_BANK
+                },
+                onSleepOrStrainClick = {
+                    if (state.sleepScore != null) {
+                        activeBioSheet = BioTelemetrySheetType.SLEEP
+                    }
+                }
+            )
+
             val proteinProgress = state.nutrientBars.firstOrNull { it.key == "protein" }
             val carbsProgress = state.nutrientBars.firstOrNull { it.key == "carbs" }
             val fatProgress = state.nutrientBars.firstOrNull { it.key == "fat" }
 
-            // ── Stitch Concentric Calorie Telemetry Hero Gauge with Centered Ring ──
+            // ── Stitch Concentric Calorie Telemetry Hero Gauge with Nutrition Score Pill ──
             CalorieProgressGauge(
                 consumedCalories = state.totalCalories,
                 targetCalories = state.nutritionGoal.calories,
@@ -217,10 +296,12 @@ fun FoodScreen(
                 carbsTarget = state.nutritionGoal.carbsG,
                 fatCurrent = fatProgress?.current ?: 0.0,
                 fatTarget = state.nutritionGoal.fatG,
+                nutritionScore = state.nutritionScore,
+                onNutritionScoreClick = { activeBioSheet = BioTelemetrySheetType.NUTRITION },
                 modifier = Modifier.spotlightTarget(SpotlightTargetId.FOOD_CALORIE_GAUGE)
             )
 
-            // ── Unified AI & Quick Food Logger Card ──
+            // ── Compact Unified Meal Input Card ──
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -231,117 +312,64 @@ fun FoodScreen(
                         .fillMaxWidth()
                         // Klavye açıldığında input + "AI ile Hesapla" butonu birlikte görünür kalsın
                         .keepVisibleAboveIme()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    val lang = appLang()
+                    val hasText = rawTextInput.isNotBlank()
+                    val showCamera = !hasText
+                    val showClear = hasText
+                    val showMic = speechLauncher.isAvailable && (!hasText || lastInputFromVoice)
+                    val autocompleteSuggestions = remember(rawTextInput, state.customFoods, state.frequentFoods, lang) {
+                        buildFoodAutocompleteSuggestions(
+                            query = rawTextInput,
+                            customFoods = state.customFoods,
+                            frequentFoods = state.frequentFoods,
+                            language = lang
+                        )
+                    }
+
+                    // Compact 4-Chip Meal Slot Selector (Kahvaltı / Öğle / Akşam / Ara Öğün)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.size(28.dp).clip(CircleShape)
-                                    .background(HealthColors.Primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
+                        MealSlotType.entries.forEach { slot ->
+                            val isSelected = state.selectedMealSlot == slot
+                            val slotEmoji = when (slot) {
+                                MealSlotType.BREAKFAST -> "☀️"
+                                MealSlotType.LUNCH -> "🍽️"
+                                MealSlotType.DINNER -> "🌙"
+                                MealSlotType.SNACK -> "🥜"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSelected) {
+                                    HealthColors.Primary.copy(alpha = 0.18f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) HealthColors.Primary.copy(alpha = 0.6f) else Color.Transparent
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { onIntent(FoodIntent.OnSelectMealSlot(slot)) }
+                                    .bounceClick()
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = HealthColors.Primary,
-                                    modifier = Modifier.size(15.dp)
+                                Text(
+                                    text = "$slotEmoji ${slot.localizedLabel(lang)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
-                            }
-                            Text(
-                                text = str("Öğün Ekle", "Add Meal"),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = HealthColors.Secondary.copy(alpha = 0.15f),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable {
-                                        initialStudioItem = null
-                                        showInventoryStudio = true
-                                    }
-                                    .bounceClick()
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Inventory2,
-                                        contentDescription = null,
-                                        tint = HealthColors.Secondary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = str("Envanter", "Inventory"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = HealthColors.Secondary,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = HealthColors.Primary.copy(alpha = 0.15f),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable { showManualAddSheet = true }
-                                    .bounceClick()
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.RestaurantMenu,
-                                        contentDescription = null,
-                                        tint = HealthColors.Primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = str("Hazır / Manuel", "Presets / Manual"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = HealthColors.Primary,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
                     }
@@ -351,13 +379,16 @@ fun FoodScreen(
                         value = rawTextInput,
                         onValueChange = {
                             rawTextInput = it
+                            lastInputFromVoice = false
                             onIntent(FoodIntent.OnRawTextChanged(it))
                         },
                         placeholder = {
                             Text(
-                                str("Ne yediniz? Örn: 2 yumurta, 100ml süt...", "What did you eat? e.g., 2 eggs, 100ml milk..."),
+                                text = str("Ne yedin? (2 yumurta, 100ml süt...)", "What did you eat? (2 eggs, 100ml milk...)"),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         trailingIcon = {
@@ -366,25 +397,44 @@ fun FoodScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.padding(end = 6.dp)
                             ) {
-                                if (rawTextInput.isNotBlank()) {
+                                if (showClear) {
                                     IconButton(
                                         onClick = {
                                             rawTextInput = ""
+                                            lastInputFromVoice = false
                                             onIntent(FoodIntent.OnRawTextChanged(""))
                                         },
-                                        modifier = Modifier.size(28.dp).bounceClick()
+                                        modifier = Modifier.size(30.dp).bounceClick()
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = str("Temizle", "Clear"),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                alpha = 0.6f
-                                            ),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
-                                if (speechLauncher.isAvailable) {
+                                if (showCamera) {
+                                    IconButton(
+                                        onClick = {
+                                            dismissKeyboard()
+                                            onIntent(FoodIntent.OnOpenPhotoScanSheet)
+                                        },
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                            .bounceClick()
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.QrCodeScanner,
+                                            contentDescription = str("Barkod veya Etiket Tara (Envanter)", "Scan Barcode or Label (Inventory)"),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                if (showMic) {
                                     val voicePrompt = str("Ne yediniz? Sesinizle söyleyin...", "What did you eat? Speak now...")
                                     IconButton(
                                         onClick = {
@@ -393,11 +443,14 @@ fun FoodScreen(
                                                 val updated =
                                                     if (current.isBlank()) spokenText else "$current, $spokenText"
                                                 rawTextInput = updated
+                                                lastInputFromVoice = updated.isNotBlank()
                                                 onIntent(FoodIntent.OnRawTextChanged(updated))
                                             }
                                         },
-                                        modifier = Modifier.size(34.dp).clip(CircleShape)
-                                            .background(HealthColors.Primary.copy(alpha = 0.15f))
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(HealthColors.Primary.copy(alpha = 0.14f))
                                             .bounceClick()
                                     ) {
                                         Icon(
@@ -417,11 +470,9 @@ fun FoodScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = HealthColors.Primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-                                alpha = 0.22f
-                            ),
-                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.36f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.16f)
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.2f)
                         ),
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
@@ -437,26 +488,233 @@ fun FoodScreen(
                         maxLines = 3
                     )
 
+                    // Instant Zero-Quota Autocomplete Suggestions
+                    AnimatedVisibility(
+                        visible = autocompleteSuggestions.isNotEmpty(),
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        FoodAutocompleteDropdown(
+                            suggestions = autocompleteSuggestions,
+                            language = lang,
+                            onSelectSuggestion = { candidate ->
+                                dismissKeyboard()
+                                rawTextInput = ""
+                                lastInputFromVoice = false
+                                onIntent(FoodIntent.OnRawTextChanged(""))
+                                onIntent(
+                                    FoodIntent.OnAddItem(
+                                        name = candidate.name,
+                                        portion = candidate.portion,
+                                        calories = candidate.calories,
+                                        proteinG = candidate.proteinG,
+                                        carbsG = candidate.carbsG,
+                                        fatG = candidate.fatG,
+                                        fiberG = candidate.fiberG,
+                                        micronutrients = candidate.micronutrients,
+                                        iconKey = candidate.iconKey,
+                                        mealSlot = state.selectedMealSlot
+                                    )
+                                )
+                            }
+                        )
+                    }
+
                     val foodAiQuota = state.aiQuota?.takeIf { !state.hasCustomGeminiKey }
                     val isFoodQuotaExhausted = foodAiQuota != null && foodAiQuota.dailyRemaining <= 0
                     val foodQuotaBadge = foodAiQuota?.let { "${it.dailyRemaining}/${it.dailyLimit}" }
 
-                    // Full-width AI Calculate Action
-                    ShimmeringAiButton(
-                        text = str("AI ile Hesapla", "Calculate with AI"),
-                        badgeText = foodQuotaBadge,
-                        isBadgeAlert = isFoodQuotaExhausted,
-                        isLoading = state.isCalculatingAi,
-                        enabled = !state.isCalculatingAi && rawTextInput.isNotBlank(),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(FoodIntent.OnCalculateAiClicked)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .spotlightTarget(SpotlightTargetId.FOOD_CALCULATE_BUTTON),
-                        height = 44.dp
-                    )
+                    // Expand AI Calculate button only while user has entered text or AI is running
+                    AnimatedVisibility(
+                        visible = hasText || state.isCalculatingAi,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        ShimmeringAiButton(
+                            text = str("AI ile Hesapla", "Calculate with AI"),
+                            badgeText = foodQuotaBadge,
+                            isBadgeAlert = isFoodQuotaExhausted,
+                            isLoading = state.isCalculatingAi,
+                            enabled = !state.isCalculatingAi && hasText,
+                            onClick = {
+                                dismissKeyboard()
+                                onIntent(FoodIntent.OnCalculateAiClicked)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .spotlightTarget(SpotlightTargetId.FOOD_CALCULATE_BUTTON),
+                            height = 42.dp
+                        )
+                    }
+
+                    // Compact 2-chip quick actions row (never wraps or overflows)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    initialStudioItem = null
+                                    showInventoryStudio = true
+                                }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Inventory2,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = str("Envanter", "Inventory"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = HealthColors.Primary.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { showManualAddSheet = true }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.RestaurantMenu,
+                                    contentDescription = null,
+                                    tint = HealthColors.Primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = str("Hazır · Manuel", "Presets · Manual"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = HealthColors.Primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    // 1-Tap Learned Routine / Yesterday Slot Suggestion Pill
+                    val routine = state.routineSuggestion
+                    AnimatedVisibility(
+                        visible = !hasText && routine != null,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        if (routine != null) {
+                            val itemPreview = routine.items.joinToString(", ") { it.name }
+                            val headerLabel = if (routine.isFromYesterdayFallback) {
+                                str(
+                                    "🕒 Dünkü ${routine.slot.localizedLabel(lang)}",
+                                    "🕒 Yesterday's ${routine.slot.localizedLabel(lang)}"
+                                )
+                            } else {
+                                str(
+                                    "✨ ${routine.slot.localizedLabel(lang)} Rutinin",
+                                    "✨ Your ${routine.slot.localizedLabel(lang)} Routine"
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = HealthColors.Primary.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { onIntent(FoodIntent.OnApplyRoutineSuggestion) }
+                                    ) {
+                                        Text(
+                                            text = "$headerLabel (${routine.totalCalories} kcal)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = HealthColors.Primary
+                                        )
+                                        Text(
+                                            text = itemPreview,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = HealthColors.Primary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable { onIntent(FoodIntent.OnApplyRoutineSuggestion) }
+                                                .bounceClick()
+                                        ) {
+                                            Text(
+                                                text = str("Ekle", "Add"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onIntent(FoodIntent.OnDismissRoutineSuggestion) },
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = str("Gizle", "Dismiss"),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     if (state.isGuest) {
                         Surface(
@@ -548,19 +806,6 @@ fun FoodScreen(
                 }
             }
 
-            // ── Bento Split Row: [ Micros (Top 3 Vital) ] + [ Weight Scale Sparkline ] ──
-            FoodBentoRow(
-                nutrientBars = state.nutrientBars,
-                latestWeightKg = state.selectedDateWeightKg ?: state.latestWeightKg,
-                weightDifferenceKg = state.weightDifferenceKg,
-                recentWeights = state.recentWeights,
-                selectedDate = state.selectedDate,
-                isWeightExactForDate = state.isWeightExactForDate,
-                weightRecordDate = state.weightRecordDate,
-                onMicrosClick = { showGeneralMicrosSheet = true },
-                onWeightClick = onNavigateToWeight
-            )
-
             // ── Hidrasyon (2.A) & "Ne Yesem?" Akıllı Öğün (1) & Besin Sinerjisi (2.B) ──
             FoodHydrationAndSmartMealRow(
                 waterEntry = state.waterEntry,
@@ -574,6 +819,19 @@ fun FoodScreen(
                 onDismissSynergyTip = { onIntent(FoodIntent.OnDismissSynergyTip(it)) }
             )
 
+            // ── Bento Split Row: [ Micros (Top 3 Vital) ] + [ Weight Scale Sparkline ] ──
+            FoodBentoRow(
+                nutrientBars = state.nutrientBars,
+                latestWeightKg = state.selectedDateWeightKg ?: state.latestWeightKg,
+                weightDifferenceKg = state.weightDifferenceKg,
+                recentWeights = state.recentWeights,
+                selectedDate = state.selectedDate,
+                isWeightExactForDate = state.isWeightExactForDate,
+                weightRecordDate = state.weightRecordDate,
+                onMicrosClick = { showGeneralMicrosSheet = true },
+                onWeightClick = onNavigateToWeight
+            )
+
             // ── Daily Fuel Manifest Table ──
             FoodTableCard(
                 items = state.items,
@@ -582,7 +840,27 @@ fun FoodScreen(
                 targetCalories = state.nutritionGoal.calories,
                 onRemoveItem = { onIntent(FoodIntent.OnRemoveItem(it)) },
                 onClearAll = { onIntent(FoodIntent.OnClearFoodLog) },
-                onAddClick = { showManualAddSheet = true })
+                onAddClick = { showManualAddSheet = true },
+                pendingAiQueryText = state.pendingAiQueryText,
+                onCancelAi = { onIntent(FoodIntent.OnCancelAiCalculation) },
+                onUpdateItem = { itemId, updated ->
+                    onIntent(FoodIntent.OnUpdateFoodItem(itemId, updated))
+                },
+                onDuplicateItem = { item ->
+                    onIntent(FoodIntent.OnQuickRepeatFoodItem(item))
+                },
+                onSelectMealSlotForAdd = { slot ->
+                    onIntent(FoodIntent.OnSelectMealSlot(slot))
+                    aiInputFocusRequester.requestFocus()
+                },
+                yesterdayItemsBySlot = state.yesterdayItemsBySlot,
+                onRepeatYesterdaySlot = { slot ->
+                    onIntent(FoodIntent.OnRepeatYesterdayMealSlot(slot))
+                },
+                onEditingSheetVisibilityChanged = { isOpen ->
+                    isEditingFoodItemSheetOpen = isOpen
+                }
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -597,89 +875,101 @@ fun FoodScreen(
             type = ToastType.SUCCESS,
             onDismiss = { onIntent(FoodIntent.OnDismissInfoMessage) })
 
-        // ── AI Analysis Blocking Loading Dialog ──
-        if (state.isCalculatingAi) {
-            Dialog(
-                onDismissRequest = { /* Block clicks outside & back button while analyzing */ },
-                properties = DialogProperties(
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false,
-                    usePlatformDefaultWidth = false
-                )
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.65f)),
-                    contentAlignment = Alignment.Center
+        // ── Floating Undo Delete Pill ──
+        AnimatedVisibility(
+            visible = state.recentlyDeletedItem != null,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            state.recentlyDeletedItem?.let { deleted ->
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF161E2E),
+                    border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.45f)),
+                    shadowElevation = 10.dp
                 ) {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(0.85f).wrapContentHeight(),
-                        shape = RoundedCornerShape(24.dp),
-                        elevation = 16.dp
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(26.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        Text(
+                            text = str(
+                                "\"${deleted.item.name}\" silindi",
+                                "Removed \"${deleted.item.name}\""
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = HealthColors.Primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { onIntent(FoodIntent.OnUndoRemoveItem) }
+                                .bounceClick()
                         ) {
-                            Box(
-                                modifier = Modifier.size(68.dp).clip(CircleShape)
-                                    .background(HealthColors.Primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    color = HealthColors.Primary,
-                                    modifier = Modifier.size(54.dp),
-                                    strokeWidth = 3.5.dp
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = HealthColors.Primary,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = str("Yapay Zeka Analiz Ediyor...", "AI Analyzing..."),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = str(
-                                        "Girdiğiniz besinlerin kalori ve makro değerleri hesaplanıyor. Lütfen bekleyin...",
-                                        "Calculating calories and macros for your food. Please wait..."
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                            Text(
+                                text = str("Geri Al", "Undo"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.Black,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { onIntent(FoodIntent.OnDismissUndoRemove) },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = str("Kapat", "Dismiss"),
+                                tint = Color.White.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     }
                 }
             }
         }
 
-        // ── AI Food Review Bottom Sheet ──
+        // ── AI Food Review or Restaurant Menu Picker Bottom Sheet ──
         if (state.isAiReviewSheetOpen && state.pendingAiResult != null) {
-            FoodAiReviewBottomSheet(
-                aiResult = state.pendingAiResult,
-                target = state.photoScanTarget,
-                onDismiss = { onIntent(FoodIntent.OnDismissAiReview) },
-                onConfirm = { onIntent(FoodIntent.OnConfirmAiReview) },
-                onSaveToInventory = {
-                    onIntent(FoodIntent.OnSaveAiItemsToInventory(state.pendingAiResult.items))
-                },
-                onSaveSingleItemToInventory = { item ->
-                    onIntent(FoodIntent.OnSaveSingleAiItemToInventory(item))
-                }
-            )
+            if (state.photoScanTarget == FoodScanTarget.MENU) {
+                val remainingCal = (state.nutritionGoal.calories + state.burnedCalories - state.totalCalories).coerceAtLeast(0)
+                val consumedProt = state.nutrientBars.firstOrNull { it.key == "protein" }?.current ?: 0.0
+                val remainingProt = (state.effectiveProteinTarget - consumedProt).coerceAtLeast(0.0)
+                FoodMenuPickerBottomSheet(
+                    aiResult = state.pendingAiResult,
+                    remainingCalories = remainingCal,
+                    remainingProteinG = remainingProt,
+                    excludedIngredients = state.excludedIngredients,
+                    onDismiss = { onIntent(FoodIntent.OnDismissAiReview) },
+                    onConfirmSelected = { selectedItems -> onIntent(FoodIntent.OnConfirmAiReview(selectedItems)) }
+                )
+            } else {
+                FoodAiReviewBottomSheet(
+                    aiResult = state.pendingAiResult,
+                    target = state.photoScanTarget,
+                    onDismiss = { onIntent(FoodIntent.OnDismissAiReview) },
+                    onConfirm = { editedItems -> onIntent(FoodIntent.OnConfirmAiReview(editedItems)) },
+                    onSaveToInventory = { editedItems ->
+                        onIntent(FoodIntent.OnSaveAiItemsToInventory(editedItems))
+                    },
+                    onSaveSingleItemToInventory = { item ->
+                        onIntent(FoodIntent.OnSaveSingleAiItemToInventory(item))
+                    },
+                    onSwitchToMenuPicker = {
+                        onIntent(FoodIntent.OnSwitchToMenuPicker)
+                    }
+                )
+            }
         }
 
         // ── Edit Goals Dialog ──
@@ -700,6 +990,32 @@ fun FoodScreen(
                 nutrientBars = state.nutrientBars,
                 onDismiss = { showGeneralMicrosSheet = false },
                 onEditGoalsClick = { onIntent(FoodIntent.OnOpenEditGoalsDialog) })
+        }
+
+        // ── Bio-Telemetry Detail Bottom Sheets (Nutrition Score / Energy Bank / Sleep) ──
+        when (activeBioSheet) {
+            BioTelemetrySheetType.NUTRITION -> {
+                NutritionScoreDetailSheet(
+                    breakdown = state.nutritionScore,
+                    onDismiss = { activeBioSheet = null }
+                )
+            }
+            BioTelemetrySheetType.ENERGY_BANK -> {
+                EnergyBankDetailSheet(
+                    snapshot = state.energyBank,
+                    onDismiss = { activeBioSheet = null }
+                )
+            }
+            BioTelemetrySheetType.SLEEP -> {
+                state.sleepScore?.let { score ->
+                    SleepScoreDetailSheet(
+                        sleepScore = score,
+                        onDismiss = { activeBioSheet = null }
+                    )
+                }
+            }
+            BioTelemetrySheetType.STRAIN -> Unit
+            null -> Unit
         }
 
         // ── Manual Add Item Bottom Sheet ──
@@ -864,10 +1180,25 @@ fun FoodScreen(
             FoodPhotoScanBottomSheet(
                 isAnalyzing = state.isPhotoScanAnalyzing,
                 initialTarget = state.photoScanTarget,
-                onAnalyze = { prompt, base64, target ->
-                    onIntent(FoodIntent.OnAnalyzePhotoOrLabel(prompt, base64, target))
+                onAnalyze = { prompt, base64, target, customName ->
+                    onIntent(FoodIntent.OnAnalyzePhotoOrLabel(prompt, base64, target, customName))
+                },
+                onLookupBarcode = { barcode, target, customName ->
+                    onIntent(FoodIntent.OnLookupBarcode(barcode, target, customName))
                 },
                 onDismiss = { onIntent(FoodIntent.OnClosePhotoScanSheet) }
+            )
+        }
+
+        // ── Rest Mode Bottom Sheet (opened from active pill) ──
+        if (state.isRestModeSheetOpen) {
+            RestModeBottomSheet(
+                config = state.restModeConfig,
+                onActivate = { reason, durationDays, muteReminders ->
+                    onIntent(FoodIntent.OnActivateRestMode(reason, durationDays, muteReminders))
+                },
+                onDisable = { onIntent(FoodIntent.OnDisableRestMode) },
+                onDismiss = { onIntent(FoodIntent.OnCloseRestModeSheet) }
             )
         }
 

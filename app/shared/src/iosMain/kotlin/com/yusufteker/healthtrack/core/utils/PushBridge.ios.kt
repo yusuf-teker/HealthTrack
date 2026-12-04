@@ -14,6 +14,21 @@ import platform.Foundation.NSUserDefaults
 object IosPushSwiftBridge {
 
     private val rawApnsHexRegex = Regex("^[0-9a-fA-F]{64}$")
+    private const val KEY_SEEN_PUSH_DEDUP_IDS = "ht_seen_push_dedup_ids"
+    private const val MAX_DEDUP_IDS = 40
+
+    private fun isDuplicateAndRecord(id: String): Boolean {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val existing = defaults.stringForKey(KEY_SEEN_PUSH_DEDUP_IDS)
+            ?.split("|")
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
+        if (id in existing) return true
+        val updated = (existing + id).takeLast(MAX_DEDUP_IDS)
+        defaults.setObject(updated.joinToString("|"), forKey = KEY_SEEN_PUSH_DEDUP_IDS)
+        defaults.synchronize()
+        return false
+    }
 
     fun onPushTokenUpdated(token: String) {
         val clean = token.trim().takeIf { it.isNotBlank() } ?: return
@@ -39,6 +54,9 @@ object IosPushSwiftBridge {
         isForeground: Boolean
     ) {
         if (typeRaw != null && typeRaw.equals("MEAL", ignoreCase = true)) return
+        val dedupKey = id?.trim()?.takeIf { it.isNotBlank() }
+            ?: "${typeRaw.orEmpty()}_${actorUserId}_${com.yusufteker.healthtrack.core.utils.currentTimeMillis() / 120_000L}"
+        if (isDuplicateAndRecord(dedupKey)) return
         val defaults = NSUserDefaults.standardUserDefaults
         val storage = TokenStorage(com.russhwolf.settings.NSUserDefaultsSettings(defaults))
         if (typeRaw != null && typeRaw.equals("WORKOUT", ignoreCase = true) && actorUserId > 0) {

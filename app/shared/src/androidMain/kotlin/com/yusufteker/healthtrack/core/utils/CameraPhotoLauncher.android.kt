@@ -13,6 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -225,53 +228,102 @@ actual fun rememberCameraPhotoLauncher(): CameraPhotoLauncher {
             return
         }
 
-        try {
-            val inputImage = InputImage.fromBitmap(scaled, 0)
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            recognizer.process(inputImage)
-                .addOnSuccessListener { visionText ->
-                    val formattedLines = visionText.textBlocks
-                        .flatMap { it.lines }
-                        .map { it.text.trim() }
-                        .filter { it.isNotBlank() }
-                        .joinToString("\n")
-                    val rawText = formattedLines.ifBlank { visionText.text.trim() }
-                    val cleanedText = cleanOcrText(rawText)
+        fun runTextOcr(inputImage: InputImage) {
+            try {
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                recognizer.process(inputImage)
+                    .addOnSuccessListener { visionText ->
+                        val formattedLines = visionText.textBlocks
+                            .flatMap { it.lines }
+                            .map { it.text.trim() }
+                            .filter { it.isNotBlank() }
+                            .joinToString("\n")
+                        val rawText = formattedLines.ifBlank { visionText.text.trim() }
+                        val cleanedText = cleanOcrText(rawText)
 
-                    isScanningState.value = false
-                    callback?.invoke(
-                        CapturedPhoto(
-                            imageBitmap = imageBitmap,
-                            base64 = base64,
-                            extractedText = cleanedText.takeIf { it.isNotBlank() },
-                            isCropped = isCropped
+                        isScanningState.value = false
+                        callback?.invoke(
+                            CapturedPhoto(
+                                imageBitmap = imageBitmap,
+                                base64 = base64,
+                                extractedText = cleanedText.takeIf { it.isNotBlank() },
+                                detectedBarcode = null,
+                                isCropped = isCropped
+                            )
                         )
-                    )
-                }
-                .addOnFailureListener { e ->
-                    Napier.w("ML Kit OCR failed", e, tag = "CameraPhotoLauncher")
-                    isScanningState.value = false
-                    callback?.invoke(
-                        CapturedPhoto(
-                            imageBitmap = imageBitmap,
-                            base64 = base64,
-                            extractedText = null,
-                            isCropped = isCropped
+                    }
+                    .addOnFailureListener { e ->
+                        Napier.w("ML Kit OCR failed", e, tag = "CameraPhotoLauncher")
+                        isScanningState.value = false
+                        callback?.invoke(
+                            CapturedPhoto(
+                                imageBitmap = imageBitmap,
+                                base64 = base64,
+                                extractedText = null,
+                                detectedBarcode = null,
+                                isCropped = isCropped
+                            )
                         )
+                    }
+            } catch (e: Throwable) {
+                Napier.e("ML Kit TextRecognition init/process threw synchronously", e, tag = "CameraPhotoLauncher")
+                isScanningState.value = false
+                callback?.invoke(
+                    CapturedPhoto(
+                        imageBitmap = imageBitmap,
+                        base64 = base64,
+                        extractedText = null,
+                        detectedBarcode = null,
+                        isCropped = isCropped
                     )
-                }
-        } catch (e: Throwable) {
-            Napier.e("ML Kit TextRecognition init/process threw synchronously", e, tag = "CameraPhotoLauncher")
-            isScanningState.value = false
-            callback?.invoke(
-                CapturedPhoto(
-                    imageBitmap = imageBitmap,
-                    base64 = base64,
-                    extractedText = null,
-                    isCropped = isCropped
                 )
-            )
+            }
         }
+
+        val inputImage = InputImage.fromBitmap(scaled, 0)
+        if (!isCropped) {
+            try {
+                val barcodeOptions = BarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(
+                        Barcode.FORMAT_EAN_13,
+                        Barcode.FORMAT_EAN_8,
+                        Barcode.FORMAT_UPC_A,
+                        Barcode.FORMAT_UPC_E,
+                        Barcode.FORMAT_CODE_128
+                    )
+                    .build()
+                BarcodeScanning.getClient(barcodeOptions)
+                    .process(inputImage)
+                    .addOnSuccessListener { barcodes ->
+                        val code = barcodes
+                            .asSequence()
+                            .mapNotNull { it.rawValue?.trim()?.filter(Char::isDigit) }
+                            .firstOrNull { it.length >= 8 }
+                        if (code != null) {
+                            isScanningState.value = false
+                            callback?.invoke(
+                                CapturedPhoto(
+                                    imageBitmap = imageBitmap,
+                                    base64 = base64,
+                                    extractedText = null,
+                                    detectedBarcode = code,
+                                    isCropped = false
+                                )
+                            )
+                        } else {
+                            runTextOcr(inputImage)
+                        }
+                    }
+                    .addOnFailureListener { e ->
+                        Napier.w("ML Kit barcode scan failed, falling back to OCR", e, tag = "CameraPhotoLauncher")
+                        runTextOcr(inputImage)
+                    }
+                return
+            } catch (e: Throwable) {
+                Napier.w("ML Kit barcode init threw, falling back to OCR", e, tag = "CameraPhotoLauncher")
+            }
+        }
+        runTextOcr(inputImage)
     }
 
     fun handleCropAndScan(

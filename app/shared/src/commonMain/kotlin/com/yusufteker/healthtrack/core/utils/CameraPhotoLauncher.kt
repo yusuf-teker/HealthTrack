@@ -25,6 +25,7 @@ data class CapturedPhoto(
     val imageBitmap: ImageBitmap? = null,
     val base64: String? = null,
     val extractedText: String? = null,
+    val detectedBarcode: String? = null,
     val isCropped: Boolean = false
 )
 

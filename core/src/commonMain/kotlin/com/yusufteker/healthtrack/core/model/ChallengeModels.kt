@@ -6,6 +6,113 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class ChallengeMode(
+    val id: String,
+    val titleTr: String,
+    val titleEn: String,
+    val subtitleTr: String,
+    val subtitleEn: String
+) {
+    COOP(
+        id = "COOP",
+        titleTr = "Ortak Hedef",
+        titleEn = "Co-op Goal",
+        subtitleTr = "Birlikte hedefe koş, ödülü paylaş",
+        subtitleEn = "Hit a shared target & unlock the reward together"
+    ),
+    COMPETITIVE(
+        id = "COMPETITIVE",
+        titleTr = "Düello / Yarışma",
+        titleEn = "Duel / Versus",
+        subtitleTr = "Haftalık puan topla, şampiyon ol",
+        subtitleEn = "Earn weekly round points & crown a winner"
+    );
+
+    fun localizedTitle(language: AppLanguage = LocalizationManager.currentLanguage): String =
+        trEn(titleTr, titleEn, language)
+
+    fun localizedSubtitle(language: AppLanguage = LocalizationManager.currentLanguage): String =
+        trEn(subtitleTr, subtitleEn, language)
+
+    companion object {
+        fun fromWire(raw: String?): ChallengeMode {
+            return entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: COMPETITIVE
+        }
+    }
+}
+
+@Serializable
+enum class CoopGoalType(
+    val id: String,
+    val emoji: String,
+    val titleTr: String,
+    val titleEn: String,
+    val unitTr: String,
+    val unitEn: String,
+    val presets: List<Int>
+) {
+    CALORIES_BURNED(
+        id = "CALORIES_BURNED",
+        emoji = "🔥",
+        titleTr = "Toplam Kalori",
+        titleEn = "Total Burned",
+        unitTr = "kcal",
+        unitEn = "kcal",
+        presets = listOf(10_000, 25_000, 50_000, 100_000)
+    ),
+    WORKOUT_MINUTES(
+        id = "WORKOUT_MINUTES",
+        emoji = "⏱️",
+        titleTr = "Toplam Süre",
+        titleEn = "Total Minutes",
+        unitTr = "dk",
+        unitEn = "min",
+        presets = listOf(300, 600, 1_000, 2_000)
+    ),
+    WORKOUT_DAYS(
+        id = "WORKOUT_DAYS",
+        emoji = "🏋️",
+        titleTr = "Ortak Gün",
+        titleEn = "Team Days",
+        unitTr = "gün",
+        unitEn = "days",
+        presets = listOf(14, 30, 60, 100)
+    );
+
+    fun localizedTitle(language: AppLanguage = LocalizationManager.currentLanguage): String =
+        trEn(titleTr, titleEn, language)
+
+    fun localizedUnit(language: AppLanguage = LocalizationManager.currentLanguage): String =
+        trEn(unitTr, unitEn, language)
+
+    companion object {
+        fun fromWire(raw: String?): CoopGoalType {
+            return entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: CALORIES_BURNED
+        }
+    }
+}
+
+enum class ChallengeRewardPreset(
+    val emoji: String,
+    val labelTr: String,
+    val labelEn: String,
+    val sampleTr: String,
+    val sampleEn: String
+) {
+    VACATION("✈️", "Tatil", "Trip", "Hafta sonu kaçamağı / tatil", "Weekend getaway trip"),
+    FEAST("🍽️", "Ziyafet", "Feast", "Ödül akşam yemeği ziyafeti", "Celebration dinner feast"),
+    COFFEE("☕", "Kahve & Tatlı", "Coffee & Treat", "Kahve ve tatlı ısmarlaması", "Coffee & dessert treat"),
+    SHOPPING("🛍️", "Alışveriş", "Shopping", "Spor ekipmanı / hediye alışverişi", "Gear or gift shopping"),
+    EVENT("🎬", "Etkinlik", "Event", "Konser / sinema gecesi", "Concert or movie night");
+
+    fun localizedLabel(language: AppLanguage = LocalizationManager.currentLanguage): String =
+        trEn(labelTr, labelEn, language)
+
+    fun localizedSample(language: AppLanguage = LocalizationManager.currentLanguage): String =
+        trEn(sampleTr, sampleEn, language)
+}
+
+@Serializable
 enum class ChallengeType(
     val id: String,
     val titleTr: String,
@@ -79,12 +186,18 @@ enum class ChallengeDurationPreset(
 data class CreateChallengeRequestDto(
     val title: String = "",
     val type: String,
-    val targetDaysPerWeek: Int,
+    val targetDaysPerWeek: Int = 3,
     val minWorkoutMinutes: Int = 20,
     val calorieTolerancePercent: Int = 5,
     val durationWeeks: Int = 1,
     val inviteeUserIds: List<Int>,
-    val note: String? = null
+    val note: String? = null,
+    val mode: String = "COMPETITIVE",
+    val coopGoalType: String? = null,
+    val coopTargetValue: Int = 0,
+    val rewardTitle: String? = null,
+    val rewardEmoji: String? = null,
+    val penaltyTitle: String? = null
 )
 
 @Serializable
@@ -118,7 +231,9 @@ data class ChallengeParticipantDto(
     val currentRoundQualifiedDays: Int = 0,
     val hasMetCurrentRoundTarget: Boolean = false,
     val isCurrentUser: Boolean = false,
-    val currentRoundDays: List<ChallengeDayProgressDto> = emptyList()
+    val currentRoundDays: List<ChallengeDayProgressDto> = emptyList(),
+    val coopContributionValue: Int = 0,
+    val coopContributionPercent: Int = 0
 )
 
 @Serializable
@@ -148,7 +263,7 @@ data class ChallengeDto(
     val creatorId: Int,
     val title: String,
     val type: String,
-    val targetDaysPerWeek: Int,
+    val targetDaysPerWeek: Int = 3,
     val minWorkoutMinutes: Int = 20,
     val calorieTolerancePercent: Int = 5,
     val durationWeeks: Int = 1,
@@ -165,7 +280,18 @@ data class ChallengeDto(
     val participants: List<ChallengeParticipantDto> = emptyList(),
     val createdAt: Long = 0L,
     val nextNudgeAvailableAtMs: Long? = null,
-    val nudgeCooldownRemainingSeconds: Long = 0L
+    val nudgeCooldownRemainingSeconds: Long = 0L,
+    val mode: String = "COMPETITIVE",
+    val coopGoalType: String? = null,
+    val coopTargetValue: Int = 0,
+    val coopCurrentValue: Int = 0,
+    val coopProgressPercent: Int = 0,
+    val coopSucceeded: Boolean = false,
+    val daysRemainingTotal: Int = 0,
+    val rewardTitle: String? = null,
+    val rewardEmoji: String? = null,
+    val penaltyTitle: String? = null,
+    val rewardClaimedAt: Long? = null
 )
 
 @Serializable
@@ -248,6 +374,44 @@ fun formatNudgeCooldownRemaining(
 val ChallengeDto.typeEnum: ChallengeType
     get() = ChallengeType.fromWire(type)
 
+val ChallengeDto.modeEnum: ChallengeMode
+    get() = ChallengeMode.fromWire(mode)
+
+val ChallengeDto.isCoop: Boolean
+    get() = modeEnum == ChallengeMode.COOP
+
+val ChallengeDto.coopGoalTypeEnum: CoopGoalType
+    get() = CoopGoalType.fromWire(coopGoalType)
+
+val ChallengeDto.coopRemainingValue: Int
+    get() = (coopTargetValue - coopCurrentValue).coerceAtLeast(0)
+
+fun formatChallengeNumber(value: Int): String {
+    val raw = value.coerceAtLeast(0).toString()
+    if (raw.length <= 3) return raw
+    return raw.reversed().chunked(3).joinToString(".").reversed()
+}
+
+fun ChallengeDto.localizedRewardDisplay(
+    language: AppLanguage = LocalizationManager.currentLanguage
+): String? {
+    val cleanTitle = rewardTitle?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val emoji = rewardEmoji?.trim()?.takeIf { it.isNotBlank() } ?: "🏆"
+    return "$emoji $cleanTitle"
+}
+
+fun ChallengeDto.localizedCoopRuleSummary(
+    language: AppLanguage = LocalizationManager.currentLanguage
+): String {
+    val g = coopGoalTypeEnum
+    val formatted = formatChallengeNumber(coopTargetValue)
+    return trEn(
+        "Ortak Hedef: $formatted ${g.localizedUnit(language)} • ${localizedDurationLabel(language)}",
+        "Team Goal: $formatted ${g.localizedUnit(language)} • ${localizedDurationLabel(language)}",
+        language
+    )
+}
+
 val ChallengeDto.statusEnum: ChallengeStatus
     get() = ChallengeStatus.fromWire(status)
 
@@ -271,6 +435,16 @@ fun ChallengeDto.localizedTitle(
         defaultEnChallengeTitleRegex.matches(trimmed)
     if (!isDefaultAutoTitle) return title
 
+    if (isCoop) {
+        val g = coopGoalTypeEnum
+        val formatted = formatChallengeNumber(coopTargetValue)
+        return trEn(
+            "Birlikte $formatted ${g.localizedUnit(language)}",
+            "Together $formatted ${g.localizedUnit(language)}",
+            language
+        )
+    }
+
     return when (typeEnum) {
         ChallengeType.WORKOUT_DAYS -> trEn(
             "Haftada $targetDaysPerWeek Gün Spor ($minWorkoutMinutes dk)",
@@ -288,6 +462,9 @@ fun ChallengeDto.localizedTitle(
 fun ChallengeDto.localizedRuleSummary(
     language: AppLanguage = LocalizationManager.currentLanguage
 ): String {
+    if (isCoop) {
+        return localizedCoopRuleSummary(language)
+    }
     return when (typeEnum) {
         ChallengeType.WORKOUT_DAYS -> trEn(
             "Haftada $targetDaysPerWeek gün • Min $minWorkoutMinutes dk spor",

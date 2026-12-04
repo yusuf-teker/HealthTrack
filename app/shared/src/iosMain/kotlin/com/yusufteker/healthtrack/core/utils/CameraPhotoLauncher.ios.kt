@@ -73,6 +73,29 @@ class IosCameraPhotoLauncher : CameraPhotoLauncher {
         }
     }
 
+    private fun runVisionBarcode(jpegData: NSData): String? {
+        return try {
+            var detectedCode: String? = null
+            val request = VNDetectBarcodesRequest { req, err ->
+                if (err != null || req == null) return@VNDetectBarcodesRequest
+                val observations = req.results as? List<*> ?: return@VNDetectBarcodesRequest
+                for (item in observations) {
+                    val obs = item as? VNBarcodeObservation ?: continue
+                    val digits = obs.payloadStringValue?.trim()?.filter(Char::isDigit)
+                    if (!digits.isNullOrBlank() && digits.length >= 8) {
+                        detectedCode = digits
+                        break
+                    }
+                }
+            }
+            val handler = VNImageRequestHandler(data = jpegData, options = emptyMap<Any?, Any>())
+            handler.performRequests(listOf(request), null)
+            detectedCode
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun runVisionOcr(jpegData: NSData): String? {
         return try {
             var recognizedLines = mutableListOf<String>()
@@ -114,11 +137,13 @@ class IosCameraPhotoLauncher : CameraPhotoLauncher {
                     null
                 }
             }
-            val extractedText = runVisionOcr(jpegData)
+            val detectedBarcode = if (!isCropped) runVisionBarcode(jpegData) else null
+            val extractedText = if (detectedBarcode == null) runVisionOcr(jpegData) else null
             val result = CapturedPhoto(
                 imageBitmap = imageBitmap,
                 base64 = base64,
                 extractedText = extractedText,
+                detectedBarcode = detectedBarcode,
                 isCropped = isCropped
             )
             lastCapturedPhoto = result

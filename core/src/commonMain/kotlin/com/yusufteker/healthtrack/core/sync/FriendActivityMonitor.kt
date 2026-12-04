@@ -39,6 +39,14 @@ class FriendActivityMonitor(
     val hasUnreadNotifications: StateFlow<Boolean> = _hasUnreadNotifications.asStateFlow()
     private val checkMutex = Mutex()
     private var lastCheckMs: Long = 0L
+    private val recentPushWorkoutActorMs = mutableMapOf<Int, Long>()
+    private val recentBannerKeys = mutableMapOf<String, Long>()
+
+    private fun recordPushReceived(event: FriendNotificationEvent, nowMs: Long = currentTimeMillis()) {
+        if ((event.type == FriendActivityType.WORKOUT || event.type == FriendActivityType.CHALLENGE_UPDATE) && event.actorUserId > 0) {
+            recentPushWorkoutActorMs[event.actorUserId] = nowMs
+        }
+    }
 
     /**
      * Collects live push events emitted by Android FCM / iOS Notification bridges while the app is open.
@@ -55,6 +63,7 @@ class FriendActivityMonitor(
                 _pendingFollowRequestsCount.value = maxOf(_pendingFollowRequestsCount.value, 1)
             }
             if (!isSupportedNotification(event)) return@collect
+            recordPushReceived(event)
             if (tokenStorage.isLoggedIn()) {
                 enqueueForImmediateDisplay(event)
             } else {
@@ -78,6 +87,8 @@ class FriendActivityMonitor(
             .filter { it.type != FriendActivityType.WORKOUT || tokenStorage.isFriendWorkoutTrackingEnabled(it.actorUserId) }
         if (eligible.isNotEmpty()) {
             markHasUnreadNotification()
+            val nowMs = currentTimeMillis()
+            eligible.forEach { recordPushReceived(it, nowMs) }
             if (eligible.any { it.type == FriendActivityType.FOLLOW_REQUEST }) {
                 _pendingFollowRequestsCount.value = maxOf(_pendingFollowRequestsCount.value, 1)
             }
@@ -108,6 +119,8 @@ class FriendActivityMonitor(
             .toSet()
 
         val nowMs = currentTimeMillis()
+        recentPushWorkoutActorMs.entries.removeAll { nowMs - it.value > PUSH_ACTOR_SUPPRESSION_MS }
+        val recentlyPushedWorkoutActorIds = flushedWorkoutActorIds + recentPushWorkoutActorMs.keys
         if (!force && lastCheckMs > 0L && nowMs - lastCheckMs < minIntervalMs) {
             return@withLock emptyList()
         }
@@ -155,7 +168,7 @@ class FriendActivityMonitor(
                 dateIso = todayIso,
                 nowMs = nowMs,
                 mutedUserIds = mutedIds
-            ).filter { it.actorUserId !in flushedWorkoutActorIds }
+            ).filter { it.actorUserId !in recentlyPushedWorkoutActorIds }
             generatedEvents.addAll(detected)
 
             val updatedBaseline = currentFriends.map { entry ->
@@ -186,6 +199,17 @@ class FriendActivityMonitor(
         val current = _currentBanner.value
         val existingQueue = _queue.value
         if (current?.id == event.id || existingQueue.any { it.id == event.id }) return
+
+        val nowMs = currentTimeMillis()
+        recentBannerKeys.entries.removeAll { nowMs - it.value > BANNER_DEDUP_WINDOW_MS }
+        if (event.actorUserId > 0) {
+            val actorKey = "${event.type.name}:${event.actorUserId}"
+            val prevAt = recentBannerKeys[actorKey]
+            if (prevAt != null && nowMs - prevAt < BANNER_DEDUP_WINDOW_MS) {
+                return
+            }
+            recentBannerKeys[actorKey] = nowMs
+        }
 
         markHasUnreadNotification()
         if (current == null) {
@@ -231,10 +255,14 @@ class FriendActivityMonitor(
         _pendingFollowRequestsCount.value = 0
         _hasUnreadNotifications.value = false
         tokenStorage.setHasUnreadNotificationBadge(false)
+        recentPushWorkoutActorMs.clear()
+        recentBannerKeys.clear()
         lastCheckMs = 0L
     }
 
     companion object {
+        private const val PUSH_ACTOR_SUPPRESSION_MS = 15L * 60L * 1000L
+        private const val BANNER_DEDUP_WINDOW_MS = 60_000L
         fun isSupportedNotification(event: FriendNotificationEvent): Boolean {
             return event.type == FriendActivityType.WORKOUT ||
                 event.type == FriendActivityType.FOLLOW_REQUEST ||

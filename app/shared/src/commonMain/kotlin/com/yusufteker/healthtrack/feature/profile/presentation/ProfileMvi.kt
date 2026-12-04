@@ -9,6 +9,8 @@ import com.yusufteker.healthtrack.core.model.FollowRequestItemDto
 import com.yusufteker.healthtrack.core.model.FriendHealthProfileDto
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.RestModeConfig
+import com.yusufteker.healthtrack.core.model.RestModeReason
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
 import com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency
 import com.yusufteker.healthtrack.core.model.calculateProteinTarget
@@ -74,6 +76,9 @@ data class ProfileState(
     val isLoadingFriendProfile: Boolean = false,
     val friendProfileError: String? = null,
     val lastDeviceSyncSummary: String? = null,
+    val restModeConfig: RestModeConfig = RestModeConfig(),
+    val excludedIngredients: Set<String> = emptySet(),
+    val favoriteIngredients: Set<String> = emptySet(),
     val infoMessage: String? = null,
     val errorMessage: String? = null
 ) {
@@ -148,6 +153,16 @@ sealed interface ProfileIntent {
     data class OnSelectFriendProfile(val user: FriendUserDto?) : ProfileIntent
     data class OnAcceptFollowRequest(val requestId: Int) : ProfileIntent
     data class OnRejectFollowRequest(val requestId: Int) : ProfileIntent
+    data class OnActivateRestMode(
+        val reason: RestModeReason,
+        val durationDays: Int?,
+        val muteReminders: Boolean
+    ) : ProfileIntent
+    data object OnDisableRestMode : ProfileIntent
+    data class OnToggleExcludedIngredient(val keyOrText: String) : ProfileIntent
+    data class OnAddCustomExcludedIngredient(val rawText: String) : ProfileIntent
+    data class OnToggleFavoriteIngredient(val keyOrText: String) : ProfileIntent
+    data class OnAddCustomFavoriteIngredient(val rawText: String) : ProfileIntent
     data object OnDismissInfoMessage : ProfileIntent
     data object OnDismissErrorMessage : ProfileIntent
 }

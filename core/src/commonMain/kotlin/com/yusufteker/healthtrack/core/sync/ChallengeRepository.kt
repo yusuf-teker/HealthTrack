@@ -1,5 +1,6 @@
 package com.yusufteker.healthtrack.core.sync
 
+import com.yusufteker.healthtrack.core.model.ChallengeDto
 import com.yusufteker.healthtrack.core.model.ChallengesOverviewResponseDto
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
@@ -64,6 +65,14 @@ class ChallengeRepository(
             }
         _isLoading.value = false
         result
+    }
+
+    suspend fun claimReward(challengeId: String): Result<ChallengeDto> {
+        val res = apiClient.claimChallengeReward(challengeId)
+        if (res.isSuccess) {
+            refresh(force = true)
+        }
+        return res
     }
 
     fun clear() {

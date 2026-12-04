@@ -276,7 +276,9 @@ data class FoodItem(
     val fatG: Double = 0.0,
     val fiberG: Double = 0.0,
     val micronutrients: List<Micronutrient> = emptyList(),
-    val iconKey: String? = null
+    val iconKey: String? = null,
+    val mealSlot: MealSlotType? = null,
+    val loggedAt: Long? = null
 )
 
 @Serializable

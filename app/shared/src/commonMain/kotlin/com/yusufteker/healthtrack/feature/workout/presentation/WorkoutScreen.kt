@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -61,6 +62,7 @@ import com.yusufteker.healthtrack.core.model.HealthPlatformStatus
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.model.displayTitle
+import com.yusufteker.healthtrack.core.sync.BioTelemetryScoreEngine
 import com.yusufteker.healthtrack.core.utils.formatDayMonthYear
 import com.yusufteker.healthtrack.core.utils.formatDisplayDateTr
 import com.yusufteker.healthtrack.core.utils.getTodayIso
@@ -79,6 +81,7 @@ import com.yusufteker.healthtrack.ui.components.HealthToastHost
 import com.yusufteker.healthtrack.ui.components.ShimmeringAiButton
 import com.yusufteker.healthtrack.ui.components.SportIcons
 import com.yusufteker.healthtrack.ui.components.SpotlightTargetId
+import com.yusufteker.healthtrack.ui.components.StrainDetailSheet
 import com.yusufteker.healthtrack.ui.components.ToastType
 import com.yusufteker.healthtrack.ui.components.accentColor
 import com.yusufteker.healthtrack.ui.components.bounceClick
@@ -87,6 +90,7 @@ import com.yusufteker.healthtrack.ui.components.keepVisibleAboveIme
 import com.yusufteker.healthtrack.ui.components.rememberKeyboardDismisser
 import com.yusufteker.healthtrack.ui.components.iconVector
 import com.yusufteker.healthtrack.ui.components.spotlightTarget
+import com.yusufteker.healthtrack.ui.components.strainAccentColor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -103,6 +107,7 @@ fun WorkoutScreen(
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     var showManualFields by remember { mutableStateOf(false) }
+    var showStrainSheet by remember { mutableStateOf(false) }
     var workoutPendingDelete by remember { mutableStateOf<WorkoutLog?>(null) }
     var rawTextInput by remember { mutableStateOf(state.rawText) }
     var manualCaloriesInput by remember { mutableStateOf(state.manualCalories) }
@@ -225,9 +230,18 @@ fun WorkoutScreen(
                 markedDates = markedWorkoutDates
             )
 
+            val strainScore = remember(state.totalCaloriesBurned, state.totalDurationMinutes) {
+                BioTelemetryScoreEngine.calculateStrainScore(
+                    burnedCalories = state.totalCaloriesBurned,
+                    workoutDurationMinutes = state.totalDurationMinutes
+                )
+            }
+
             // ── Radial Strain & Calorie Burn Gauge (Hero Card) ──
             WorkoutStrainHeroCard(
                 state = state,
+                strainScore = strainScore,
+                onStrainClick = { showStrainSheet = true },
                 onOpenReminderSettings = { onIntent(WorkoutIntent.OnSetReminderDialogOpen(true)) },
                 modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_HERO_GAUGE)
             )
@@ -297,7 +311,7 @@ fun WorkoutScreen(
                             )
                         }
                         Text(
-                            text = str("Egzersiz Ekle (AI)", "Add Workout (AI)"),
+                            text = str("Egzersiz Ekle", "Add Workout"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -802,6 +816,19 @@ fun WorkoutScreen(
         type = ToastType.SUCCESS,
         onDismiss = { onIntent(WorkoutIntent.OnDismissInfoMessage) }
     )
+
+    if (showStrainSheet) {
+        val currentStrainScore = BioTelemetryScoreEngine.calculateStrainScore(
+            burnedCalories = state.totalCaloriesBurned,
+            workoutDurationMinutes = state.totalDurationMinutes
+        )
+        StrainDetailSheet(
+            strainScore = currentStrainScore,
+            burnedCalories = state.totalCaloriesBurned,
+            workoutDurationMinutes = state.totalDurationMinutes,
+            onDismiss = { showStrainSheet = false }
+        )
+    }
 }
 }
 
@@ -811,6 +838,8 @@ fun WorkoutScreen(
 @Composable
 private fun WorkoutStrainHeroCard(
     state: WorkoutState,
+    strainScore: Int,
+    onStrainClick: () -> Unit,
     onOpenReminderSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -830,8 +859,8 @@ private fun WorkoutStrainHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Header Row
             Row(
@@ -912,40 +941,66 @@ private fun WorkoutStrainHeroCard(
                     }
 
                     val isGoalReached = state.targetCalories > 0 && state.totalCaloriesBurned >= state.targetCalories
-                    val goalPillBg = if (isGoalReached) {
-                        HealthColors.Primary.copy(alpha = 0.22f)
-                    } else {
-                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.2f)
-                    }
-                    val goalPillTextColor = if (isGoalReached) {
-                        if (isDark) Color(0xFF34D399) else HealthColors.Primary
-                    } else {
-                        MaterialTheme.colorScheme.tertiary
+                    val pillAccentColor = when {
+                        isGoalReached || progress >= 1.0f -> if (isDark) Color(0xFF34B88A) else Color(0xFF16A374)
+                        progress >= 0.70f -> if (isDark) Color(0xFF38A9DB) else Color(0xFF0284C7)
+                        progress >= 0.35f -> if (isDark) Color(0xFFE5A43B) else Color(0xFFD97706)
+                        else -> if (isDark) Color(0xFFE06262) else Color(0xFFDC2626)
                     }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(goalPillBg)
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .background(pillAccentColor.copy(alpha = 0.18f))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
-                        Text(
-                            text = if (isGoalReached) {
-                                str("✓ HEDEF DOLDU ($percentage%)", "✓ GOAL HIT ($percentage%)")
-                            } else {
-                                str("%$percentage Hedef", "$percentage% Goal")
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = goalPillTextColor
-                        )
+                        if (isGoalReached) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = pillAccentColor,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = str("Hedef", "Goal"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pillAccentColor,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = str("%$percentage", "$percentage%"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = pillAccentColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Glowing Radial Progress Ring
+            // Progress-driven semantic ring palette: low = red/coral, mid = amber, near = teal, goal = vibrant emerald
             val isGoalReached = state.targetCalories > 0 && state.totalCaloriesBurned >= state.targetCalories
+            val tierAccentColor = when {
+                isGoalReached || progress >= 1.0f -> if (isDark) Color(0xFF34B88A) else Color(0xFF16A374)
+                progress >= 0.70f -> if (isDark) Color(0xFF38A9DB) else Color(0xFF0284C7)
+                progress >= 0.35f -> if (isDark) Color(0xFFE5A43B) else Color(0xFFD97706)
+                else -> if (isDark) Color(0xFFE06262) else Color(0xFFDC2626)
+            }
+            val tierSecondaryColor = when {
+                isGoalReached || progress >= 1.0f -> Color(0xFF1E9E75)
+                progress >= 0.70f -> Color(0xFF5ABBE8)
+                progress >= 0.35f -> Color(0xFFE8BA55)
+                else -> Color(0xFFE8844A)
+            }
             val goalPulse = if (isGoalReached) {
                 val transition = rememberInfiniteTransition(label = "workout_goal_ring")
                 val scale by transition.animateFloat(
@@ -962,221 +1017,268 @@ private fun WorkoutStrainHeroCard(
                 1f
             }
 
-            Box(
-                modifier = Modifier.size(196.dp),
-                contentAlignment = Alignment.Center
+            // ── Compact Side-by-Side Hero: Burned Ring (Left) + Stacked Metrics (Right) ──
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (isGoalReached) {
-                    Box(
-                        modifier = Modifier
-                            .size(192.dp)
-                            .graphicsLayer {
-                                scaleX = goalPulse
-                                scaleY = goalPulse
-                            }
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        HealthColors.PrimaryGlow.copy(alpha = 0.24f),
-                                        Color(0xFFFACC15).copy(alpha = 0.10f),
-                                        Color.Transparent
+                Box(
+                    modifier = Modifier.size(128.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isGoalReached) {
+                        Box(
+                            modifier = Modifier
+                                .size(124.dp)
+                                .graphicsLayer {
+                                    scaleX = goalPulse
+                                    scaleY = goalPulse
+                                }
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFF10B981).copy(alpha = 0.24f),
+                                            Color(0xFF34D399).copy(alpha = 0.08f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
-                            )
-                    )
-                }
-
-                val ringBackground = if (isDark) HealthColors.SurfaceContainerHighest.copy(alpha = 0.4f) else HealthColors.SurfaceVariantLight
-                val flameGradient = if (isGoalReached) {
-                    Brush.sweepGradient(
-                        listOf(
-                            Color(0xFFFACC15),
-                            HealthColors.PrimaryGlow,
-                            Color(0xFF06D6A0),
-                            Color(0xFFF97316),
-                            Color(0xFFFACC15)
                         )
-                    )
-                } else {
-                    Brush.sweepGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.tertiary,
-                            Color(0xFFFF7043),
-                            HealthColors.Primary,
-                            MaterialTheme.colorScheme.tertiary
-                        )
-                    )
-                }
+                    }
 
-                Canvas(modifier = Modifier.size(186.dp)) {
-                    val strokeWidth = 14.dp.toPx()
-                    val diameter = size.minDimension - strokeWidth
-                    val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
-                    val arcSize = Size(diameter, diameter)
-
-                    // Background Track
-                    drawArc(
-                        color = ringBackground,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    val ringBackground = if (isDark) HealthColors.SurfaceContainerHighest.copy(alpha = 0.4f) else HealthColors.SurfaceVariantLight
+                    val progressBrush = Brush.linearGradient(
+                        colors = listOf(tierSecondaryColor, tierAccentColor)
                     )
 
-                    // Active Burn Arc
-                    if (animatedProgress > 0f) {
+                    Canvas(modifier = Modifier.size(122.dp)) {
+                        val strokeWidth = 9.dp.toPx()
+                        val diameter = size.minDimension - strokeWidth
+                        val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+                        val arcSize = Size(diameter, diameter)
+
                         drawArc(
-                            brush = flameGradient,
+                            color = ringBackground,
                             startAngle = -90f,
-                            sweepAngle = animatedProgress * 360f,
+                            sweepAngle = 360f,
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
                             style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                         )
-                    }
-                }
 
-                // Centered Telemetry
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = if (isGoalReached) str("HEDEF TAMAMLANDI", "GOAL CRUSHED") else str("YAKILAN", "BURNED"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = if (isGoalReached) {
-                            if (isDark) Color(0xFF34D399) else HealthColors.Primary
-                        } else {
-                            MaterialTheme.colorScheme.tertiary
-                        },
-                        letterSpacing = 1.sp
-                    )
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "${state.totalCaloriesBurned}",
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "/ ${state.targetCalories}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                    }
-                    Text(
-                        text = if (isGoalReached) {
-                            str("🔥 Harika enerji!", "🔥 Unstoppable!")
-                        } else {
-                            str("kcal hedefi", "kcal goal")
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isGoalReached) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isGoalReached) {
-                            if (isDark) Color(0xFFFDE047) else Color(0xFFD97706)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        if (animatedProgress > 0f) {
+                            drawArc(
+                                brush = progressBrush,
+                                startAngle = -90f,
+                                sweepAngle = animatedProgress * 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
                         }
-                    )
-                }
-            }
+                    }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Quick Metrics Ribbon (3 Columns: Active Time, Net Intake, Burned)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isDark) HealthColors.SurfaceContainerLowest.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Active Time
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = str("AKTİF SÜRE", "ACTIVE TIME"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = str("${state.totalDurationMinutes} dk", "${state.totalDurationMinutes} min"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = str("hedef ${state.targetDurationMinutes} dk", "goal ${state.targetDurationMinutes} min"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (isGoalReached) str("HEDEF TAMAM", "GOAL HIT") else str("YAKILAN", "BURNED"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = tierAccentColor,
+                            letterSpacing = 0.6.sp
+                        )
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "${state.totalCaloriesBurned}",
+                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp),
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "kcal",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 3.dp)
+                            )
+                        }
+                        Text(
+                            text = "/ ${state.targetCalories} kcal",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .width(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                )
+                // Right Column: Active Time · Net Calories · Efor Skoru
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    val trackBg = if (isDark) Color.White.copy(alpha = 0.08f) else HealthColors.SurfaceVariantLight
+                    val durationProgress = if (state.targetDurationMinutes > 0) {
+                        (state.totalDurationMinutes.toFloat() / state.targetDurationMinutes).coerceIn(0f, 1f)
+                    } else 0f
+                    val animatedDurationProgress by animateFloatAsState(
+                        targetValue = durationProgress,
+                        animationSpec = tween(durationMillis = 600)
+                    )
 
-                // Net Calorie
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = str("NET KALORİ", "NET CALORIES"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${state.netCalories} kcal",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (state.netCalories <= 0) HealthColors.Primary else MaterialTheme.colorScheme.tertiary
-                    )
-                    Text(
-                        text = str("alınan − yakılan", "intake − burned"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
+                    // 1. Active Time with Progress Bar
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(HealthColors.Primary)
+                                )
+                                Text(
+                                    text = str("Aktif Süre", "Active Time"),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Text(
+                                text = str("${state.totalDurationMinutes}/${state.targetDurationMinutes} dk", "${state.totalDurationMinutes}/${state.targetDurationMinutes}m"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(trackBg)
+                        ) {
+                            if (animatedDurationProgress > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(animatedDurationProgress)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(HealthColors.Primary)
+                                )
+                            }
+                        }
+                    }
 
-                Box(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .width(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                )
+                    // 2. Net Calories (Intake - Burned)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isDark) Color.White.copy(alpha = 0.04f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = str("Net Kalori", "Net Calories"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = str("alınan − yakılan", "intake − burned"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = "${state.netCalories} kcal",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                            fontWeight = FontWeight.Black,
+                            color = if (state.netCalories <= 0) HealthColors.Primary else MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
 
-                // Total Burned
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = str("TOPLAM YAKILAN", "TOTAL BURNED"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    // 3. Tappable Efor Skoru (Strain 0-100)
+                    val strainColor = strainAccentColor(strainScore)
+                    val animatedStrainProgress by animateFloatAsState(
+                        targetValue = (strainScore / 100f).coerceIn(0f, 1f),
+                        animationSpec = tween(durationMillis = 600)
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (state.totalCaloriesBurned > 0) "-${state.totalCaloriesBurned}" else "0",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                    Text(
-                        text = "kcal",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isDark) Color.White.copy(alpha = 0.04f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .clickable { onStrainClick() }
+                            .bounceClick()
+                            .padding(horizontal = 9.dp, vertical = 7.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(strainColor)
+                                )
+                                Text(
+                                    text = str("Efor Skoru", "Strain Score"),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Text(
+                                text = "$strainScore/100 ›",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                fontWeight = FontWeight.Black,
+                                color = strainColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(trackBg)
+                        ) {
+                            if (animatedStrainProgress > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(animatedStrainProgress)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(strainColor)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

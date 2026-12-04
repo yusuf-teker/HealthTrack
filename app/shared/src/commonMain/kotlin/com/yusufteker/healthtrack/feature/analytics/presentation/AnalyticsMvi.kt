@@ -4,6 +4,8 @@ import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.AnalysisPeriodType
 import com.yusufteker.healthtrack.core.model.HealthAiReport
+import com.yusufteker.healthtrack.core.sync.AdaptiveTdeeResult
+import com.yusufteker.healthtrack.core.sync.CrossDomainCorrelation
 import com.yusufteker.healthtrack.core.utils.formatDisplayDateTr
 import com.yusufteker.healthtrack.core.utils.formatWeekRangeTr
 import com.yusufteker.healthtrack.core.utils.getTodayIso
@@ -64,6 +66,8 @@ data class AnalyticsState(
     val previewLoggedDays: Int = 0,
     val weeklyDailyBars: List<AnalyticsDayBar> = emptyList(),
     val deterministicInsights: List<AnalyticsInstantInsight> = emptyList(),
+    val adaptiveTdee: AdaptiveTdeeResult? = null,
+    val crossDomainCorrelations: List<CrossDomainCorrelation> = emptyList(),
     val infoMessage: String? = null,
     val errorMessage: String? = null
 ) {
@@ -97,6 +101,7 @@ sealed interface AnalyticsIntent {
     data object OnDismissInfoMessage : AnalyticsIntent
     data object OnDismissErrorMessage : AnalyticsIntent
     data class OnShowInfoMessage(val message: String) : AnalyticsIntent
+    data class OnApplyAdaptiveCalorieTarget(val newCalories: Int) : AnalyticsIntent
 }
 
 sealed interface AnalyticsEffect {

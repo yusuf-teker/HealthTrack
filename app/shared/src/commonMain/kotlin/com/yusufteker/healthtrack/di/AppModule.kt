@@ -30,7 +30,7 @@ val featureModule = module {
     viewModel { FoodViewModel(get(), get(), get(), get(), get()) }
     viewModel { WorkoutViewModel(get(), get(), get(), get(), get()) }
     viewModel { WeightViewModel(get(), get(), get(), get()) }
-    viewModel { AnalyticsViewModel(get(), get(), get<HealthReportAiGenerator>()) }
+    viewModel { AnalyticsViewModel(get(), get(), get<HealthReportAiGenerator>(), get<SyncEngine>()) }
     viewModel {
         ProfileViewModel(
             get<HealthDatabase>(),

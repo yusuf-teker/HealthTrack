@@ -450,14 +450,19 @@ private fun AppContent(
                         force = force
                     )
                 }
-                newlyDetected.forEach { event ->
-                    dailyReminderNotifier.sendFriendActivityNotification(
-                        id = event.id,
-                        title = event.localizedTitle(currentLanguage),
-                        body = event.localizedMessage(currentLanguage),
-                        targetTab = "LEADERBOARD"
-                    )
-                }
+                // Backend FCM/HMS/APNs already sends OS notifications for friend workouts;
+                // only fire local OS notifications for non-workout events (e.g. follow requests)
+                // so polling on app resume never creates a duplicate workout notification.
+                newlyDetected
+                    .filter { it.type != com.yusufteker.healthtrack.core.model.FriendActivityType.WORKOUT }
+                    .forEach { event ->
+                        dailyReminderNotifier.sendFriendActivityNotification(
+                            id = event.id,
+                            title = event.localizedTitle(currentLanguage),
+                            body = event.localizedMessage(currentLanguage),
+                            targetTab = "LEADERBOARD"
+                        )
+                    }
             }
 
             // On app launch / active session, immediately check friend updates & pending pushes

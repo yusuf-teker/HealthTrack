@@ -18,19 +18,23 @@ enum class AppThemeColor(
     val onPrimary: Color,
     val primaryContainer: Color,
     val onPrimaryContainer: Color,
+    val lightPrimaryContainer: Color,
+    val lightOnPrimaryContainer: Color,
     val gradient: List<Color>
 ) {
     TEAL(
         id = "teal",
         titleTr = "Bio Turkuaz",
         titleEn = "Bio Teal",
-        primary = Color(0xFF06D6A0),
-        primaryGlow = Color(0xFF47F3BB),
-        primaryVariant = Color(0xFF27E0A9),
-        onPrimary = Color(0xFF003827),
-        primaryContainer = Color(0xFF00573F),
-        onPrimaryContainer = Color(0xFF54FDC4),
-        gradient = listOf(Color(0xFF47F3BB), Color(0xFF06D6A0))
+        primary = Color(0xFF14B8A6),
+        primaryGlow = Color(0xFF2DD4BF),
+        primaryVariant = Color(0xFF0D9488),
+        onPrimary = Color(0xFF042F2E),
+        primaryContainer = Color(0xFF115E59),
+        onPrimaryContainer = Color(0xFF99F6E4),
+        lightPrimaryContainer = Color(0xFFCCFBF1),
+        lightOnPrimaryContainer = Color(0xFF115E59),
+        gradient = listOf(Color(0xFF2DD4BF), Color(0xFF0D9488))
     ),
     OCEAN(
         id = "ocean",
@@ -42,43 +46,51 @@ enum class AppThemeColor(
         onPrimary = Color.White,
         primaryContainer = Color(0xFF0C4A6E),
         onPrimaryContainer = Color(0xFFBAE6FD),
+        lightPrimaryContainer = Color(0xFFE0F2FE),
+        lightOnPrimaryContainer = Color(0xFF0C4A6E),
         gradient = listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
     ),
     PURPLE(
         id = "purple",
         titleTr = "Asil Mor",
         titleEn = "Royal Purple",
-        primary = Color(0xFF9333EA),
-        primaryGlow = Color(0xFFC084FC),
-        primaryVariant = Color(0xFF7E22CE),
+        primary = Color(0xFF8B5CF6),
+        primaryGlow = Color(0xFFA78BFA),
+        primaryVariant = Color(0xFF7C3AED),
         onPrimary = Color.White,
-        primaryContainer = Color(0xFF581C87),
-        onPrimaryContainer = Color(0xFFF3E8FF),
-        gradient = listOf(Color(0xFFC084FC), Color(0xFF7E22CE))
+        primaryContainer = Color(0xFF4C1D95),
+        onPrimaryContainer = Color(0xFFEDE9FE),
+        lightPrimaryContainer = Color(0xFFEDE9FE),
+        lightOnPrimaryContainer = Color(0xFF4C1D95),
+        gradient = listOf(Color(0xFFA78BFA), Color(0xFF7C3AED))
     ),
     CORAL(
         id = "coral",
         titleTr = "Günbatımı Mercan",
         titleEn = "Sunset Coral",
-        primary = Color(0xFFEA580C),
-        primaryGlow = Color(0xFFFB923C),
+        primary = Color(0xFFE06635),
+        primaryGlow = Color(0xFFF08C62),
         primaryVariant = Color(0xFFC2410C),
         onPrimary = Color.White,
         primaryContainer = Color(0xFF7C2D12),
         onPrimaryContainer = Color(0xFFFFEDD5),
-        gradient = listOf(Color(0xFFFB923C), Color(0xFFEA580C))
+        lightPrimaryContainer = Color(0xFFFFEDD5),
+        lightOnPrimaryContainer = Color(0xFF7C2D12),
+        gradient = listOf(Color(0xFFF08C62), Color(0xFFE06635))
     ),
     EMERALD(
         id = "emerald",
         titleTr = "Doğal Zümrüt",
         titleEn = "Natural Emerald",
-        primary = Color(0xFF059669),
-        primaryGlow = Color(0xFF34D399),
+        primary = Color(0xFF10966B),
+        primaryGlow = Color(0xFF34B88A),
         primaryVariant = Color(0xFF047857),
         onPrimary = Color.White,
         primaryContainer = Color(0xFF064E3B),
         onPrimaryContainer = Color(0xFFD1FAE5),
-        gradient = listOf(Color(0xFF34D399), Color(0xFF047857))
+        lightPrimaryContainer = Color(0xFFD1FAE5),
+        lightOnPrimaryContainer = Color(0xFF064E3B),
+        gradient = listOf(Color(0xFF34B88A), Color(0xFF059669))
     );
 
     val title: String
@@ -96,7 +108,7 @@ enum class AppThemeColor(
 
 /**
  * Bio-Telemetry Luxury Wellness & Planora Health Color Palette.
- * Faithfully matches the Stitch Luxury Telemetry design system while keeping Planora harmony.
+ * Calibrated for calm eye comfort in both Dark and Light modes.
  */
 object HealthColors {
     var currentAccent: AppThemeColor = AppThemeColor.OCEAN
@@ -110,78 +122,82 @@ object HealthColors {
     val OnPrimaryContainer: Color get() = currentAccent.onPrimaryContainer
 
     // ── Secondary (Biometric Lavender / Protein) ──────────────
-    val Secondary = Color(0xFFD0BCFF)
-    val SecondaryVariant = Color(0xFF8B5CF6)
-    val SecondaryAccent = Color(0xFFC084FC)
-    val OnSecondary = Color(0xFF3C0091)
-    val SecondaryContainer = Color(0xFF571BC1)
-    val OnSecondaryContainer = Color(0xFFE9DDFF)
+    val Secondary = Color(0xFFC4B5FD)
+    val SecondaryVariant = Color(0xFF7C3AED)
+    val SecondaryAccent = Color(0xFF9F85F7)
+    val OnSecondary = Color(0xFF2E1065)
+    val SecondaryContainer = Color(0xFF4C1D95)
+    val OnSecondaryContainer = Color(0xFFEDE9FE)
+    val SecondaryLight = Color(0xFF6D28D9)
+    val OnSecondaryLight = Color(0xFFFFFFFF)
+    val SecondaryContainerLight = Color(0xFFEDE9FE)
+    val OnSecondaryContainerLight = Color(0xFF4C1D95)
 
     // ── Tertiary (Metabolic Coral / Workout Strain / Carbs) ───
-    val Tertiary = Color(0xFFFFA87A)
+    val Tertiary = Color(0xFFF29F74)
     val TertiaryLight = Color(0xFFC2410C)
-    val TertiaryVariant = Color(0xFFF97316)
+    val TertiaryVariant = Color(0xFFE06635)
     val TertiaryGlow = Color(0xFFFFCEB7)
     val OnTertiary = Color(0xFF552100)
     val OnTertiaryLight = Color(0xFFFFFFFF)
     val TertiaryContainer = Color(0xFF803500)
-    val TertiaryContainerLight = Color(0xFFFFDBCA)
+    val TertiaryContainerLight = Color(0xFFFFEDD5)
     val OnTertiaryContainer = Color(0xFFFFDBCA)
-    val OnTertiaryContainerLight = Color(0xFF331100)
+    val OnTertiaryContainerLight = Color(0xFF7C2D12)
 
-    // ── Semantic Nutrient Group Colors ───────────────────────
-    val NutrientProtein = Color(0xFFC084FC)   // Lavender / Purple
-    val NutrientCarbs = Color(0xFFFB923C)     // Coral / Orange
-    val NutrientLipids = Color(0xFFFDE047)    // Soft Gold / Amber
-    val NutrientFiber = Color(0xFF34D399)     // Emerald Mint
-    val NutrientVitC = Color(0xFF38BDF8)      // Cyan Sky
-    val NutrientVitD = Color(0xFF0284C7)      // Ocean Blue
-    val NutrientVitB12 = Color(0xFF818CF8)    // Indigo Violet
-    val NutrientIron = Color(0xFFF43F5E)      // Crimson Rose
+    // ── Semantic Nutrient Group Colors (Softened for Light & Dark readability) ──
+    val NutrientProtein = Color(0xFF9F85F7)   // Calm Lavender Violet
+    val NutrientCarbs = Color(0xFFE88B5A)     // Warm Muted Coral
+    val NutrientLipids = Color(0xFFD4A024)    // Warm Honey Gold
+    val NutrientFiber = Color(0xFF34B88A)     // Calm Sage Emerald
+    val NutrientVitC = Color(0xFF38A9DB)      // Calm Sky Blue
+    val NutrientVitD = Color(0xFF2B8CC4)      // Ocean Blue
+    val NutrientVitB12 = Color(0xFF7C83E6)    // Soft Indigo Violet
+    val NutrientIron = Color(0xFFDB5B72)      // Muted Rose Crimson
     val NutrientCalcium = Color(0xFFA78BFA)   // Pastel Lilac
-    val NutrientMagnesium = Color(0xFF2DD4BF) // Deep Teal
+    val NutrientMagnesium = Color(0xFF2CB5A6) // Calm Deep Teal
 
     // ── Light Surfaces & Backgrounds ─────────────────────────
-    val BackgroundLight = Color(0xFFF8F9FE)
-    val OnBackgroundLight = Color(0xFF111318)
+    val BackgroundLight = Color(0xFFF5F7FA)
+    val OnBackgroundLight = Color(0xFF131722)
     val SurfaceLight = Color(0xFFFFFFFF)
-    val OnSurfaceLight = Color(0xFF111318)
-    val SurfaceVariantLight = Color(0xFFF0F0F8)
-    val OnSurfaceVariantLight = Color(0xFF55605A)
-    val OutlineLight = Color(0xFFD4D4DE)
-    val OutlineVariantLight = Color(0xFFE8E8F0)
+    val OnSurfaceLight = Color(0xFF131722)
+    val SurfaceVariantLight = Color(0xFFEBEEF5)
+    val OnSurfaceVariantLight = Color(0xFF525A6A)
+    val OutlineLight = Color(0xFFCBD2DF)
+    val OutlineVariantLight = Color(0xFFE2E6EF)
 
-    // ── Dark Surfaces (Smoked Obsidian & Deep Slate) ─────────
-    val BackgroundDark = Color(0xFF111318)             // Deep Obsidian Slate
-    val OnBackgroundDark = Color(0xFFE2E2E9)
-    val SurfaceDark = Color(0xFF111318)
-    val OnSurfaceDark = Color(0xFFE2E2E9)
-    val SurfaceContainerLowest = Color(0xFF0C0E13)
-    val SurfaceContainerLow = Color(0xFF1A1B21)
-    val SurfaceContainer = Color(0xFF1E1F25)          // Card Base
-    val SurfaceContainerHigh = Color(0xFF282A2F)
-    val SurfaceContainerHighest = Color(0xFF33353A)
-    val OnSurfaceVariantDark = Color(0xFFBACAC1)       // Muted Sage Gray
-    val OutlineDark = Color(0xFF3B4A43)
-    val OutlineVariantDark = Color(0xFF232B27)
+    // ── Dark Surfaces (Smoked Obsidian & Neutral Slate) ──────
+    val BackgroundDark = Color(0xFF0F1117)             // Deep Neutral Obsidian
+    val OnBackgroundDark = Color(0xFFE6E8EE)
+    val SurfaceDark = Color(0xFF0F1117)
+    val OnSurfaceDark = Color(0xFFE6E8EE)
+    val SurfaceContainerLowest = Color(0xFF0B0D12)
+    val SurfaceContainerLow = Color(0xFF151820)
+    val SurfaceContainer = Color(0xFF1A1E27)          // Card Base
+    val SurfaceContainerHigh = Color(0xFF232834)
+    val SurfaceContainerHighest = Color(0xFF2C3240)
+    val OnSurfaceVariantDark = Color(0xFF9CA3B2)       // Neutral Cool Gray
+    val OutlineDark = Color(0xFF343B4A)
+    val OutlineVariantDark = Color(0xFF232834)
 
     // ── Error ────────────────────────────────────────────────
-    val Error = Color(0xFFFFB4AB)
+    val Error = Color(0xFFF29B96)
     val OnError = Color(0xFF690005)
-    val ErrorContainer = Color(0xFF93000A)
+    val ErrorContainer = Color(0xFF8C1D1D)
     val OnErrorContainer = Color(0xFFFFDAD6)
-    val ErrorLight = Color(0xFFBA1A1A)
+    val ErrorLight = Color(0xFFDC2626)
     val OnErrorLight = Color(0xFFFFFFFF)
-    val ErrorContainerLight = Color(0xFFFFDAD6)
-    val OnErrorContainerLight = Color(0xFF410002)
+    val ErrorContainerLight = Color(0xFFFEE2E2)
+    val OnErrorContainerLight = Color(0xFF7F1D1D)
 
     // ── Gradients ────────────────────────────────────────────
-    val GradientTeal = listOf(Color(0xFF47F3BB), Color(0xFF06D6A0), Color(0xFF27E0A9))
+    val GradientTeal = listOf(Color(0xFF2DD4BF), Color(0xFF14B8A6), Color(0xFF0D9488))
     val GradientPrimary: List<Color> get() = currentAccent.gradient
-    val GradientProtein = listOf(Color(0xFF8B5CF6), Color(0xFFC084FC))
-    val GradientCarbs = listOf(Color(0xFFF97316), Color(0xFFFB923C))
-    val GradientLipids = listOf(Color(0xFFEAB308), Color(0xFFFDE047))
-    val GradientFiber = listOf(Color(0xFF10B981), Color(0xFF34D399))
-    val GradientCyan = listOf(Color(0xFF06B6D4), Color(0xFF38BDF8))
-    val GradientBurn = listOf(Color(0xFFFFA87A), Color(0xFF06D6A0), Color(0xFF47F3BB))
+    val GradientProtein = listOf(Color(0xFF8368E8), Color(0xFF9F85F7))
+    val GradientCarbs = listOf(Color(0xFFD97745), Color(0xFFE88B5A))
+    val GradientLipids = listOf(Color(0xFFC28E1C), Color(0xFFD4A024))
+    val GradientFiber = listOf(Color(0xFF1E9E75), Color(0xFF34B88A))
+    val GradientCyan = listOf(Color(0xFF2B8CC4), Color(0xFF38A9DB))
+    val GradientBurn = listOf(Color(0xFFF29F74), Color(0xFF14B8A6), Color(0xFF2DD4BF))
 }

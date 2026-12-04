@@ -12,11 +12,19 @@ import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.model.NutrientProgress
 import com.yusufteker.healthtrack.core.model.NutrientSynergyTip
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.RestModeConfig
+import com.yusufteker.healthtrack.core.model.RestModeReason
 import com.yusufteker.healthtrack.core.model.SmartMealSuggestion
 import com.yusufteker.healthtrack.core.model.WaterEntry
 import com.yusufteker.healthtrack.core.network.FoodAiResultDto
 import com.yusufteker.healthtrack.core.network.HealthAiQuotaDto
+import com.yusufteker.healthtrack.core.sync.EnergyBankSnapshot
+import com.yusufteker.healthtrack.core.sync.MealRoutineSuggestion
+import com.yusufteker.healthtrack.core.sync.NutritionScoreBreakdown
+import com.yusufteker.healthtrack.core.sync.SleepScoreResult
 import com.yusufteker.healthtrack.core.utils.ExternalAppLauncher
+import com.yusufteker.healthtrack.core.utils.MealSlotResolver
+import com.yusufteker.healthtrack.core.utils.getCurrentLocalHour
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 
 enum class SmartMealFilterType {
@@ -32,6 +40,12 @@ data class CalorieLimitWarning(
     val targetCalories: Int,
     val exceededByCalories: Int,
     val isToday: Boolean
+)
+
+data class RecentlyDeletedFoodItem(
+    val item: FoodItem,
+    val date: String,
+    val deletedAtMs: Long
 )
 
 data class FoodState(
@@ -69,10 +83,14 @@ data class FoodState(
     val customFoodAiPromptUsed: String = "",
     val customFoodAiError: String? = null,
 
-    // ── 2.A: Su & Hidrasyon Telemetrisi ──
+    // ── 2.A: Su & Hidrasyon + Bio-Telemetri (Bevel Paket 1) ──
     val burnedCalories: Int = 0,
+    val workoutDurationMinutes: Int = 0,
     val waterEntry: WaterEntry? = null,
     val dynamicWaterTargetMl: Int = 2500,
+    val nutritionScore: NutritionScoreBreakdown = NutritionScoreBreakdown.empty(),
+    val energyBank: EnergyBankSnapshot = EnergyBankSnapshot.empty(),
+    val sleepScore: SleepScoreResult? = null,
 
     // ── 1: Akıllı Öğün & "Ne Yesem?" Önerisi ──
     val isSmartMealSheetOpen: Boolean = false,
@@ -94,7 +112,7 @@ data class FoodState(
     // ── 2.D: Fotoğraftan / Barkoddan / Besin Etiketinden Ekleme ──
     val isPhotoScanSheetOpen: Boolean = false,
     val isPhotoScanAnalyzing: Boolean = false,
-    val photoScanTarget: FoodScanTarget = FoodScanTarget.DAILY_MEAL,
+    val photoScanTarget: FoodScanTarget = FoodScanTarget.INVENTORY,
 
     // ── Market Listesi & Planora Entegrasyonu ──
     val isGroceryListSheetOpen: Boolean = false,
@@ -113,22 +131,44 @@ data class FoodState(
     val aiQuota: HealthAiQuotaDto? = null,
     val hasCustomGeminiKey: Boolean = false,
     val isGuest: Boolean = false,
-    val calorieLimitWarning: CalorieLimitWarning? = null
+    val calorieLimitWarning: CalorieLimitWarning? = null,
+
+    // ── Akıllı UX: Non-blocking AI, Geri Al, Öğün Slotları & Rutin ──
+    val pendingAiQueryText: String? = null,
+    val recentlyDeletedItem: RecentlyDeletedFoodItem? = null,
+    val selectedMealSlot: MealSlotType = MealSlotResolver.inferMealSlotFromHour(getCurrentLocalHour()),
+    val routineSuggestion: MealRoutineSuggestion? = null,
+    val dismissedRoutineSlotKey: String? = null,
+    val yesterdayItemsBySlot: Map<MealSlotType, List<FoodItem>> = emptyMap(),
+
+    // ── Dinlenme Modu (yalnızca aktifken ince kapsül gösterilir) ──
+    val restModeConfig: RestModeConfig = RestModeConfig(),
+    val isRestModeSheetOpen: Boolean = false
 )
 
 enum class FoodScanTarget {
     DAILY_MEAL,    // Günlük Öğünüme Ekle
-    INVENTORY      // Envanterime (Özel Ürünlerime) Ekle
+    INVENTORY,     // Envanterime (Özel Ürünlerime) Ekle
+    MENU           // Restoran Menüsünden Kutu Kutu Seç
 }
 
 sealed interface FoodIntent {
     data class OnDateChanged(val newDate: String) : FoodIntent
     data class OnRawTextChanged(val text: String) : FoodIntent
     data object OnCalculateAiClicked : FoodIntent
+    data object OnCancelAiCalculation : FoodIntent
     data object OnDismissAiReview : FoodIntent
-    data object OnConfirmAiReview : FoodIntent
+    data class OnConfirmAiReview(val items: List<FoodItem>? = null) : FoodIntent
     data object OnSaveManualClicked : FoodIntent
     data class OnRemoveItem(val itemId: String) : FoodIntent
+    data object OnUndoRemoveItem : FoodIntent
+    data object OnDismissUndoRemove : FoodIntent
+    data class OnUpdateFoodItem(val itemId: String, val updatedItem: FoodItem) : FoodIntent
+    data class OnScaleFoodItem(val itemId: String, val multiplier: Double) : FoodIntent
+    data class OnSelectMealSlot(val slot: MealSlotType) : FoodIntent
+    data object OnApplyRoutineSuggestion : FoodIntent
+    data object OnDismissRoutineSuggestion : FoodIntent
+    data class OnRepeatYesterdayMealSlot(val slot: MealSlotType) : FoodIntent
     data object OnClearFoodLog : FoodIntent
     data class OnAddItem(
         val name: String,
@@ -139,7 +179,8 @@ sealed interface FoodIntent {
         val fatG: Double = 0.0,
         val fiberG: Double = 0.0,
         val micronutrients: List<Micronutrient> = emptyList(),
-        val iconKey: String? = null
+        val iconKey: String? = null,
+        val mealSlot: MealSlotType? = null
     ) : FoodIntent
     data class OnAddMultipleItems(
         val items: List<FoodItem>,
@@ -212,10 +253,17 @@ sealed interface FoodIntent {
     data class OnAnalyzePhotoOrLabel(
         val textOrPrompt: String,
         val imageBase64: String? = null,
-        val target: FoodScanTarget = FoodScanTarget.DAILY_MEAL
+        val target: FoodScanTarget = FoodScanTarget.INVENTORY,
+        val customName: String? = null
+    ) : FoodIntent
+    data class OnLookupBarcode(
+        val barcode: String,
+        val target: FoodScanTarget = FoodScanTarget.INVENTORY,
+        val customName: String? = null
     ) : FoodIntent
     data class OnSaveAiItemsToInventory(val items: List<FoodItem>) : FoodIntent
     data class OnSaveSingleAiItemToInventory(val item: FoodItem) : FoodIntent
+    data object OnSwitchToMenuPicker : FoodIntent
 
     // ── Market Listesi & Planora Intent'leri ──
     data class OnOpenGroceryListSheet(val title: String, val items: List<String>) : FoodIntent
@@ -233,6 +281,17 @@ sealed interface FoodIntent {
     data class OnAddSuggestedMealSlot(val slot: MealSlotSuggestion) : FoodIntent
     data object OnAddEntireDailyMealPlan : FoodIntent
     data object OnDismissCalorieLimitWarning : FoodIntent
+    data object OnRefreshBioTelemetry : FoodIntent
+
+    // ── Dinlenme Modu Intent'leri ──
+    data object OnOpenRestModeSheet : FoodIntent
+    data object OnCloseRestModeSheet : FoodIntent
+    data class OnActivateRestMode(
+        val reason: RestModeReason,
+        val durationDays: Int?,
+        val muteReminders: Boolean
+    ) : FoodIntent
+    data object OnDisableRestMode : FoodIntent
 }
 
 sealed interface FoodEffect {

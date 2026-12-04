@@ -37,9 +37,13 @@ import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.HealthPlatformStatus
+import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
+import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.rememberDeviceHealthBridge
 import com.yusufteker.healthtrack.feature.food.presentation.components.EditGoalsDialog
+import com.yusufteker.healthtrack.feature.profile.presentation.components.MealPreferencesBottomSheet
+import com.yusufteker.healthtrack.feature.profile.presentation.components.RestModeBottomSheet
 import com.yusufteker.healthtrack.feature.weight.presentation.components.WeightReminderDialog
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutReminderDialog
 import com.yusufteker.healthtrack.theme.AppThemeColor
@@ -97,6 +101,8 @@ fun ProfileScreen(
     var showEditGoalsDialog by remember { mutableStateOf(false) }
     var showWorkoutReminderDialog by remember { mutableStateOf(false) }
     var showWeightReminderDialog by remember { mutableStateOf(false) }
+    var showRestModeSheet by remember { mutableStateOf(false) }
+    var showAllergiesSheet by remember { mutableStateOf(false) }
     var showDeviceGuideDialog by remember { mutableStateOf(false) }
     var guideInitialBrand by remember { mutableStateOf<DeviceSyncBrand?>(null) }
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -709,6 +715,168 @@ fun ProfileScreen(
                                     softWrap = false
                                 )
                             }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+
+                    // ── Dinlenme / Tatil Modu Satırı (Ana ekranı şişirmeden burada yönetilir) ──
+                    val restActive = state.restModeConfig.isActiveOn(getTodayIso())
+                    val restColor = Color(0xFF10B981)
+                    Surface(
+                        onClick = { showRestModeSheet = true },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (restActive) {
+                            restColor.copy(alpha = if (isDark) 0.16f else 0.11f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (restActive) restColor.copy(alpha = 0.45f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bounceClick()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(restColor.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Spa,
+                                        contentDescription = null,
+                                        tint = restColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = str("Dinlenme / Tatil Modu", "Rest / Vacation Mode"),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (restActive) {
+                                            state.restModeConfig.localizedStatusSummary(getTodayIso(), lang)
+                                        } else {
+                                            str(
+                                                "Tatil veya hastalıkta serini ve bildirimleri koru",
+                                                "Protect your streak & pause alerts while away"
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (restActive) restColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (restActive) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = str("Yönet", "Manage"),
+                                tint = if (restActive) restColor else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // ── Alerji & Yemediklerim Satırı ──
+                    val hasAllergens = state.excludedIngredients.isNotEmpty()
+                    val allergyColor = Color(0xFFEF4444)
+                    val allergenPreviewText = if (hasAllergens) {
+                        val labels = state.excludedIngredients.take(3).map { key ->
+                            MealPreferencesCatalog.localizedLabel(key, lang)
+                        }
+                        val extraCount = state.excludedIngredients.size - labels.size
+                        if (extraCount > 0) "${labels.joinToString(", ")} +$extraCount"
+                        else labels.joinToString(", ")
+                    } else {
+                        str(
+                            "Menü tarayıcı ve öğün önerilerinden hariç tutulur",
+                            "Excluded from menu scanner & meal suggestions"
+                        )
+                    }
+                    Surface(
+                        onClick = { showAllergiesSheet = true },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (hasAllergens) {
+                            allergyColor.copy(alpha = if (isDark) 0.14f else 0.08f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (hasAllergens) allergyColor.copy(alpha = 0.4f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bounceClick()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(allergyColor.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Block,
+                                        contentDescription = null,
+                                        tint = allergyColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = str("Alerji & Yemediklerim", "Allergies & Dislikes"),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = allergenPreviewText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (hasAllergens) allergyColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (hasAllergens) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = str("Düzenle", "Edit"),
+                                tint = if (hasAllergens) allergyColor else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -1855,6 +2023,33 @@ fun ProfileScreen(
                 onIntent(ProfileIntent.OnWorkoutReminderFrequencyChanged(it))
                 showWorkoutReminderDialog = false
             }
+        )
+    }
+
+    if (showRestModeSheet) {
+        RestModeBottomSheet(
+            config = state.restModeConfig,
+            onActivate = { reason, durationDays, muteReminders ->
+                onIntent(ProfileIntent.OnActivateRestMode(reason, durationDays, muteReminders))
+                showRestModeSheet = false
+            },
+            onDisable = {
+                onIntent(ProfileIntent.OnDisableRestMode)
+                showRestModeSheet = false
+            },
+            onDismiss = { showRestModeSheet = false }
+        )
+    }
+
+    if (showAllergiesSheet) {
+        MealPreferencesBottomSheet(
+            excludedIngredients = state.excludedIngredients,
+            favoriteIngredients = state.favoriteIngredients,
+            onToggleExcludedIngredient = { onIntent(ProfileIntent.OnToggleExcludedIngredient(it)) },
+            onAddCustomExcludedIngredient = { onIntent(ProfileIntent.OnAddCustomExcludedIngredient(it)) },
+            onToggleFavoriteIngredient = { onIntent(ProfileIntent.OnToggleFavoriteIngredient(it)) },
+            onAddCustomFavoriteIngredient = { onIntent(ProfileIntent.OnAddCustomFavoriteIngredient(it)) },
+            onDismiss = { showAllergiesSheet = false }
         )
     }
 

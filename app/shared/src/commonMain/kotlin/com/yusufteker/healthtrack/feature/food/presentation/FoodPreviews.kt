@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.yusufteker.healthtrack.core.model.CustomFoodIngredient
 import com.yusufteker.healthtrack.core.model.CustomFoodItem
 import com.yusufteker.healthtrack.core.model.DailyMealPlan
+import com.yusufteker.healthtrack.core.model.DeviceSleepRecord
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.MealSlotSuggestion
@@ -21,13 +22,18 @@ import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.model.NutrientProgress
 import com.yusufteker.healthtrack.core.model.NutrientSynergyTip
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.RestModeConfig
+import com.yusufteker.healthtrack.core.model.RestModeReason
 import com.yusufteker.healthtrack.core.model.SmartMealSuggestion
 import com.yusufteker.healthtrack.core.model.WaterEntry
 import com.yusufteker.healthtrack.core.network.FoodAiResultDto
+import com.yusufteker.healthtrack.core.sync.BioTelemetryScoreEngine
+import com.yusufteker.healthtrack.core.sync.MealRoutineSuggestion
 import com.yusufteker.healthtrack.feature.food.presentation.components.AddCustomFoodDialog
 import com.yusufteker.healthtrack.feature.food.presentation.components.DailyMealPlanBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.DailyMealSuggestionBanner
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodAiReviewBottomSheet
+import com.yusufteker.healthtrack.feature.food.presentation.components.FoodMenuPickerSheetContent
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodBentoRow
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodHydrationAndSmartMealRow
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodIconSelector
@@ -44,23 +50,25 @@ import com.yusufteker.healthtrack.core.i18n.AppLanguage
 private val sampleFoodItems = listOf(
     FoodItem(
         id = "1",
-        name = "Izgara Tavuk Göğsü",
-        formattedPortion = "200g",
-        calories = 330,
-        proteinG = 62.0,
-        carbsG = 0.0,
-        fatG = 7.2,
-        fiberG = 0.0
-    ),
-    FoodItem(
-        id = "2",
         name = "Yulaf Ezmesi & Muz",
         formattedPortion = "1 Kase (80g)",
         calories = 380,
         proteinG = 12.5,
         carbsG = 68.0,
         fatG = 6.0,
-        fiberG = 9.4
+        fiberG = 9.4,
+        mealSlot = MealSlotType.BREAKFAST
+    ),
+    FoodItem(
+        id = "2",
+        name = "Izgara Tavuk Göğsü",
+        formattedPortion = "200g",
+        calories = 330,
+        proteinG = 62.0,
+        carbsG = 0.0,
+        fatG = 7.2,
+        fiberG = 0.0,
+        mealSlot = MealSlotType.LUNCH
     ),
     FoodItem(
         id = "3",
@@ -70,7 +78,8 @@ private val sampleFoodItems = listOf(
         proteinG = 4.2,
         carbsG = 11.0,
         fatG = 14.5,
-        fiberG = 4.8
+        fiberG = 4.8,
+        mealSlot = MealSlotType.DINNER
     )
 )
 
@@ -81,6 +90,35 @@ private val sampleNutrientBars = listOf(
     NutrientProgress(key = "fiber", label = "Lif", current = 14.2, target = 30.0, unit = "g", colorHex = "#10b981"),
     NutrientProgress(key = "magnesium", label = "Magnezyum", current = 280.0, target = 400.0, unit = "mg", colorHex = "#8b5cf6"),
     NutrientProgress(key = "iron", label = "Demir", current = 11.5, target = 18.0, unit = "mg", colorHex = "#ec4899")
+)
+
+private val samplePreviewSleep = BioTelemetryScoreEngine.calculateSleepScore(
+    DeviceSleepRecord(
+        date = "2026-11-06",
+        totalSleepMinutes = 462,
+        deepMinutes = 86,
+        remMinutes = 104,
+        coreMinutes = 272,
+        awakeMinutes = 18,
+        restingHeartRateBpm = 56,
+        hrvMs = 64.0,
+        sourceName = "Apple Watch"
+    )
+)
+
+private val samplePreviewNutritionScore = BioTelemetryScoreEngine.calculateNutritionScore(
+    consumedCalories = 1860,
+    targetCalories = 2100,
+    proteinG = 136.0,
+    proteinTargetG = 140.0,
+    carbsG = 195.0,
+    carbsTargetG = 220.0,
+    fatG = 58.0,
+    fatTargetG = 65.0,
+    fiberG = 24.0,
+    fiberTargetG = 30.0,
+    waterMl = 2100,
+    waterTargetMl = 2500
 )
 
 private val populatedFoodState = FoodState(
@@ -110,12 +148,57 @@ private val populatedFoodState = FoodState(
     recentWeights = listOf(74.0, 73.8, 73.7, 73.5, 73.4),
     waterEntry = WaterEntry(date = "2026-11-06", userId = 1, amountMl = 1750, targetMl = 2500),
     dynamicWaterTargetMl = 2500,
+    nutritionScore = samplePreviewNutritionScore,
+    sleepScore = samplePreviewSleep,
+    energyBank = BioTelemetryScoreEngine.calculateEnergyBank(
+        sleepScore = samplePreviewSleep,
+        burnedCalories = 320,
+        workoutDurationMinutes = 35,
+        yesterdayBurnedCalories = 280,
+        nutritionScore = samplePreviewNutritionScore,
+        waterMl = 1750,
+        waterTargetMl = 2500,
+        currentHour = 16,
+        isToday = true
+    ),
     synergyTips = listOf(
         NutrientSynergyTip(
             id = "tip_sample",
             title = "🌱 Demir Emilimini 3 Kat Artırın",
             description = "Öğününüzdeki bitkisel demiri en iyi şekilde emmek için limon ekleyin.",
             highlightNutrient = "Demir + C Vitamini"
+        )
+    ),
+    selectedMealSlot = MealSlotType.SNACK,
+    routineSuggestion = MealRoutineSuggestion(
+        slot = MealSlotType.SNACK,
+        items = listOf(
+            FoodItem(
+                id = "routine_1",
+                name = "Süzme Yoğurt & Ceviz",
+                formattedPortion = "150g",
+                calories = 210,
+                proteinG = 14.0,
+                carbsG = 6.0,
+                fatG = 14.0,
+                mealSlot = MealSlotType.SNACK
+            )
+        ),
+        totalCalories = 210,
+        matchDaysCount = 4
+    ),
+    yesterdayItemsBySlot = mapOf(
+        MealSlotType.SNACK to listOf(
+            FoodItem(
+                id = "y_snack",
+                name = "Yeşil Elma & Badem",
+                formattedPortion = "1 Porsiyon",
+                calories = 175,
+                proteinG = 4.0,
+                carbsG = 22.0,
+                fatG = 8.0,
+                mealSlot = MealSlotType.SNACK
+            )
         )
     )
 )
@@ -137,6 +220,44 @@ fun FoodScreenLightPreview() {
     HealthTrackTheme(darkTheme = false) {
         FoodScreen(
             state = populatedFoodState,
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun FoodScreenNonBlockingAiAndUndoDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        FoodScreen(
+            state = populatedFoodState.copy(
+                isCalculatingAi = true,
+                pendingAiQueryText = "2 yumurta, 1 dilim tam buğday ekmek",
+                recentlyDeletedItem = RecentlyDeletedFoodItem(
+                    item = sampleFoodItems.last(),
+                    date = "2026-11-06",
+                    deletedAtMs = 1L
+                )
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun FoodScreenNonBlockingAiAndUndoLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        FoodScreen(
+            state = populatedFoodState.copy(
+                isCalculatingAi = true,
+                pendingAiQueryText = "2 yumurta, 1 dilim tam buğday ekmek",
+                recentlyDeletedItem = RecentlyDeletedFoodItem(
+                    item = sampleFoodItems.last(),
+                    date = "2026-11-06",
+                    deletedAtMs = 1L
+                )
+            ),
             onIntent = {}
         )
     }
@@ -427,7 +548,7 @@ fun FoodPhotoScanBottomSheetPreviewDark() {
         FoodPhotoScanBottomSheet(
             isAnalyzing = false,
             initialTarget = FoodScanTarget.INVENTORY,
-            onAnalyze = { _, _, _ -> },
+            onAnalyze = { _, _, _, _ -> },
             onDismiss = {}
         )
     }
@@ -440,7 +561,7 @@ fun FoodPhotoScanBottomSheetPreviewLight() {
         FoodPhotoScanBottomSheet(
             isAnalyzing = false,
             initialTarget = FoodScanTarget.DAILY_MEAL,
-            onAnalyze = { _, _, _ -> },
+            onAnalyze = { _, _, _, _ -> },
             onDismiss = {}
         )
     }
@@ -789,6 +910,126 @@ fun SmartMealMatcherEmptyPreviewDark() {
                 onRequestAiRecipe = {},
                 onDismiss = {},
                 initialTab = SmartMealTab.SUGGESTIONS
+            )
+        }
+    }
+}
+
+private val sampleMenuAiResult = FoodAiResultDto(
+    summary = "Yüksek protein ve hedef uyumu için Izgara Tavuk veya Somon Izgara öne çıkıyor.",
+    totalCalories = 2520,
+    items = listOf(
+        FoodItem(
+            id = "m1",
+            name = "Izgara Tavuk",
+            formattedPortion = "1 Porsiyon",
+            calories = 420,
+            proteinG = 44.0,
+            carbsG = 14.0,
+            fatG = 12.0,
+            fiberG = 3.0
+        ),
+        FoodItem(
+            id = "m2",
+            name = "Kremalı Makarna",
+            formattedPortion = "1 Porsiyon",
+            calories = 740,
+            proteinG = 18.0,
+            carbsG = 86.0,
+            fatG = 34.0,
+            fiberG = 4.0
+        ),
+        FoodItem(
+            id = "m3",
+            name = "Mercimek Çorbası",
+            formattedPortion = "1 Kase",
+            calories = 180,
+            proteinG = 9.0,
+            carbsG = 24.0,
+            fatG = 5.0,
+            fiberG = 5.0
+        ),
+        FoodItem(
+            id = "m4",
+            name = "Klasik Hamburger",
+            formattedPortion = "1 Adet",
+            calories = 890,
+            proteinG = 34.0,
+            carbsG = 72.0,
+            fatG = 48.0,
+            fiberG = 3.0
+        ),
+        FoodItem(
+            id = "m5",
+            name = "Sezar Salata",
+            formattedPortion = "1 Porsiyon",
+            calories = 340,
+            proteinG = 22.0,
+            carbsG = 12.0,
+            fatG = 21.0,
+            fiberG = 4.0
+        ),
+        FoodItem(
+            id = "m6",
+            name = "Somon Izgara",
+            formattedPortion = "1 Porsiyon",
+            calories = 490,
+            proteinG = 38.0,
+            carbsG = 8.0,
+            fatG = 31.0,
+            fiberG = 2.0
+        )
+    )
+)
+
+@Preview
+@Composable
+fun FoodScreenRestModeActiveDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        FoodScreen(
+            state = populatedFoodState.copy(
+                restModeConfig = RestModeConfig(
+                    isEnabled = true,
+                    reason = RestModeReason.VACATION,
+                    startDateIso = "2026-11-04",
+                    endDateIso = "2026-11-10",
+                    muteReminders = true
+                )
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun FoodMenuPickerDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FoodMenuPickerSheetContent(
+                aiResult = sampleMenuAiResult,
+                remainingCalories = 680,
+                remainingProteinG = 45.0,
+                excludedIngredients = setOf("dairy", "gluten"),
+                onDismiss = {},
+                onConfirmSelected = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun FoodMenuPickerLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FoodMenuPickerSheetContent(
+                aiResult = sampleMenuAiResult,
+                remainingCalories = 680,
+                remainingProteinG = 45.0,
+                excludedIngredients = emptySet(),
+                onDismiss = {},
+                onConfirmSelected = {}
             )
         }
     }

@@ -123,14 +123,21 @@ private fun ActiveChallengeMiniCard(
     modifier: Modifier = Modifier
 ) {
     val lang = appLang()
+    val isCoop = challenge.isCoop
     val isWorkout = challenge.typeEnum == ChallengeType.WORKOUT_DAYS
-    val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
+    val accent = when {
+        isCoop -> Color(0xFFF59E0B)
+        isWorkout -> Color(0xFFF59E0B)
+        else -> Color(0xFF10B981)
+    }
     val myPart = challenge.myParticipant
     val oppPart = challenge.opponentParticipant
     val myDays = myPart?.currentRoundQualifiedDays ?: 0
     val targetDays = challenge.targetDaysPerWeek
 
-    val titlePart = if (challenge.isGroup) {
+    val titlePart = if (isCoop) {
+        challenge.localizedRewardDisplay(lang) ?: challenge.localizedTitle(lang)
+    } else if (challenge.isGroup) {
         challenge.localizedTitle(lang)
     } else {
         val oppFirstName = oppPart?.name?.substringBefore(" ")?.ifBlank { oppPart.name } ?: ""
@@ -141,13 +148,26 @@ private fun ActiveChallengeMiniCard(
         }
     }
 
-    val scoreLabel = if (!challenge.isGroup && myPart != null && oppPart != null) {
+    val scoreLabel = if (isCoop) {
+        "%${challenge.coopProgressPercent}"
+    } else if (!challenge.isGroup && myPart != null && oppPart != null) {
         "${myPart.roundPoints}-${oppPart.roundPoints}"
     } else {
         "${myPart?.roundPoints ?: 0}p"
     }
 
-    val subtitleText = if (compact) {
+    val subtitleText = if (isCoop) {
+        val unit = challenge.coopGoalTypeEnum.localizedUnit(lang)
+        val remStr = formatChallengeNumber(challenge.coopRemainingValue)
+        if (compact) {
+            str("Kalan $remStr $unit", "$remStr $unit left")
+        } else {
+            str(
+                "Ortak Hedef • Ödüle $remStr $unit kaldı",
+                "Co-op Goal • $remStr $unit left to reward"
+            )
+        }
+    } else if (compact) {
         "$myDays/$targetDays ${str("gün", "d")} • ${str("${challenge.currentRoundNumber}/${challenge.durationWeeks}. Hf", "W${challenge.currentRoundNumber}/${challenge.durationWeeks}")}"
     } else {
         str(

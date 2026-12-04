@@ -1,9 +1,52 @@
 package com.yusufteker.healthtrack.feature.challenge.presentation
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.model.*
+import com.yusufteker.healthtrack.feature.challenge.presentation.components.CreateChallengeSheetContent
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
+
+private val sampleCoopVacation = ChallengeDto(
+    id = "ch_coop_1",
+    creatorId = 1,
+    title = "Birlikte 100.000 kcal Yakalım",
+    type = "WORKOUT_DAYS",
+    durationWeeks = 12,
+    startDate = "2026-11-01",
+    endDate = "2027-01-23",
+    status = "ACTIVE",
+    mode = "COOP",
+    coopGoalType = "CALORIES_BURNED",
+    coopTargetValue = 100_000,
+    coopCurrentValue = 68_400,
+    coopProgressPercent = 68,
+    daysRemainingTotal = 18,
+    rewardEmoji = "✈️",
+    rewardTitle = "Kapadokya Hafta Sonu Tatili",
+    penaltyTitle = "En az katkı yapan yemekleri ısmarlar",
+    isGroup = false,
+    myInviteStatus = "ACCEPTED",
+    participants = listOf(
+        ChallengeParticipantDto(
+            userId = 1,
+            name = "Yusuf Teker",
+            inviteStatus = "ACCEPTED",
+            isCurrentUser = true,
+            coopContributionValue = 37_000,
+            coopContributionPercent = 54
+        ),
+        ChallengeParticipantDto(
+            userId = 2,
+            name = "Ece Kaya",
+            inviteStatus = "ACCEPTED",
+            isCurrentUser = false,
+            coopContributionValue = 31_400,
+            coopContributionPercent = 46
+        )
+    )
+)
 
 private val sampleWorkoutDuel = ChallengeDto(
     id = "ch_duel_1",
@@ -16,6 +59,9 @@ private val sampleWorkoutDuel = ChallengeDto(
     startDate = "2026-11-16",
     endDate = "2026-12-13",
     status = "ACTIVE",
+    rewardEmoji = "☕",
+    rewardTitle = "Özel Kahve & Tatlı",
+    penaltyTitle = "Kaybeden hesabı öder",
     currentRoundNumber = 3,
     daysRemainingInRound = 4,
     isGroup = false,
@@ -103,8 +149,17 @@ private val sampleInvite = ChallengeDto(
 
 private val populatedOverview = ChallengesOverviewResponseDto(
     pendingInvites = listOf(sampleInvite),
-    activeChallenges = listOf(sampleWorkoutDuel, sampleGroupCalorie),
+    activeChallenges = listOf(sampleCoopVacation, sampleWorkoutDuel, sampleGroupCalorie),
     completedChallenges = listOf(
+        sampleCoopVacation.copy(
+            id = "ch_coop_done",
+            status = "COMPLETED",
+            coopCurrentValue = 100_000,
+            coopProgressPercent = 100,
+            coopSucceeded = true,
+            rewardTitle = "Burger Ziyafeti",
+            rewardEmoji = "🍽️"
+        ),
         sampleWorkoutDuel.copy(
             id = "ch_done_1",
             title = "Ekim Spor Seri Yarışı",
@@ -205,5 +260,61 @@ fun ChallengeScreenEmptyDarkPreview() {
             ),
             onIntent = {}
         )
+    }
+}
+
+@Preview
+@Composable
+fun CreateCoopChallengeSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            CreateChallengeSheetContent(
+                form = ChallengeCreateFormState(
+                    mode = ChallengeMode.COOP,
+                    coopGoalType = CoopGoalType.CALORIES_BURNED,
+                    coopTargetInput = "100000",
+                    rewardEmoji = "✈️",
+                    rewardTitle = "Kapadokya Hafta Sonu Tatili",
+                    penaltyTitle = "En az katkı yapan yemekleri öder",
+                    selectedFriendIds = setOf(2)
+                ),
+                friends = listOf(
+                    FriendUserDto(id = 2, name = "Ece Kaya", username = "ece")
+                ),
+                isLoadingFriends = false,
+                isSubmitting = false,
+                errorMessage = null,
+                onIntent = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun CreateCoopChallengeSheetLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            CreateChallengeSheetContent(
+                form = ChallengeCreateFormState(
+                    mode = ChallengeMode.COOP,
+                    coopGoalType = CoopGoalType.CALORIES_BURNED,
+                    coopTargetInput = "100000",
+                    rewardEmoji = "✈️",
+                    rewardTitle = "Kapadokya Hafta Sonu Tatili",
+                    penaltyTitle = "En az katkı yapan yemekleri öder",
+                    selectedFriendIds = setOf(2)
+                ),
+                friends = listOf(
+                    FriendUserDto(id = 2, name = "Ece Kaya", username = "ece")
+                ),
+                isLoadingFriends = false,
+                isSubmitting = false,
+                errorMessage = null,
+                onIntent = {},
+                onDismiss = {}
+            )
+        }
     }
 }

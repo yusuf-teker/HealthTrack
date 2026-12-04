@@ -152,7 +152,8 @@ class WeeklySummaryBuilder(
             fitnessGoal = fitnessGoal,
             fallbackWeightKg = fallbackWeight,
             hasConnectedDevice = tokenStorage.hasConnectedDevice(),
-            friendsCount = tokenStorage.getFriendsCount(userId)
+            friendsCount = tokenStorage.getFriendsCount(userId),
+            protectedRestDates = tokenStorage.getRestModeConfig(todayIso).allProtectedDatesUpTo(todayIso)
         )
     }
 
@@ -172,7 +173,8 @@ class WeeklySummaryBuilder(
             fitnessGoal: FitnessGoal,
             fallbackWeightKg: Double = 72.0,
             hasConnectedDevice: Boolean = false,
-            friendsCount: Int = 0
+            friendsCount: Int = 0,
+            protectedRestDates: Set<String> = emptySet()
         ): WeeklySummarySnapshot {
             val activeFoods = allFoods.filter { !it.isDeleted }
             val activeWorkouts = allWorkouts.filter { !it.isDeleted }
@@ -267,7 +269,8 @@ class WeeklySummaryBuilder(
                 latestWeightKg = latestBeforeOrInWeek ?: fallbackWeightKg,
                 todayIso = todayIso,
                 hasConnectedDevice = hasConnectedDevice,
-                friendsCount = friendsCount
+                friendsCount = friendsCount,
+                protectedRestDates = protectedRestDates
             )
 
             val (highlightTr, highlightEn) = buildHighlight(

@@ -8,7 +8,9 @@ import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FriendUserDto
+import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.RestModeConfig
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WeightEntry
 import com.yusufteker.healthtrack.core.model.calculateProteinTarget
@@ -24,6 +26,7 @@ import com.yusufteker.healthtrack.core.sync.SyncState
 import com.yusufteker.healthtrack.core.utils.BackgroundHealthSyncController
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
+import com.yusufteker.healthtrack.core.utils.shiftDateIso
 import com.yusufteker.healthtrack.theme.AppThemeColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -73,6 +76,21 @@ class ProfileViewModel(
         viewModelScope.launch {
             tokenStorage.isHuaweiConnectedFlow.collect { connected ->
                 _state.update { it.copy(isHuaweiConnected = connected) }
+            }
+        }
+        viewModelScope.launch {
+            tokenStorage.restModeFlow.collect { restConfig ->
+                _state.update { it.copy(restModeConfig = restConfig) }
+            }
+        }
+        viewModelScope.launch {
+            tokenStorage.excludedFoodIngredientsFlow.collect { excluded ->
+                _state.update { it.copy(excludedIngredients = excluded) }
+            }
+        }
+        viewModelScope.launch {
+            tokenStorage.favoriteFoodIngredientsFlow.collect { favorites ->
+                _state.update { it.copy(favoriteIngredients = favorites) }
             }
         }
     }
@@ -205,7 +223,10 @@ class ProfileViewModel(
             themeAccent = accent,
             language = LocalizationManager.currentLanguage,
             customGeminiApiKey = customGeminiApiKey,
-            mutedWorkoutFriendIds = tokenStorage.getMutedWorkoutFriendIds(userId)
+            mutedWorkoutFriendIds = tokenStorage.getMutedWorkoutFriendIds(userId),
+            restModeConfig = tokenStorage.getRestModeConfig(),
+            excludedIngredients = tokenStorage.getExcludedFoodIngredients(userId),
+            favoriteIngredients = tokenStorage.getFavoriteFoodIngredients(userId)
         )
     }
 
@@ -393,6 +414,55 @@ class ProfileViewModel(
                 LocalizationManager.setLanguage(intent.language, settings)
                 _state.update { it.copy(language = intent.language) }
             }
+            is ProfileIntent.OnActivateRestMode -> {
+                val today = getTodayIso()
+                val current = tokenStorage.getRestModeConfig(today)
+                val endIso = intent.durationDays?.let { days ->
+                    shiftDateIso(today, (days - 1).coerceAtLeast(0))
+                }
+                val newConfig = RestModeConfig(
+                    isEnabled = true,
+                    reason = intent.reason,
+                    startDateIso = if (current.isActiveOn(today) && current.startDateIso.isNotBlank()) current.startDateIso else today,
+                    endDateIso = endIso,
+                    muteReminders = intent.muteReminders,
+                    historicalProtectedDates = current.historicalProtectedDates
+                )
+                tokenStorage.saveRestModeConfig(newConfig)
+                _state.update { it.copy(restModeConfig = newConfig) }
+                val lang = LocalizationManager.currentLanguage
+                viewModelScope.launch {
+                    _effects.send(
+                        ProfileEffect.ShowToast(
+                            trEn(
+                                "Dinlenme modu aktif — serin korunuyor 🌿",
+                                "Rest mode active — your streak is protected 🌿",
+                                lang
+                            )
+                        )
+                    )
+                }
+            }
+            ProfileIntent.OnDisableRestMode -> {
+                val disabled = tokenStorage.disableRestMode()
+                _state.update { it.copy(restModeConfig = disabled) }
+                val lang = LocalizationManager.currentLanguage
+                viewModelScope.launch {
+                    _effects.send(
+                        ProfileEffect.ShowToast(
+                            trEn(
+                                "Dinlenme modu kapatıldı. Hoş geldin! 💪",
+                                "Rest mode turned off. Welcome back! 💪",
+                                lang
+                            )
+                        )
+                    )
+                }
+            }
+            is ProfileIntent.OnToggleExcludedIngredient -> updateExcludedIngredient(intent.keyOrText, toggle = true)
+            is ProfileIntent.OnAddCustomExcludedIngredient -> updateExcludedIngredient(intent.rawText, toggle = false)
+            is ProfileIntent.OnToggleFavoriteIngredient -> updateFavoriteIngredient(intent.keyOrText, toggle = true)
+            is ProfileIntent.OnAddCustomFavoriteIngredient -> updateFavoriteIngredient(intent.rawText, toggle = false)
             is ProfileIntent.OnSaveCustomGeminiApiKey -> {
                 val trimmed = intent.apiKey.trim()
                 tokenStorage.setCustomGeminiApiKey(trimmed)
@@ -1256,6 +1326,68 @@ class ProfileViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    private fun updateExcludedIngredient(raw: String, toggle: Boolean) {
+        val key = MealPreferencesCatalog.normalizeKey(raw, MealPreferencesCatalog.allergyPresets)
+        if (key.isBlank()) return
+        val userId = tokenStorage.getUserId()
+
+        _state.update { current ->
+            val wasPresent = key in current.excludedIngredients
+            val newExcluded = if (toggle && wasPresent) {
+                current.excludedIngredients - key
+            } else {
+                current.excludedIngredients + key
+            }
+            val addedNow = key in newExcluded && !wasPresent
+            val newFavorites = if (addedNow) {
+                current.favoriteIngredients - MealPreferencesCatalog.conflictingFavoritesForExcluded(key)
+            } else {
+                current.favoriteIngredients
+            }
+
+            if (userId != 0) {
+                tokenStorage.setExcludedFoodIngredients(newExcluded, userId)
+                tokenStorage.setFavoriteFoodIngredients(newFavorites, userId)
+            }
+
+            current.copy(
+                excludedIngredients = newExcluded,
+                favoriteIngredients = newFavorites
+            )
+        }
+    }
+
+    private fun updateFavoriteIngredient(raw: String, toggle: Boolean) {
+        val key = MealPreferencesCatalog.normalizeKey(raw, MealPreferencesCatalog.favoritePresets)
+        if (key.isBlank()) return
+        val userId = tokenStorage.getUserId()
+
+        _state.update { current ->
+            val wasPresent = key in current.favoriteIngredients
+            val newFavorites = if (toggle && wasPresent) {
+                current.favoriteIngredients - key
+            } else {
+                current.favoriteIngredients + key
+            }
+            val addedNow = key in newFavorites && !wasPresent
+            val newExcluded = if (addedNow) {
+                current.excludedIngredients - MealPreferencesCatalog.conflictingExcludesForFavorite(key)
+            } else {
+                current.excludedIngredients
+            }
+
+            if (userId != 0) {
+                tokenStorage.setFavoriteFoodIngredients(newFavorites, userId)
+                tokenStorage.setExcludedFoodIngredients(newExcluded, userId)
+            }
+
+            current.copy(
+                excludedIngredients = newExcluded,
+                favoriteIngredients = newFavorites
+            )
         }
     }
 }

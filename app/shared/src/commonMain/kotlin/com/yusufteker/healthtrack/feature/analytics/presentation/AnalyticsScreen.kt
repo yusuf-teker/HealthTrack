@@ -40,6 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.model.AnalysisPeriodType
 import com.yusufteker.healthtrack.core.model.HealthAiReport
+import com.yusufteker.healthtrack.core.sync.AdaptiveTdeeResult
+import com.yusufteker.healthtrack.core.sync.CalibrationConfidence
+import com.yusufteker.healthtrack.core.sync.CorrelationCategory
+import com.yusufteker.healthtrack.core.sync.CorrelationTone
+import com.yusufteker.healthtrack.core.sync.CrossDomainCorrelation
 import com.yusufteker.healthtrack.core.utils.formatWeekRangeTr
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.getWeekBoundsIso
@@ -146,6 +151,21 @@ fun AnalyticsScreen(
             SelectionSummaryAndGenerateCard(
                 state = state,
                 onGenerateClick = { onIntent(AnalyticsIntent.OnGenerateReportClicked) }
+            )
+
+            // ── 4.B Adaptif Metabolizma (Gerçek TDEE) Kalibrasyonu ──
+            state.adaptiveTdee?.let { adaptiveResult ->
+                AdaptiveTdeeCalibrationCard(
+                    result = adaptiveResult,
+                    onApplyTarget = { newCal ->
+                        onIntent(AnalyticsIntent.OnApplyAdaptiveCalorieTarget(newCal))
+                    }
+                )
+            }
+
+            // ── 4.C Çapraz Veri Korelasyonları (Uyku × Spor × Su × Beslenme) ──
+            CrossDomainCorrelationsCard(
+                correlations = state.crossDomainCorrelations
             )
 
             // ── 5. Aktif AI Raporu Detay Görünümü + WhatsApp Paylaşım ──
@@ -1302,4 +1322,375 @@ private fun SavedReportHistoryRow(
         }
     }
 }
+
+@Composable
+private fun AdaptiveTdeeCalibrationCard(
+    result: AdaptiveTdeeResult,
+    onApplyTarget: (Int) -> Unit
+) {
+    val lang = appLang()
+    val accent = HealthColors.Primary
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        elevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoGraph,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = str("ADAPTİF METABOLİZMA (TDEE)", "ADAPTIVE METABOLISM (TDEE)"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = accent
+                        )
+                        Text(
+                            text = str("Gerçek Kalori Harcaması Kalibrasyonu", "Real Energy Expenditure Calibration"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                if (result is AdaptiveTdeeResult.Calibrated) {
+                    val isHigh = result.confidence == CalibrationConfidence.HIGH
+                    val badgeColor = if (isHigh) Color(0xFF10B981) else Color(0xFFF59E0B)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = badgeColor.copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = if (isHigh) {
+                                str("Yüksek Güven", "High Confidence")
+                            } else {
+                                str("Orta Güven", "Medium Confidence")
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = badgeColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            when (result) {
+                is AdaptiveTdeeResult.InsufficientData -> {
+                    Text(
+                        text = str(
+                            "Son 3 haftadaki kalori alımın ile kilo değişimini eşleştirerek gerçek metabolizma hızını hesaplamak için biraz daha veri gerekiyor:",
+                            "A bit more data is needed to match your calorie intake against scale trend and calibrate your true TDEE:"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "${result.loggedFoodDays} / ${result.minFoodDays}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = accent
+                                )
+                                Text(
+                                    text = str("Yemek Kayıtlı Gün", "Logged Food Days"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "${result.weighInCount} / 2 · ${result.weightSpanDays}/${result.minWeightSpanDays}g",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = accent
+                                )
+                                Text(
+                                    text = str("Tartı & Aralık", "Weigh-ins & Span"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is AdaptiveTdeeResult.Calibrated -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MiniMetricBox(
+                            label = str("Gerçek TDEE", "True TDEE"),
+                            value = "~${result.estimatedTrueTdee}",
+                            unit = "kcal/gün",
+                            accent = accent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniMetricBox(
+                            label = str("Kilo Trendi", "Scale Trend"),
+                            value = "${if (result.weeklyWeightChangeKg > 0) "+" else ""}${result.weeklyWeightChangeKg}",
+                            unit = str("kg / hafta", "kg / week"),
+                            accent = Color(0xFF38BDF8),
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniMetricBox(
+                            label = str("Önerilen Hedef", "Recommended"),
+                            value = "${result.recommendedTargetCalories}",
+                            unit = str("Mevcut: ${result.currentTargetCalories}", "Now: ${result.currentTargetCalories}"),
+                            accent = Color(0xFF10B981),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Text(
+                        text = result.localizedExplanation(lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (kotlin.math.abs(result.deltaFromCurrentTarget) >= 50) {
+                        Button(
+                            onClick = { onApplyTarget(result.recommendedTargetCalories) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accent,
+                                contentColor = Color.Black
+                            ),
+                            modifier = Modifier.fillMaxWidth().bounceClick()
+                        ) {
+                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = str(
+                                    "Hedefi ${result.recommendedTargetCalories} kcal Olarak Güncelle",
+                                    "Calibrate Target to ${result.recommendedTargetCalories} kcal"
+                                ),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF10B981).copy(alpha = 0.14f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color(0xFF10B981),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = str(
+                                        "Hedefin gerçek metabolizmanla tam uyumlu",
+                                        "Your target is already aligned with your true metabolism"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF10B981)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CrossDomainCorrelationsCard(
+    correlations: List<CrossDomainCorrelation>
+) {
+    val lang = appLang()
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        elevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF8B5CF6).copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Hub,
+                        contentDescription = null,
+                        tint = Color(0xFF8B5CF6),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = str("ÇAPRAZ VERİ KEŞİFLERİ", "CROSS-DOMAIN DISCOVERIES"),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF8B5CF6)
+                    )
+                    Text(
+                        text = str("Uyku · Spor · Su · Tartı Korelasyonları", "Sleep · Workout · Water · Scale Links"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            if (correlations.isEmpty()) {
+                Text(
+                    text = str(
+                        "Uyku, spor, su ve beslenme kayıtların biriktikçe aralarındaki gizli örüntüler (ör. az uykuda artan kalori veya spor günlerinde protein disiplini) otomatik keşfedilir.",
+                        "As your sleep, workout, water, and meal logs grow, hidden cross-domain patterns (e.g. short-sleep calorie surges or workout-day protein shifts) unlock automatically here."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    correlations.forEach { corr ->
+                        val toneColor = when (corr.tone) {
+                            CorrelationTone.POSITIVE -> Color(0xFF10B981)
+                            CorrelationTone.INFO -> Color(0xFF38BDF8)
+                            CorrelationTone.ATTENTION -> Color(0xFFF59E0B)
+                        }
+                        val catIcon = when (corr.category) {
+                            CorrelationCategory.SLEEP_NUTRITION -> Icons.Rounded.Bedtime
+                            CorrelationCategory.WORKOUT_PROTEIN -> Icons.Rounded.FitnessCenter
+                            CorrelationCategory.HYDRATION_ADHERENCE -> Icons.Rounded.WaterDrop
+                            CorrelationCategory.CARB_SCALE_SHIFT -> Icons.Rounded.MonitorWeight
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = toneColor.copy(alpha = 0.09f),
+                            border = BorderStroke(1.dp, toneColor.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(toneColor.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = catIcon,
+                                        contentDescription = null,
+                                        tint = toneColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = corr.localizedTitle(lang),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = toneColor.copy(alpha = 0.18f)
+                                        ) {
+                                            Text(
+                                                text = corr.badgeMetric,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = toneColor,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = corr.localizedDetail(lang),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 

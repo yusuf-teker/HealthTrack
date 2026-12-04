@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.sync.NutritionScoreBreakdown
+import com.yusufteker.healthtrack.core.sync.TelemetryTone
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
@@ -44,21 +48,21 @@ import com.yusufteker.healthtrack.theme.str
  * - Red (Kırmızı): Target exceeded (> 100%)
  */
 object CalorieTelemetryColors {
-    val Blue = Color(0xFF0284C7)         // Sky / Ocean Blue
-    val BlueGlow = Color(0xFF38BDF8)
-    val BlueBg = Color(0xFF0284C7).copy(alpha = 0.16f)
+    val Blue = Color(0xFF2B8CC4)         // Calm Ocean Blue
+    val BlueGlow = Color(0xFF56B4E9)
+    val BlueBg = Color(0xFF2B8CC4).copy(alpha = 0.14f)
 
-    val Yellow = Color(0xFFEAB308)       // Amber Yellow
-    val YellowGlow = Color(0xFFFDE047)
-    val YellowBg = Color(0xFFEAB308).copy(alpha = 0.18f)
+    val Yellow = Color(0xFFD4A024)       // Warm Honey Amber
+    val YellowGlow = Color(0xFFE8BA55)
+    val YellowBg = Color(0xFFD4A024).copy(alpha = 0.16f)
 
-    val Orange = Color(0xFFF97316)       // Vibrant Coral Orange
-    val OrangeGlow = Color(0xFFFB923C)
-    val OrangeBg = Color(0xFFF97316).copy(alpha = 0.18f)
+    val Orange = Color(0xFFE07A47)       // Soft Terracotta Orange
+    val OrangeGlow = Color(0xFFF09D6E)
+    val OrangeBg = Color(0xFFE07A47).copy(alpha = 0.16f)
 
-    val Red = Color(0xFFEF4444)          // Warning Red
-    val RedGlow = Color(0xFFF87171)
-    val RedBg = Color(0xFFEF4444).copy(alpha = 0.20f)
+    val Red = Color(0xFFDC5555)          // Calm Alert Red
+    val RedGlow = Color(0xFFE87A7A)
+    val RedBg = Color(0xFFDC5555).copy(alpha = 0.18f)
 
     fun getColorForRatio(ratio: Float): Color = when {
         ratio > 1.0f -> Red
@@ -102,6 +106,8 @@ fun CalorieProgressGauge(
     fatTarget: Double = 65.0,
     goalBadge: String? = null,
     onEditGoalsClick: (() -> Unit)? = null,
+    nutritionScore: NutritionScoreBreakdown? = null,
+    onNutritionScoreClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -128,8 +134,7 @@ fun CalorieProgressGauge(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Top Header: Metric Label & Remaining Status Badge
             Row(
@@ -137,29 +142,96 @@ fun CalorieProgressGauge(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Bolt,
-                        contentDescription = null,
-                        tint = activeColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = str("Metabolik Yakıt", "Metabolic Fuel"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (!goalBadge.isNullOrBlank()) {
+                if (nutritionScore != null && onNutritionScoreClick != null) {
+                    val scoreAccent = when (nutritionScore.tone) {
+                        TelemetryTone.OPTIMAL -> Color(0xFF10B981)
+                        TelemetryTone.GOOD -> Color(0xFF38BDF8)
+                        TelemetryTone.ATTENTION -> Color(0xFFF59E0B)
+                        TelemetryTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = scoreAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, scoreAccent.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { onNutritionScoreClick() }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Restaurant,
+                                    contentDescription = null,
+                                    tint = scoreAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = if (nutritionScore.hasData) {
+                                        str("Beslenme: ${nutritionScore.score}", "Score: ${nutritionScore.score}")
+                                    } else {
+                                        str("Beslenme Skoru", "Nutrition Score")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = scoreAccent,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = scoreAccent.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                        if (!goalBadge.isNullOrBlank()) {
+                            Text(
+                                text = goalBadge,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = HealthColors.NutrientProtein,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = activeColor,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
-                            text = "• $goalBadge",
+                            text = str("Metabolik Yakıt", "Metabolic Fuel"),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             fontWeight = FontWeight.Bold,
-                            color = HealthColors.NutrientProtein
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
+                        if (!goalBadge.isNullOrBlank()) {
+                            Text(
+                                text = "• $goalBadge",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = HealthColors.NutrientProtein,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
@@ -167,7 +239,7 @@ fun CalorieProgressGauge(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(activeBg)
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = when {
@@ -177,277 +249,259 @@ fun CalorieProgressGauge(
                         },
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         fontWeight = FontWeight.Bold,
-                        color = activeColor
+                        color = activeColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
-            // Concentric Telemetry Ring (Centered alone, sağı solu boş, height optimized to 150dp)
-            Box(
-                modifier = Modifier.size(150.dp),
-                contentAlignment = Alignment.Center
+            // ── Compact Side-by-Side Hero: Calorie Ring (Left) + Stacked Macro Bars (Right) ──
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                val trackColor = if (isDark) HealthColors.SurfaceContainerHighest.copy(alpha = 0.35f)
-                else HealthColors.SurfaceVariantLight
+                Box(
+                    modifier = Modifier.size(128.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val trackColor = if (isDark) HealthColors.SurfaceContainerHighest.copy(alpha = 0.35f)
+                    else HealthColors.SurfaceVariantLight
 
-                val sweepTier = when {
-                    isExceeded -> 3
-                    rawRatio >= 0.75f -> 2
-                    rawRatio >= 0.50f -> 1
-                    else -> 0
-                }
-                val sweepBrush = remember(sweepTier) {
-                    when (sweepTier) {
-                        3 -> Brush.sweepGradient(
-                            0.0f to CalorieTelemetryColors.Orange,
-                            0.5f to CalorieTelemetryColors.Red,
-                            1.0f to CalorieTelemetryColors.Orange
-                        )
-                        2 -> Brush.sweepGradient(
-                            0.0f to CalorieTelemetryColors.Blue,
-                            0.4f to CalorieTelemetryColors.Yellow,
-                            0.85f to CalorieTelemetryColors.Orange,
-                            1.0f to CalorieTelemetryColors.Blue
-                        )
-                        1 -> Brush.sweepGradient(
-                            0.0f to CalorieTelemetryColors.Blue,
-                            0.6f to CalorieTelemetryColors.Yellow,
-                            1.0f to CalorieTelemetryColors.Blue
-                        )
-                        else -> Brush.sweepGradient(
-                            0.0f to CalorieTelemetryColors.Blue,
-                            0.5f to CalorieTelemetryColors.BlueGlow,
-                            1.0f to CalorieTelemetryColors.Blue
-                        )
+                    val sweepTier = when {
+                        isExceeded -> 3
+                        rawRatio >= 0.75f -> 2
+                        rawRatio >= 0.50f -> 1
+                        else -> 0
                     }
-                }
+                    val sweepBrush = remember(sweepTier) {
+                        when (sweepTier) {
+                            3 -> Brush.sweepGradient(
+                                0.0f to CalorieTelemetryColors.Orange,
+                                0.5f to CalorieTelemetryColors.Red,
+                                1.0f to CalorieTelemetryColors.Orange
+                            )
+                            2 -> Brush.sweepGradient(
+                                0.0f to CalorieTelemetryColors.Blue,
+                                0.4f to CalorieTelemetryColors.Yellow,
+                                0.85f to CalorieTelemetryColors.Orange,
+                                1.0f to CalorieTelemetryColors.Blue
+                            )
+                            1 -> Brush.sweepGradient(
+                                0.0f to CalorieTelemetryColors.Blue,
+                                0.6f to CalorieTelemetryColors.Yellow,
+                                1.0f to CalorieTelemetryColors.Blue
+                            )
+                            else -> Brush.sweepGradient(
+                                0.0f to CalorieTelemetryColors.Blue,
+                                0.5f to CalorieTelemetryColors.BlueGlow,
+                                1.0f to CalorieTelemetryColors.Blue
+                            )
+                        }
+                    }
 
-                Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                    val strokeWidth = 9.dp.toPx()
-                    val diameter = size.minDimension - strokeWidth
-                    val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-                    val arcSize = Size(diameter, diameter)
+                    Canvas(modifier = Modifier.fillMaxSize().padding(5.dp)) {
+                        val strokeWidth = 8.5.dp.toPx()
+                        val diameter = size.minDimension - strokeWidth
+                        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                        val arcSize = Size(diameter, diameter)
 
-                    // Outer Track Ring
-                    drawArc(
-                        color = trackColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                    )
-
-                    // Over-limit Warning Halo
-                    if (isExceeded) {
                         drawArc(
-                            color = CalorieTelemetryColors.Red.copy(alpha = 0.22f),
+                            color = trackColor,
                             startAngle = -90f,
                             sweepAngle = 360f,
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
-                            style = Stroke(width = strokeWidth + 4.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                         )
-                    }
 
-                    // Active Progress Ring: Starts from Blue (0%) -> Yellow (50%) -> Orange (80%) -> Red (100%+)
-                    // Note: Wrap points at 0.0f and 1.0f match to prevent StrokeCap.Round backward bleed
-                    if (animatedProgress > 0f) {
-                        rotate(degrees = -90f, pivot = center) {
+                        if (isExceeded) {
                             drawArc(
-                                brush = sweepBrush,
-                                startAngle = 0f,
-                                sweepAngle = animatedProgress * 360f,
+                                color = CalorieTelemetryColors.Red.copy(alpha = 0.22f),
+                                startAngle = -90f,
+                                sweepAngle = 360f,
                                 useCenter = false,
                                 topLeft = topLeft,
                                 size = arcSize,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                style = Stroke(width = strokeWidth + 3.5.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+
+                        if (animatedProgress > 0f) {
+                            rotate(degrees = -90f, pivot = center) {
+                                drawArc(
+                                    brush = sweepBrush,
+                                    startAngle = 0f,
+                                    sweepAngle = animatedProgress * 360f,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (isExceeded) str("AŞILDI", "OVER") else str("ALINAN", "INTAKE"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = if (isExceeded) CalorieTelemetryColors.Red else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "$consumedCalories",
+                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp),
+                                fontWeight = FontWeight.Black,
+                                color = if (isExceeded) CalorieTelemetryColors.Red else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "kcal",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = if (isExceeded) CalorieTelemetryColors.Red.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 3.dp)
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = if (isExceeded) CalorieTelemetryColors.Red else HealthColors.Tertiary,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = if (isExceeded) {
+                                    "/ $targetCalories"
+                                } else if (burnedCalories > 0) {
+                                    str("$burnedCalories yakıldı", "$burnedCalories burned")
+                                } else {
+                                    "/ $targetCalories"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isExceeded) CalorieTelemetryColors.Red else HealthColors.Tertiary,
+                                maxLines = 1
                             )
                         }
                     }
                 }
 
-                // Centered Telemetry Figures
+                // Vertically Stacked Macro Bars on the Right
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(
+                            if (onEditGoalsClick != null) Modifier.bounceClick().clickable { onEditGoalsClick() }
+                            else Modifier
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = if (isExceeded) str("AŞILDI", "OVER") else str("ALINAN", "INTAKE"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = if (isExceeded) CalorieTelemetryColors.Red else MaterialTheme.colorScheme.onSurfaceVariant
+                    CompactMacroProgressRow(
+                        label = "Protein",
+                        current = proteinCurrent,
+                        target = proteinTarget,
+                        color = HealthColors.NutrientProtein
                     )
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "$consumedCalories",
-                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 28.sp),
-                            fontWeight = FontWeight.Black,
-                            color = if (isExceeded) CalorieTelemetryColors.Red else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "kcal",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = if (isExceeded) CalorieTelemetryColors.Red.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 3.dp)
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocalFireDepartment,
-                            contentDescription = null,
-                            tint = if (isExceeded) CalorieTelemetryColors.Red else HealthColors.Tertiary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = if (isExceeded) {
-                                str("/ $targetCalories kcal aşıldı", "/ $targetCalories kcal exceeded")
-                            } else if (burnedCalories > 0) {
-                                str("$burnedCalories kcal yakıldı", "$burnedCalories kcal burned")
-                            } else {
-                                "/ $targetCalories kcal"
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isExceeded) CalorieTelemetryColors.Red else HealthColors.Tertiary
-                        )
-                    }
+                    CompactMacroProgressRow(
+                        label = str("Karbonhidrat", "Carbs"),
+                        current = carbsCurrent,
+                        target = carbsTarget,
+                        color = HealthColors.NutrientCarbs
+                    )
+                    CompactMacroProgressRow(
+                        label = str("Yağ", "Fat"),
+                        current = fatCurrent,
+                        target = fatTarget,
+                        color = HealthColors.NutrientLipids
+                    )
                 }
-            }
-
-            // ── Macros Directly Under Main Ring Without Any Card Wrapper ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
-                    .then(
-                        if (onEditGoalsClick != null) Modifier.bounceClick().clickable { onEditGoalsClick() }
-                        else Modifier
-                    ),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MacroItem(
-                    label = "Protein",
-                    current = proteinCurrent,
-                    target = proteinTarget,
-                    color = HealthColors.NutrientProtein,
-                    modifier = Modifier.weight(1f)
-                )
-                MacroItem(
-                    label = str("Karb", "Carbs"),
-                    current = carbsCurrent,
-                    target = carbsTarget,
-                    color = HealthColors.NutrientCarbs,
-                    modifier = Modifier.weight(1f)
-                )
-                MacroItem(
-                    label = str("Yağ", "Fat"),
-                    current = fatCurrent,
-                    target = fatTarget,
-                    color = HealthColors.NutrientLipids,
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
     }
 }
 
 @Composable
-private fun MacroItem(
+private fun CompactMacroProgressRow(
     label: String,
     current: Double,
     target: Double,
-    color: Color,
-    modifier: Modifier = Modifier
+    color: Color
 ) {
     val isDark = LocalIsDarkTheme.current
-    val progress = if (target > 0) (current / target).toFloat().coerceIn(0f, 1f) else 0f
+    val rawRatio = if (target > 0) (current / target).toFloat() else 0f
+    val progress = rawRatio.coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
         animationSpec = tween(durationMillis = 600)
     )
+    val trackColor = if (isDark) Color.White.copy(alpha = 0.08f) else HealthColors.SurfaceVariantLight
 
     Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // "Protein 0/80g"
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(color)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
-            Text(
-                text = "${current.toInt()}/${target.toInt()}g",
+                text = "${current.toInt()}/${target.toInt()}g · %${(rawRatio * 100).toInt()}",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        // Hemen altında yuvarlak makro göstergesi (yüzde metni rahat sığacak şekilde 38.dp)
-        Box(
-            modifier = Modifier.size(38.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val trackColor = if (isDark) HealthColors.SurfaceContainerHighest.copy(alpha = 0.45f)
-            else HealthColors.SurfaceVariantLight
-
-            Canvas(modifier = Modifier.fillMaxSize().padding(1.5.dp)) {
-                val strokeWidth = 3.dp.toPx()
-                val diameter = size.minDimension - strokeWidth
-                val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-                val arcSize = Size(diameter, diameter)
-
-                // Track
-                drawArc(
-                    color = trackColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-
-                // Progress
-                if (animatedProgress > 0f) {
-                    drawArc(
-                        color = color,
-                        startAngle = -90f,
-                        sweepAngle = animatedProgress * 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                    )
-                }
-            }
-
-            // Percentage readout inside circle
-            Text(
-                text = "%${(progress * 100).toInt()}",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false
             )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(trackColor)
+        ) {
+            if (animatedProgress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(color)
+                )
+            }
         }
     }
 }

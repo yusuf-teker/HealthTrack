@@ -28,9 +28,16 @@ internal data class HealthKitSampleTypes(
     val distance: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierDistanceWalkingRunning),
     val activeEnergy: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierActiveEnergyBurned),
     val heartRate: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierHeartRate),
-    val workout: HKWorkoutType = HKObjectType.workoutType()
+    val workout: HKWorkoutType = HKObjectType.workoutType(),
+    val sleepAnalysis: HKCategoryType? = HKObjectType.categoryTypeForIdentifier(HKCategoryTypeIdentifierSleepAnalysis),
+    val restingHeartRate: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierRestingHeartRate),
+    val hrvSdnn: HKQuantityType? = HKObjectType.quantityTypeForIdentifier(HKQuantityTypeIdentifierHeartRateVariabilitySDNN)
 ) {
-    fun toReadSet(): Set<HKObjectType> = buildSet {
+    /**
+     * Original core permission set used for silent/authorized status checks so existing users
+     * retain seamless background & launch sync even before re-prompting for sleep/HRV.
+     */
+    fun toCoreReadSet(): Set<HKObjectType> = buildSet {
         bodyMass?.let(::add)
         bodyFat?.let(::add)
         leanMass?.let(::add)
@@ -39,6 +46,13 @@ internal data class HealthKitSampleTypes(
         activeEnergy?.let(::add)
         heartRate?.let(::add)
         add(workout)
+    }
+
+    fun toReadSet(): Set<HKObjectType> = buildSet {
+        addAll(toCoreReadSet())
+        sleepAnalysis?.let(::add)
+        restingHeartRate?.let(::add)
+        hrvSdnn?.let(::add)
     }
 }
 
@@ -111,7 +125,7 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
                 if (status != HealthPlatformStatus.AVAILABLE) return
 
                 val types = HealthKitSampleTypes()
-                val readTypes = types.toReadSet()
+                val readTypes = types.toCoreReadSet()
 
                 store.getRequestStatusForAuthorizationToShareTypes(
                     typesToShare = emptySet<HKSampleType>(),
@@ -132,7 +146,7 @@ actual fun rememberDeviceHealthBridge(): DeviceHealthBridge {
             override suspend fun isAuthorized(): Boolean {
                 val store = healthStore ?: return false
                 if (status != HealthPlatformStatus.AVAILABLE) return false
-                val readTypes = HealthKitSampleTypes().toReadSet()
+                val readTypes = HealthKitSampleTypes().toCoreReadSet()
                 return suspendCancellableCoroutine { continuation ->
                     store.getRequestStatusForAuthorizationToShareTypes(
                         typesToShare = emptySet<HKSampleType>(),
@@ -178,35 +192,47 @@ internal fun executeHealthKitSync(
                         queryQuantitySamples(store, types.activeEnergy, predicate, 5000u) { activeEnergySamples ->
                             queryQuantitySamples(store, types.heartRate, predicate, 5000u) { heartRateSamples ->
                                 queryWorkoutSamples(store, types.workout, predicate, 1000u) { workoutSamples ->
-                                    val mappedWeights = mapWeightSamples(
-                                        weightSamples = weightSamples,
-                                        fatSamples = fatSamples,
-                                        leanMassSamples = leanMassSamples
-                                    )
-                                    val mappedWorkouts = mapWorkoutSamples(
-                                        workoutSamples = workoutSamples,
-                                        stepSamples = stepSamples,
-                                        distanceSamples = distanceSamples,
-                                        activeEnergySamples = activeEnergySamples,
-                                        heartRateSamples = heartRateSamples
-                                    )
-                                    val dailyStepWorkouts = mapDailyStepWorkouts(
-                                        stepSamples = stepSamples,
-                                        distanceSamples = distanceSamples,
-                                        activeEnergySamples = activeEnergySamples,
-                                        heartRateSamples = heartRateSamples,
-                                        mappedWorkouts = mappedWorkouts
-                                    )
+                                    queryCategorySamples(store, types.sleepAnalysis, predicate, 2000u) { sleepSamples ->
+                                        queryQuantitySamples(store, types.restingHeartRate, predicate, 500u) { rhrSamples ->
+                                            queryQuantitySamples(store, types.hrvSdnn, predicate, 500u) { hrvSamples ->
+                                                val mappedWeights = mapWeightSamples(
+                                                    weightSamples = weightSamples,
+                                                    fatSamples = fatSamples,
+                                                    leanMassSamples = leanMassSamples
+                                                )
+                                                val mappedWorkouts = mapWorkoutSamples(
+                                                    workoutSamples = workoutSamples,
+                                                    stepSamples = stepSamples,
+                                                    distanceSamples = distanceSamples,
+                                                    activeEnergySamples = activeEnergySamples,
+                                                    heartRateSamples = heartRateSamples
+                                                )
+                                                val dailyStepWorkouts = mapDailyStepWorkouts(
+                                                    stepSamples = stepSamples,
+                                                    distanceSamples = distanceSamples,
+                                                    activeEnergySamples = activeEnergySamples,
+                                                    heartRateSamples = heartRateSamples,
+                                                    mappedWorkouts = mappedWorkouts
+                                                )
+                                                val mappedSleep = mapSleepRecords(
+                                                    sleepSamples = sleepSamples,
+                                                    rhrSamples = rhrSamples,
+                                                    hrvSamples = hrvSamples
+                                                )
 
-                                    onResult(
-                                        Result.success(
-                                            DeviceHealthSnapshot(
-                                                weights = mappedWeights,
-                                                workouts = mappedWorkouts + dailyStepWorkouts,
-                                                platformName = "Apple Health"
-                                            )
-                                        )
-                                    )
+                                                onResult(
+                                                    Result.success(
+                                                        DeviceHealthSnapshot(
+                                                            weights = mappedWeights,
+                                                            workouts = mappedWorkouts + dailyStepWorkouts,
+                                                            sleepRecords = mappedSleep,
+                                                            platformName = "Apple Health"
+                                                        )
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -255,6 +281,29 @@ private fun queryWorkoutSamples(
         sortDescriptors = sortDescriptors
     ) { _, samples, _ ->
         onComplete(samples?.filterIsInstance<HKWorkout>().orEmpty())
+    }
+    store.executeQuery(query)
+}
+
+private fun queryCategorySamples(
+    store: HKHealthStore,
+    categoryType: HKCategoryType?,
+    predicate: NSPredicate?,
+    limit: ULong,
+    onComplete: (List<HKCategorySample>) -> Unit
+) {
+    if (categoryType == null) {
+        onComplete(emptyList())
+        return
+    }
+    val sortDescriptors = listOf(NSSortDescriptor(key = HKSampleSortIdentifierStartDate, ascending = false))
+    val query = HKSampleQuery(
+        sampleType = categoryType,
+        predicate = predicate,
+        limit = limit,
+        sortDescriptors = sortDescriptors
+    ) { _, samples, _ ->
+        onComplete(samples?.filterIsInstance<HKCategorySample>().orEmpty())
     }
     store.executeQuery(query)
 }
@@ -537,7 +586,7 @@ private fun aggregateDeduplicatedQuantity(
 }
 
 private fun pickPreferredBundleId(
-    samples: List<HKQuantitySample>,
+    samples: List<HKSample>,
     hintBundleId: String? = null
 ): String {
     if (hintBundleId != null && samples.any { it.sourceRevision.source.bundleIdentifier == hintBundleId }) {
@@ -628,6 +677,109 @@ private fun resolveIosFriendlySourceName(
 
 private fun HKSample.startMillis(): Long = (startDate.timeIntervalSince1970 * 1000.0).toLong()
 private fun HKSample.endMillis(): Long = (endDate.timeIntervalSince1970 * 1000.0).toLong()
+
+private fun mapSleepRecords(
+    sleepSamples: List<HKCategorySample>,
+    rhrSamples: List<HKQuantitySample>,
+    hrvSamples: List<HKQuantitySample>
+): List<DeviceSleepRecord> {
+    if (sleepSamples.isEmpty()) return emptyList()
+
+    val bpmUnit = HKUnit.countUnit().unitDividedByUnit(HKUnit.minuteUnit())
+    val msUnit = HKUnit.secondUnitWithMetricPrefix(HKMetricPrefixMilli)
+
+    val rhrByDate = rhrSamples.groupBy { epochMillisToLocalIsoDate(it.startMillis()) }
+    val hrvByDate = hrvSamples.groupBy { epochMillisToLocalIsoDate(it.startMillis()) }
+
+    val tz = TimeZone.currentSystemDefault()
+    val groupedByWakeDate = sleepSamples.groupBy { sample ->
+        val startMs = sample.startMillis()
+        val endMs = sample.endMillis()
+        val endDate = epochMillisToLocalIsoDate(endMs)
+        val startLocal = Instant.fromEpochMilliseconds(startMs).toLocalDateTime(tz)
+        val endLocal = Instant.fromEpochMilliseconds(endMs).toLocalDateTime(tz)
+        // Late-evening segment before midnight belongs to next morning's wake-up date
+        if (startLocal.hour >= 18 && endLocal.hour >= 18) {
+            shiftDateIso(endDate, 1)
+        } else {
+            endDate
+        }
+    }
+
+    return groupedByWakeDate.entries
+        .sortedByDescending { it.key }
+        .mapNotNull { (wakeDate, daySamples) ->
+            val preferredBundle = pickPreferredBundleId(daySamples)
+            val scoped = daySamples.filter {
+                preferredBundle.isBlank() || it.sourceRevision.source.bundleIdentifier == preferredBundle
+            }.ifEmpty { daySamples }
+
+            var deepSec = 0.0
+            var remSec = 0.0
+            var coreSec = 0.0
+            var unspecifiedSec = 0.0
+            var awakeSec = 0.0
+            var inBedSec = 0.0
+
+            scoped.forEach { sample ->
+                val durSec = ((sample.endMillis() - sample.startMillis()) / 1000.0).coerceAtLeast(0.0)
+                when (sample.value) {
+                    HKCategoryValueSleepAnalysisAsleepDeep -> deepSec += durSec
+                    HKCategoryValueSleepAnalysisAsleepREM -> remSec += durSec
+                    HKCategoryValueSleepAnalysisAsleepCore -> coreSec += durSec
+                    HKCategoryValueSleepAnalysisAsleepUnspecified,
+                    HKCategoryValueSleepAnalysisAsleep -> unspecifiedSec += durSec
+                    HKCategoryValueSleepAnalysisAwake -> awakeSec += durSec
+                    HKCategoryValueSleepAnalysisInBed -> inBedSec += durSec
+                }
+            }
+
+            val deepMin = (deepSec / 60.0).roundToInt()
+            val remMin = (remSec / 60.0).roundToInt()
+            val coreMin = ((coreSec + unspecifiedSec) / 60.0).roundToInt()
+            val totalSleepMin = deepMin + remMin + coreMin
+            if (totalSleepMin < 60) return@mapNotNull null
+
+            val awakeMin = (awakeSec / 60.0).roundToInt()
+            val inBedMin = (inBedSec / 60.0).roundToInt()
+            val rep = scoped.first()
+            val friendlyName = resolveIosFriendlySourceName(
+                bundleId = rep.sourceRevision.source.bundleIdentifier,
+                rawSourceName = rep.sourceRevision.source.name,
+                productType = rep.sourceRevision.productType,
+                isScale = false
+            )
+
+            val rhrBpm = rhrByDate[wakeDate]
+                ?.map { it.quantity.doubleValueForUnit(bpmUnit) }
+                ?.filter { it in 35.0..140.0 }
+                ?.takeIf { it.isNotEmpty() }
+                ?.average()
+                ?.roundToInt()
+
+            val hrvMs = hrvByDate[wakeDate]
+                ?.map { it.quantity.doubleValueForUnit(msUnit) }
+                ?.filter { it in 5.0..250.0 }
+                ?.takeIf { it.isNotEmpty() }
+                ?.average()
+                ?.let { (it * 10.0).roundToInt() / 10.0 }
+
+            DeviceSleepRecord(
+                date = wakeDate,
+                totalSleepMinutes = totalSleepMin,
+                deepMinutes = deepMin,
+                remMinutes = remMin,
+                coreMinutes = coreMin,
+                awakeMinutes = awakeMin,
+                inBedMinutes = inBedMin,
+                restingHeartRateBpm = rhrBpm,
+                hrvMs = hrvMs,
+                bedtimeMillis = scoped.minOfOrNull { it.startMillis() },
+                wakeTimeMillis = scoped.maxOfOrNull { it.endMillis() },
+                sourceName = friendlyName
+            )
+        }
+}
 
 private fun epochMillisToLocalIsoDate(epochMillis: Long): String {
     return try {

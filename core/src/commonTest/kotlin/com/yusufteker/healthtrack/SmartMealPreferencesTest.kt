@@ -203,4 +203,13 @@ class SmartMealPreferencesTest {
         assertTrue(MealPreferencesCatalog.conflictingFavoritesForExcluded("dairy").containsAll(listOf("yogurt", "cheese")))
         assertTrue(MealPreferencesCatalog.conflictingExcludesForFavorite("yogurt").contains("dairy"))
     }
+
+    @Test
+    fun testRestaurantMenuAllergenKeywords() {
+        assertTrue(MealPreferencesCatalog.matchesText("Kremalı Makarna 1 Porsiyon", "dairy"))
+        assertTrue(MealPreferencesCatalog.matchesText("Kremalı Makarna 1 Porsiyon", "gluten"))
+        assertTrue(MealPreferencesCatalog.matchesText("Klasik Hamburger 1 Adet", "gluten"))
+        assertFalse(MealPreferencesCatalog.matchesText("Izgara Tavuk 1 Porsiyon", "dairy"))
+        assertFalse(MealPreferencesCatalog.matchesText("Izgara Tavuk 1 Porsiyon", "gluten"))
+    }
 }

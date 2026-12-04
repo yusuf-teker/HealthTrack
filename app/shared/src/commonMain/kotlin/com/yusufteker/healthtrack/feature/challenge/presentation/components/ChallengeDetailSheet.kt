@@ -45,6 +45,7 @@ fun ChallengeDetailSheet(
     detail: ChallengeDetailDto,
     isNudging: Boolean,
     isLeaving: Boolean,
+    isClaimingReward: Boolean = false,
     nudgeUnlockAtMs: Long? = null,
     onIntent: (ChallengeIntent) -> Unit,
     onDismiss: () -> Unit
@@ -60,6 +61,7 @@ fun ChallengeDetailSheet(
             detail = detail,
             isNudging = isNudging,
             isLeaving = isLeaving,
+            isClaimingReward = isClaimingReward,
             nudgeUnlockAtMs = nudgeUnlockAtMs,
             onIntent = onIntent,
             onDismiss = onDismiss
@@ -72,6 +74,7 @@ fun ChallengeDetailSheetContent(
     detail: ChallengeDetailDto,
     isNudging: Boolean,
     isLeaving: Boolean,
+    isClaimingReward: Boolean = false,
     nudgeUnlockAtMs: Long? = null,
     onIntent: (ChallengeIntent) -> Unit,
     onDismiss: () -> Unit,
@@ -81,8 +84,13 @@ fun ChallengeDetailSheetContent(
     val isDark = LocalIsDarkTheme.current
     val todayIso = remember { getTodayIso() }
     val ch = detail.challenge
+    val isCoop = ch.isCoop
     val isWorkout = ch.typeEnum == ChallengeType.WORKOUT_DAYS
-    val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
+    val accent = when {
+        isCoop -> Color(0xFF10B981)
+        isWorkout -> Color(0xFFF59E0B)
+        else -> Color(0xFF10B981)
+    }
     var showLeaveConfirm by remember { mutableStateOf(false) }
 
     var nowMs by remember(nudgeUnlockAtMs) { mutableStateOf(currentTimeMillis()) }
@@ -186,26 +194,35 @@ fun ChallengeDetailSheetContent(
             ) {
                 Text(
                     text = when (ch.statusEnum) {
-                        ChallengeStatus.ACTIVE -> str(
-                            "${ch.currentRoundNumber}/${ch.durationWeeks}. Hafta",
-                            "Week ${ch.currentRoundNumber}/${ch.durationWeeks}"
-                        )
-                        ChallengeStatus.COMPLETED -> str("Tamamlandı 🏆", "Completed 🏆")
+                        ChallengeStatus.ACTIVE -> if (isCoop) {
+                            str("🤝 Ortak Hedef • %${ch.coopProgressPercent}", "🤝 Co-op Goal • ${ch.coopProgressPercent}%")
+                        } else {
+                            str(
+                                "${ch.currentRoundNumber}/${ch.durationWeeks}. Hafta",
+                                "Week ${ch.currentRoundNumber}/${ch.durationWeeks}"
+                            )
+                        }
+                        ChallengeStatus.COMPLETED -> if (isCoop) {
+                            if (ch.coopSucceeded) str("🎉 Hedefe Ulaşıldı!", "🎉 Goal Achieved!")
+                            else str("Süre Doldu", "Time Ended")
+                        } else str("Tamamlandı 🏆", "Completed 🏆")
                         else -> ch.statusEnum.localizedTitle(lang)
                     },
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                     color = accent
                 )
                 if (ch.statusEnum == ChallengeStatus.ACTIVE) {
+                    val daysLeft = if (isCoop) ch.daysRemainingTotal else ch.daysRemainingInRound
                     Text(
-                        text = str(
-                            "Bu turda ${ch.daysRemainingInRound} gün kaldı",
-                            "${ch.daysRemainingInRound}d left in round"
-                        ),
+                        text = if (isCoop) {
+                            str("$daysLeft gün kaldı", "${daysLeft}d left")
+                        } else {
+                            str("Bu turda $daysLeft gün kaldı", "${daysLeft}d left in round")
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                } else if (ch.statusEnum == ChallengeStatus.COMPLETED) {
+                } else if (ch.statusEnum == ChallengeStatus.COMPLETED && !isCoop) {
                     val winnerName = ch.participants.firstOrNull { it.userId == ch.winnerUserId }?.name
                     Text(
                         text = when {
@@ -216,6 +233,195 @@ fun ChallengeDetailSheetContent(
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = Color(0xFFFACC15)
                     )
+                }
+            }
+        }
+
+        // Prominent Reward & Penalty Stakes Card
+        val rewardDisplay = ch.localizedRewardDisplay(lang)
+        val penaltyDisplay = ch.penaltyTitle?.trim()?.takeIf { it.isNotBlank() }
+        if (rewardDisplay != null || penaltyDisplay != null) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                borderGradient = listOf(Color(0xFFFACC15).copy(alpha = 0.65f), accent.copy(alpha = 0.35f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (rewardDisplay != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = str("🏆 ÖDÜL:", "🏆 REWARD:"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                color = Color(0xFFFACC15)
+                            )
+                            Text(
+                                text = rewardDisplay,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    if (penaltyDisplay != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = str("😈 CEZA:", "😈 STAKES:"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                color = Color(0xFFFB7185)
+                            )
+                            Text(
+                                text = penaltyDisplay,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (ch.statusEnum == ChallengeStatus.COMPLETED && (ch.coopSucceeded || !isCoop) && rewardDisplay != null) {
+                        if (ch.rewardClaimedAt != null) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF10B981).copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = str("🎉 Ödül Kutlandı ✓", "🎉 Reward Celebrated ✓"),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF10B981),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = { onIntent(ChallengeIntent.OnClaimReward(ch.id)) },
+                                enabled = !isClaimingReward,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFF59E0B),
+                                    contentColor = Color.Black
+                                )
+                            ) {
+                                if (isClaimingReward) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.Black)
+                                } else {
+                                    Text(
+                                        text = str("🎉 Ödülü Kutladık ✓", "🎉 Mark Reward Celebrated ✓"),
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Co-op Progress & Team Contributions Showcase
+        val acceptedParticipants = ch.participants.filter { it.inviteStatus == "ACCEPTED" }
+        if (isCoop) {
+            val unit = ch.coopGoalTypeEnum.localizedUnit(lang)
+            val progressFrac = (ch.coopProgressPercent / 100f).coerceIn(0f, 1f)
+            GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column {
+                            Text(
+                                text = "${formatChallengeNumber(ch.coopCurrentValue)} / ${formatChallengeNumber(ch.coopTargetValue)} $unit",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (ch.coopRemainingValue > 0) {
+                                    str(
+                                        "Ödüle kalan: ${formatChallengeNumber(ch.coopRemainingValue)} $unit",
+                                        "${formatChallengeNumber(ch.coopRemainingValue)} $unit left to reward"
+                                    )
+                                } else {
+                                    str("Hedef tamamlandı! 🎉", "Goal completed! 🎉")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accent
+                            )
+                        }
+                        Text(
+                            text = "%${ch.coopProgressPercent}",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                            color = accent
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { progressFrac },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = accent,
+                        trackColor = accent.copy(alpha = 0.16f)
+                    )
+
+                    Text(
+                        text = str("Takım Katkıları", "Team Contributions"),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    acceptedParticipants.forEach { p ->
+                        val shareFrac = (p.coopContributionPercent / 100f).coerceIn(0f, 1f)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AvatarImage(
+                                    profileImageUrl = p.profileImageUrl,
+                                    fallbackInitial = p.name,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Text(
+                                    text = if (p.isCurrentUser) "${p.name} (${str("Sen", "You")})" else p.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${formatChallengeNumber(p.coopContributionValue)} $unit (${p.coopContributionPercent}%)",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = if (p.isCurrentUser) accent else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { shareFrac },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(999.dp)),
+                                color = if (p.isCurrentUser) accent else HealthColors.PrimaryGlow,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -235,9 +441,8 @@ fun ChallengeDetailSheetContent(
             }
         }
 
-        // Current Round 7-Day Matrix (Active challenges)
-        val acceptedParticipants = ch.participants.filter { it.inviteStatus == "ACCEPTED" }
-        if (ch.statusEnum == ChallengeStatus.ACTIVE && acceptedParticipants.any { it.currentRoundDays.isNotEmpty() }) {
+        // Current Round 7-Day Matrix (Active competitive challenges)
+        if (!isCoop && ch.statusEnum == ChallengeStatus.ACTIVE && acceptedParticipants.any { it.currentRoundDays.isNotEmpty() }) {
             Text(
                 text = str("Bu Haftanın Günlük Takibi", "This Week's 7-Day Tracker"),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
@@ -492,7 +697,10 @@ fun ChallengeDetailSheetContent(
                         } else {
                             Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(str("Dürt", "Nudge"), fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (isCoop) str("Keep Going Dürt", "Keep Going") else str("Dürt", "Nudge"),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

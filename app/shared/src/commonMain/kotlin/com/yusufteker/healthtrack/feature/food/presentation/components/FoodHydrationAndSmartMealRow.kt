@@ -98,13 +98,13 @@ fun FoodHydrationAndSmartMealRow(
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF00B4D8).copy(alpha = 0.18f)),
+                                    .background(Color(0xFF3498C8).copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.WaterDrop,
                                     contentDescription = null,
-                                    tint = Color(0xFF00B4D8),
+                                    tint = Color(0xFF3498C8),
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -141,7 +141,7 @@ fun FoodHydrationAndSmartMealRow(
                                 text = "$currentMl",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Black,
-                                color = if (isTargetMet) Color(0xFF00E676) else Color(0xFF00B4D8)
+                                color = if (isTargetMet) Color(0xFF2EB082) else Color(0xFF3498C8)
                             )
                             Text(
                                 text = "/ ${targetMl}ml",
@@ -168,7 +168,7 @@ fun FoodHydrationAndSmartMealRow(
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(
                                         Brush.horizontalGradient(
-                                            listOf(Color(0xFF0096C7), Color(0xFF48CAE4))
+                                            listOf(Color(0xFF2B8CC4), Color(0xFF56B4E9))
                                         )
                                     )
                             )
@@ -182,7 +182,7 @@ fun FoodHydrationAndSmartMealRow(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF00B4D8).copy(alpha = 0.12f),
+                            color = Color(0xFF3498C8).copy(alpha = 0.12f),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
@@ -197,21 +197,21 @@ fun FoodHydrationAndSmartMealRow(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = null,
-                                    tint = Color(0xFF00B4D8),
+                                    tint = Color(0xFF3498C8),
                                     modifier = Modifier.size(11.dp)
                                 )
                                 Text(
                                     text = "250ml",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF00B4D8)
+                                    color = Color(0xFF3498C8)
                                 )
                             }
                         }
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF00B4D8).copy(alpha = 0.12f),
+                            color = Color(0xFF3498C8).copy(alpha = 0.12f),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
@@ -226,7 +226,7 @@ fun FoodHydrationAndSmartMealRow(
                                 Icon(
                                     imageVector = Icons.Default.LocalDrink,
                                     contentDescription = null,
-                                    tint = Color(0xFF00B4D8),
+                                    tint = Color(0xFF3498C8),
                                     modifier = Modifier.size(11.dp)
                                 )
                                 Spacer(modifier = Modifier.width(2.dp))
@@ -234,7 +234,7 @@ fun FoodHydrationAndSmartMealRow(
                                     text = "500ml",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF00B4D8)
+                                    color = Color(0xFF3498C8)
                                 )
                             }
                         }

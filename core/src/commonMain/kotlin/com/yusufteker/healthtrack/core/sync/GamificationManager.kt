@@ -92,6 +92,7 @@ class GamificationManager(
         val friendsCount = tokenStorage?.getFriendsCount(userId)
             ?: settings.getInt("${TokenStorage.KEY_SOCIAL_FRIENDS_COUNT_PREFIX}_$userId", 0).coerceAtLeast(0)
         val latestWeight = weights.firstOrNull { !it.isDeleted && it.weightKg > 0.0 }?.weightKg
+        val restDates = tokenStorage?.getRestModeConfig(todayIso)?.allProtectedDatesUpTo(todayIso).orEmpty()
         val summary = GamificationEngine.evaluate(
             foods = foods,
             workouts = workouts,
@@ -102,7 +103,8 @@ class GamificationManager(
             latestWeightKg = latestWeight,
             todayIso = todayIso,
             hasConnectedDevice = hasConnectedDevice,
-            friendsCount = friendsCount
+            friendsCount = friendsCount,
+            protectedRestDates = restDates
         )
         val nonStepWorkouts = workouts.filter {
             !it.isDeleted && !it.isDailySteps && (it.caloriesBurned > 0 || it.durationMinutes > 0)
@@ -227,6 +229,7 @@ class GamificationManager(
             val goal = inputs.goal
             val latestWeight = weights.firstOrNull { !it.isDeleted && it.weightKg > 0.0 }?.weightKg
             val todayIso = getTodayIso()
+            val restDates = tokenStorage?.getRestModeConfig(todayIso)?.allProtectedDatesUpTo(todayIso).orEmpty()
             val summary = GamificationEngine.evaluate(
                 foods = foods,
                 workouts = workouts,
@@ -237,7 +240,8 @@ class GamificationManager(
                 latestWeightKg = latestWeight,
                 todayIso = todayIso,
                 hasConnectedDevice = hasConnectedDevice,
-                friendsCount = friendsCount
+                friendsCount = friendsCount,
+                protectedRestDates = restDates
             )
 
             val nonStepWorkouts = workouts.filter {

@@ -179,4 +179,44 @@ class ChallengeModelsTest {
 
         assertEquals("", formatNudgeCooldownRemaining(0L, AppLanguage.TR))
     }
+
+    @Test
+    fun `coop challenge helpers and backward-compatible json deserialization work`() {
+        val legacyJson = """
+            {
+              "id": "legacy-1",
+              "creatorId": 1,
+              "title": "Haftada 3 Gün Spor (20dk)",
+              "type": "WORKOUT_DAYS",
+              "targetDaysPerWeek": 3,
+              "status": "ACTIVE"
+            }
+        """.trimIndent()
+        val legacyDto = json.decodeFromString<ChallengeDto>(legacyJson)
+        assertFalse(legacyDto.isCoop)
+        assertEquals(ChallengeMode.COMPETITIVE, legacyDto.modeEnum)
+
+        val coopDto = ChallengeDto(
+            id = "coop-1",
+            creatorId = 1,
+            title = "",
+            type = "WORKOUT_DAYS",
+            durationWeeks = 12,
+            status = "ACTIVE",
+            mode = "COOP",
+            coopGoalType = "CALORIES_BURNED",
+            coopTargetValue = 100_000,
+            coopCurrentValue = 68_400,
+            coopProgressPercent = 68,
+            rewardEmoji = "✈️",
+            rewardTitle = "Kapadokya Tatili",
+            penaltyTitle = "En az katkı yapan yemekleri öder"
+        )
+        assertTrue(coopDto.isCoop)
+        assertEquals(31_600, coopDto.coopRemainingValue)
+        assertEquals("✈️ Kapadokya Tatili", coopDto.localizedRewardDisplay(AppLanguage.TR))
+        assertEquals("Birlikte 100.000 kcal", coopDto.localizedTitle(AppLanguage.TR))
+        assertEquals("Together 100.000 kcal", coopDto.localizedTitle(AppLanguage.EN))
+        assertEquals("Ortak Hedef: 100.000 kcal • 3 Ay (12 Hafta)", coopDto.localizedCoopRuleSummary(AppLanguage.TR))
+    }
 }

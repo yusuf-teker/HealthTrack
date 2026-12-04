@@ -22,6 +22,7 @@ import com.yusufteker.healthtrack.core.model.CelebrationEvent
 import com.yusufteker.healthtrack.core.model.CelebrationType
 import com.yusufteker.healthtrack.core.model.ChallengeDto
 import com.yusufteker.healthtrack.core.model.ChallengeParticipantDto
+import com.yusufteker.healthtrack.core.model.DeviceSleepRecord
 import com.yusufteker.healthtrack.core.model.FriendHealthProfileDto
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.FriendWeightPointDto
@@ -30,6 +31,7 @@ import com.yusufteker.healthtrack.core.model.FriendWorkoutActivityDto
 import com.yusufteker.healthtrack.core.model.MotivationalToastEvent
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WidgetTelemetrySnapshot
+import com.yusufteker.healthtrack.core.sync.BioTelemetryScoreEngine
 import com.yusufteker.healthtrack.core.sync.DailyRecapSnapshot
 import com.yusufteker.healthtrack.core.sync.WeeklySummarySnapshot
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
@@ -1075,5 +1077,131 @@ fun DeviceConnectHintCardScaleLightPreview() {
                 onDismissForever = {}
             )
         }
+    }
+}
+
+private val sampleBioSleep = BioTelemetryScoreEngine.calculateSleepScore(
+    DeviceSleepRecord(
+        date = "2026-12-04",
+        totalSleepMinutes = 462,
+        deepMinutes = 86,
+        remMinutes = 104,
+        coreMinutes = 272,
+        awakeMinutes = 18,
+        restingHeartRateBpm = 56,
+        hrvMs = 64.0,
+        sourceName = "Apple Watch"
+    )
+)
+
+private val sampleBioNutrition = BioTelemetryScoreEngine.calculateNutritionScore(
+    consumedCalories = 1860,
+    targetCalories = 2100,
+    proteinG = 136.0,
+    proteinTargetG = 140.0,
+    carbsG = 195.0,
+    carbsTargetG = 220.0,
+    fatG = 58.0,
+    fatTargetG = 65.0,
+    fiberG = 24.0,
+    fiberTargetG = 30.0,
+    waterMl = 2100,
+    waterTargetMl = 2500
+)
+
+private val sampleBioEnergy = BioTelemetryScoreEngine.calculateEnergyBank(
+    sleepScore = sampleBioSleep,
+    burnedCalories = 320,
+    workoutDurationMinutes = 35,
+    yesterdayBurnedCalories = 280,
+    nutritionScore = sampleBioNutrition,
+    waterMl = 2100,
+    waterTargetMl = 2500,
+    currentHour = 16,
+    isToday = true
+)
+
+@Preview
+@Composable
+fun DailyBioTelemetryStripDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            DailyBioTelemetryStrip(
+                nutritionScore = sampleBioNutrition,
+                energyBank = sampleBioEnergy,
+                sleepScore = sampleBioSleep,
+                onNutritionScoreClick = {},
+                onEnergyBankClick = {},
+                onSleepOrStrainClick = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun DailyBioTelemetryStripLightStrainPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp)
+        ) {
+            DailyBioTelemetryStrip(
+                nutritionScore = sampleBioNutrition,
+                energyBank = sampleBioEnergy.copy(
+                    currentBattery = 22,
+                    isSleepBacked = false,
+                    strainScore = 76
+                ),
+                sleepScore = null,
+                onNutritionScoreClick = {},
+                onEnergyBankClick = {},
+                onSleepOrStrainClick = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun StrainDetailSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        StrainDetailSheet(
+            strainScore = 68,
+            burnedCalories = 390,
+            workoutDurationMinutes = 42,
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun NutritionScoreDetailSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        NutritionScoreDetailSheet(breakdown = sampleBioNutrition, onDismiss = {})
+    }
+}
+
+@Preview
+@Composable
+fun EnergyBankDetailSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        EnergyBankDetailSheet(snapshot = sampleBioEnergy, onDismiss = {})
+    }
+}
+
+@Preview
+@Composable
+fun SleepScoreDetailSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        SleepScoreDetailSheet(sleepScore = sampleBioSleep, onDismiss = {})
     }
 }

@@ -8,7 +8,10 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
+import com.yusufteker.healthtrack.core.sync.AdaptiveTelemetryEngine
 import com.yusufteker.healthtrack.core.sync.HealthReportAiGenerator
+import com.yusufteker.healthtrack.core.sync.SyncEngine
+import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.getWeekBoundsIso
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
@@ -22,7 +25,8 @@ import kotlin.math.roundToInt
 class AnalyticsViewModel(
     private val database: HealthDatabase,
     private val tokenStorage: TokenStorage,
-    private val reportGenerator: HealthReportAiGenerator
+    private val reportGenerator: HealthReportAiGenerator,
+    private val syncEngine: SyncEngine? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -45,8 +49,15 @@ class AnalyticsViewModel(
     private var cachedWaters: List<WaterEntry> = emptyList()
     private var cachedGoal: NutritionGoal = NutritionGoal(id = "default", userId = 0)
     private var cachedReports: List<HealthAiReport> = emptyList()
+    private var cachedSleepRecords: List<DeviceSleepRecord> = tokenStorage.getSleepRecords()
 
     init {
+        viewModelScope.launch {
+            tokenStorage.sleepRecordsFlow.collect { records ->
+                cachedSleepRecords = records
+                refreshCurrentSelectionPreview()
+            }
+        }
         viewModelScope.launch {
             tokenStorage.sessionFlow
                 .distinctUntilChangedBy { it.hasActiveSession to it.userId }
@@ -234,6 +245,45 @@ class AnalyticsViewModel(
             AnalyticsIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
             AnalyticsIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
             is AnalyticsIntent.OnShowInfoMessage -> _state.update { it.copy(infoMessage = intent.message) }
+            is AnalyticsIntent.OnApplyAdaptiveCalorieTarget -> applyAdaptiveCalorieTarget(intent.newCalories)
+        }
+    }
+
+    private fun applyAdaptiveCalorieTarget(newCalories: Int) {
+        val userId = tokenStorage.getUserId()
+        if (userId == 0) return
+        val safeCalories = newCalories.coerceIn(1200, 4500)
+        val baseGoal = if (cachedGoal.userId != 0) cachedGoal else NutritionGoal(id = "goal_$userId", userId = userId)
+        val proteinCalories = baseGoal.proteinG * 4.0
+        val remainingCalories = (safeCalories - proteinCalories).coerceAtLeast(300.0)
+        val currentNonProteinCal = (baseGoal.carbsG * 4.0) + (baseGoal.fatG * 9.0)
+        val carbShare = if (currentNonProteinCal > 100.0) {
+            ((baseGoal.carbsG * 4.0) / currentNonProteinCal).coerceIn(0.35, 0.70)
+        } else {
+            0.55
+        }
+        val newCarbsG = kotlin.math.round((remainingCalories * carbShare) / 4.0)
+        val newFatG = kotlin.math.round((remainingCalories * (1.0 - carbShare)) / 9.0).coerceAtLeast(25.0)
+        val updatedGoal = baseGoal.copy(
+            id = baseGoal.id.ifBlank { "goal_$userId" },
+            userId = userId,
+            calories = safeCalories,
+            carbsG = newCarbsG,
+            fatG = newFatG,
+            updatedAt = currentTimeMillis(),
+            syncStatus = SyncStatus.PENDING
+        )
+        viewModelScope.launch {
+            database.upsertNutritionGoal(updatedGoal)
+            _state.update {
+                it.copy(
+                    infoMessage = trEn(
+                        "✓ Günlük kalori hedefin $safeCalories kcal olarak kalibre edildi.",
+                        "✓ Daily calorie target calibrated to $safeCalories kcal."
+                    )
+                )
+            }
+            launch { syncEngine?.sync() }
         }
     }
 
@@ -265,6 +315,29 @@ class AnalyticsViewModel(
                 isSelected = s.periodType == AnalysisPeriodType.DAILY && dateIso == s.selectedDate
             )
         }
+
+        val todayIso = getTodayIso()
+        val effectiveUserWeight = cachedWeights
+            .filter { !it.isDeleted && it.weightKg > 0.0 }
+            .maxByOrNull { it.date }?.weightKg ?: fallbackWeight
+        val adaptiveTdee = AdaptiveTelemetryEngine.calculateAdaptiveTdee(
+            foodLogs = cachedFoods,
+            weights = cachedWeights,
+            currentGoal = cachedGoal,
+            fitnessGoal = fitnessGoal,
+            referenceDateIso = todayIso
+        )
+        val correlations = AdaptiveTelemetryEngine.discoverCorrelations(
+            foodLogs = cachedFoods,
+            workouts = cachedWorkouts,
+            weights = cachedWeights,
+            waters = cachedWaters,
+            sleepRecords = cachedSleepRecords,
+            goal = cachedGoal,
+            fitnessGoal = fitnessGoal,
+            userWeightKg = effectiveUserWeight,
+            referenceDateIso = todayIso
+        )
 
         if (s.periodType == AnalysisPeriodType.DAILY) {
             val dayFoods = cachedFoods.filter { it.date == s.selectedDate && !it.isDeleted }
@@ -331,7 +404,9 @@ class AnalyticsViewModel(
                     previewWeightDeltaKg = weightDelta,
                     previewLoggedDays = if (dayFoods.isNotEmpty() || dayWorkouts.isNotEmpty()) 1 else 0,
                     weeklyDailyBars = weekBars,
-                    deterministicInsights = insights
+                    deterministicInsights = insights,
+                    adaptiveTdee = adaptiveTdee,
+                    crossDomainCorrelations = correlations
                 )
             }
         } else {
@@ -407,7 +482,9 @@ class AnalyticsViewModel(
                     previewWeightDeltaKg = weekDelta,
                     previewLoggedDays = loggedDays,
                     weeklyDailyBars = weekBars,
-                    deterministicInsights = insights
+                    deterministicInsights = insights,
+                    adaptiveTdee = adaptiveTdee,
+                    crossDomainCorrelations = correlations
                 )
             }
         }

@@ -79,7 +79,13 @@ class ChallengeViewModel(
                 refreshOverview(force = true, showMainLoader = false)
             }
             is ChallengeIntent.OnOpenCreateSheet -> {
+                val resolvedMode = intent.presetMode ?: if (intent.presetType != null) ChallengeMode.COMPETITIVE else ChallengeMode.COOP
+                val resolvedCoopType = intent.presetCoopGoalType ?: CoopGoalType.CALORIES_BURNED
+                val resolvedCoopTarget = intent.presetCoopTarget ?: resolvedCoopType.presets[1]
                 val baseForm = ChallengeCreateFormState(
+                    mode = resolvedMode,
+                    coopGoalType = resolvedCoopType,
+                    coopTargetInput = resolvedCoopTarget.toString(),
                     type = intent.presetType ?: ChallengeType.WORKOUT_DAYS,
                     targetDaysPerWeek = intent.presetDays ?: 3,
                     minWorkoutMinutes = intent.presetMinutes ?: 20,
@@ -107,6 +113,35 @@ class ChallengeViewModel(
             }
             is ChallengeIntent.OnDismissCreateSheet -> {
                 _state.update { it.copy(isCreateSheetOpen = false, createError = null) }
+            }
+            is ChallengeIntent.OnModeSelected -> {
+                _state.update { it.copy(form = it.form.copy(mode = intent.mode), createError = null) }
+            }
+            is ChallengeIntent.OnCoopGoalTypeSelected -> {
+                _state.update {
+                    it.copy(
+                        form = it.form.copy(
+                            coopGoalType = intent.goalType,
+                            coopTargetInput = intent.goalType.presets[1].toString()
+                        ),
+                        createError = null
+                    )
+                }
+            }
+            is ChallengeIntent.OnCoopTargetChanged -> {
+                val digitsOnly = intent.raw.filter { ch -> ch.isDigit() }.take(7)
+                _state.update {
+                    it.copy(form = it.form.copy(coopTargetInput = digitsOnly), createError = null)
+                }
+            }
+            is ChallengeIntent.OnRewardEmojiSelected -> {
+                _state.update { it.copy(form = it.form.copy(rewardEmoji = intent.emoji.take(16))) }
+            }
+            is ChallengeIntent.OnRewardTitleChanged -> {
+                _state.update { it.copy(form = it.form.copy(rewardTitle = intent.title.take(160)), createError = null) }
+            }
+            is ChallengeIntent.OnPenaltyTitleChanged -> {
+                _state.update { it.copy(form = it.form.copy(penaltyTitle = intent.penalty.take(160))) }
             }
             is ChallengeIntent.OnTitleChanged -> {
                 _state.update { it.copy(form = it.form.copy(title = intent.title.take(120)), createError = null) }
@@ -207,6 +242,7 @@ class ChallengeViewModel(
             }
             is ChallengeIntent.OnLeaveOrCancelChallenge -> leaveOrCancel(intent.challengeId)
             is ChallengeIntent.OnNudgeChallenge -> nudgeChallenge(intent.challengeId)
+            is ChallengeIntent.OnClaimReward -> claimReward(intent.challengeId)
             is ChallengeIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
             is ChallengeIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
         }
@@ -277,18 +313,43 @@ class ChallengeViewModel(
             }
             return
         }
+        val coopTarget = form.effectiveCoopTarget
+        if (form.mode == ChallengeMode.COOP) {
+            val minRequired = when (form.coopGoalType) {
+                CoopGoalType.CALORIES_BURNED -> 100
+                CoopGoalType.WORKOUT_MINUTES -> 30
+                CoopGoalType.WORKOUT_DAYS -> 3
+            }
+            if (coopTarget < minRequired) {
+                _state.update {
+                    it.copy(
+                        createError = trEn(
+                            "Ortak hedef en az $minRequired ${form.coopGoalType.localizedUnit()} olmalı.",
+                            "Team goal must be at least $minRequired ${form.coopGoalType.localizedUnit()}."
+                        )
+                    )
+                }
+                return
+            }
+        }
 
         viewModelScope.launch {
             _state.update { it.copy(isSubmittingCreate = true, createError = null) }
             val req = CreateChallengeRequestDto(
                 title = form.title.trim(),
-                type = form.type.id,
+                type = if (form.mode == ChallengeMode.COOP) ChallengeType.WORKOUT_DAYS.id else form.type.id,
                 targetDaysPerWeek = form.targetDaysPerWeek,
                 minWorkoutMinutes = form.effectiveMinMinutes,
                 calorieTolerancePercent = form.calorieTolerancePercent,
                 durationWeeks = weeks,
                 inviteeUserIds = form.selectedFriendIds.toList(),
-                note = form.note.trim().takeIf { it.isNotBlank() }
+                note = form.note.trim().takeIf { it.isNotBlank() },
+                mode = form.mode.id,
+                coopGoalType = if (form.mode == ChallengeMode.COOP) form.coopGoalType.id else null,
+                coopTargetValue = if (form.mode == ChallengeMode.COOP) coopTarget else 0,
+                rewardTitle = form.rewardTitle.trim().takeIf { it.isNotBlank() },
+                rewardEmoji = form.rewardEmoji.trim().takeIf { it.isNotBlank() },
+                penaltyTitle = form.penaltyTitle.trim().takeIf { it.isNotBlank() }
             )
             apiClient.createChallenge(req)
                 .onSuccess {
@@ -296,10 +357,11 @@ class ChallengeViewModel(
                         it.copy(
                             isSubmittingCreate = false,
                             isCreateSheetOpen = false,
-                            infoMessage = trEn(
-                                "Challenge daveti gönderildi! ⚔️",
-                                "Challenge invite sent! ⚔️"
-                            )
+                            infoMessage = if (form.mode == ChallengeMode.COOP) {
+                                trEn("Ortak hedef daveti gönderildi! 🤝", "Co-op goal invite sent! 🤝")
+                            } else {
+                                trEn("Challenge daveti gönderildi! ⚔️", "Challenge invite sent! ⚔️")
+                            }
                         )
                     }
                     challengeRepository.refresh(force = true)
@@ -485,6 +547,40 @@ class ChallengeViewModel(
                                 error = err,
                                 operationTr = "Hatırlatma gönderilemedi",
                                 operationEn = "Could not send nudge"
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun claimReward(challengeId: String) {
+        if (_state.value.isClaimingReward) return
+        viewModelScope.launch {
+            _state.update { it.copy(isClaimingReward = true) }
+            challengeRepository.claimReward(challengeId)
+                .onSuccess { updated ->
+                    _state.update { current ->
+                        current.copy(
+                            isClaimingReward = false,
+                            selectedDetail = current.selectedDetail?.let { detail ->
+                                if (detail.challenge.id == challengeId) detail.copy(challenge = updated) else detail
+                            },
+                            infoMessage = trEn(
+                                "Ödül kutlandı olarak işaretlendi! 🎉",
+                                "Reward marked as celebrated! 🎉"
+                            )
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _state.update {
+                        it.copy(
+                            isClaimingReward = false,
+                            errorMessage = formatActionableApiError(
+                                error = err,
+                                operationTr = "Ödül işaretlenemedi",
+                                operationEn = "Could not mark reward"
                             )
                         )
                     }

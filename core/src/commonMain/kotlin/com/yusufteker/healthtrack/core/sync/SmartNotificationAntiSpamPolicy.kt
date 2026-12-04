@@ -5,6 +5,7 @@ import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.utils.calculateDaysBetween
 
 enum class AntiSpamBlockReason {
+    REST_MODE_ACTIVE,
     QUIET_HOURS,
     DAILY_CAP_REACHED,
     GLOBAL_COOLDOWN_ACTIVE,
@@ -117,6 +118,10 @@ object SmartNotificationAntiSpamPolicy {
         minuteOfHour: Int,
         nowMs: Long
     ): AntiSpamDecision {
+        val restConfig = tokenStorage.getRestModeConfig(todayIso)
+        if (restConfig.isActiveOn(todayIso) && restConfig.muteReminders) {
+            return AntiSpamDecision(allowed = false, blockReason = AntiSpamBlockReason.REST_MODE_ACTIVE)
+        }
         val lastSameTypeDate = when (type) {
             HealthReminderType.WORKOUT -> tokenStorage.getLastWorkoutReminderDate()
             HealthReminderType.WEIGHT -> tokenStorage.getLastWeightReminderDate()

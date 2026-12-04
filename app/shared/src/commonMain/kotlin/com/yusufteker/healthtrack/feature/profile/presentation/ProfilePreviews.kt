@@ -1,10 +1,18 @@
 package com.yusufteker.healthtrack.feature.profile.presentation
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.RestModeConfig
+import com.yusufteker.healthtrack.core.model.RestModeReason
+import com.yusufteker.healthtrack.core.utils.getTodayIso
+import com.yusufteker.healthtrack.core.utils.shiftDateIso
+import com.yusufteker.healthtrack.feature.profile.presentation.components.MealPreferencesBottomSheetContent
+import com.yusufteker.healthtrack.feature.profile.presentation.components.RestModeBottomSheetContent
 import com.yusufteker.healthtrack.theme.AppThemeColor
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
 
@@ -191,5 +199,78 @@ fun ProfileNotificationsThemeLightPreview() {
             onLogout = {},
             initialTab = ProfileTab.NOTIFICATIONS_THEME
         )
+    }
+}
+
+@Preview
+@Composable
+fun RestModeBottomSheetInactiveDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            RestModeBottomSheetContent(
+                config = RestModeConfig(),
+                onActivate = { _, _, _ -> },
+                onDisable = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun RestModeBottomSheetActiveLightPreview() {
+    val today = getTodayIso()
+    HealthTrackTheme(darkTheme = false, themeAccent = AppThemeColor.TEAL) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            RestModeBottomSheetContent(
+                config = RestModeConfig(
+                    isEnabled = true,
+                    reason = RestModeReason.VACATION,
+                    startDateIso = today,
+                    endDateIso = shiftDateIso(today, 4),
+                    muteReminders = true
+                ),
+                onActivate = { _, _, _ -> },
+                onDisable = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun MealPreferencesBottomSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            MealPreferencesBottomSheetContent(
+                excludedIngredients = setOf("dairy", "gluten"),
+                favoriteIngredients = setOf("chicken", "salad"),
+                onToggleExcludedIngredient = {},
+                onAddCustomExcludedIngredient = {},
+                onToggleFavoriteIngredient = {},
+                onAddCustomFavoriteIngredient = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun MealPreferencesBottomSheetLightPreview() {
+    HealthTrackTheme(darkTheme = false, themeAccent = AppThemeColor.TEAL) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            MealPreferencesBottomSheetContent(
+                excludedIngredients = emptySet(),
+                favoriteIngredients = emptySet(),
+                onToggleExcludedIngredient = {},
+                onAddCustomExcludedIngredient = {},
+                onToggleFavoriteIngredient = {},
+                onAddCustomFavoriteIngredient = {},
+                onDismiss = {}
+            )
+        }
     }
 }

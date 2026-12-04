@@ -30,7 +30,7 @@ fun GlassCard(
     shape: Shape = RoundedCornerShape(20.dp),
     backgroundColor: Color? = null,
     borderGradient: List<Color>? = null,
-    borderWidth: Dp = 1.dp,
+    borderWidth: Dp = 0.85.dp,
     elevation: Dp = 8.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
@@ -38,37 +38,35 @@ fun GlassCard(
     val isDark = LocalIsDarkTheme.current
 
     val glassBg = backgroundColor ?: if (isDark) {
-        HealthColors.SurfaceContainer.copy(alpha = 0.82f)
+        HealthColors.SurfaceContainer.copy(alpha = 0.88f)
     } else {
-        HealthColors.SurfaceLight.copy(alpha = 0.95f)
+        HealthColors.SurfaceLight.copy(alpha = 0.96f)
     }
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val actualBorderBrush = remember(isDark, borderGradient, primaryColor) {
+    val actualBorderBrush = remember(isDark, borderGradient) {
         val colors = borderGradient ?: if (isDark) {
             listOf(
-                Color.White.copy(alpha = 0.12f),
-                HealthColors.Primary.copy(alpha = 0.08f),
-                Color.White.copy(alpha = 0.02f)
+                Color.White.copy(alpha = 0.08f),
+                Color.White.copy(alpha = 0.03f)
             )
         } else {
             listOf(
-                Color.White.copy(alpha = 0.85f),
-                primaryColor.copy(alpha = 0.15f)
+                Color(0xFFE2E6EF),
+                Color(0xFFE2E6EF).copy(alpha = 0.65f)
             )
         }
         Brush.linearGradient(colors)
     }
 
-    // In dark mode on obsidian background, glowing border + translucent surface define depth
+    // In dark mode on obsidian background, subtle glass edge + translucent surface define depth
     // without forcing an expensive hardware RenderNode shadow layer on every card.
     val shadowModifier = if (!isDark && elevation > 0.dp) {
         Modifier.shadow(
             elevation = elevation,
             shape = shape,
             clip = false,
-            ambientColor = primaryColor.copy(alpha = 0.08f),
-            spotColor = primaryColor.copy(alpha = 0.12f)
+            ambientColor = Color.Black.copy(alpha = 0.04f),
+            spotColor = Color.Black.copy(alpha = 0.06f)
         )
     } else {
         Modifier

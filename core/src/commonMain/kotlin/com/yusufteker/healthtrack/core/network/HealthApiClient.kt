@@ -18,13 +18,21 @@ import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.roundToInt
 
 @Serializable
 data class FoodAiRequestDto(
     val text: String,
     val date: String,
     val imageBase64: String? = null,
-    val imageMimeType: String? = "image/jpeg"
+    val imageMimeType: String? = "image/jpeg",
+    val mode: String? = null
 )
 
 @Serializable
@@ -205,6 +213,19 @@ class HealthApiClient(
         encodeDefaults = true
     }
 
+    private val publicHttpClient: HttpClient by lazy {
+        HttpClient {
+            install(ContentNegotiation) {
+                json(this@HealthApiClient.json)
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 15_000
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 15_000
+            }
+        }
+    }
+
     val httpClient: HttpClient by lazy {
         HttpClient {
             install(ContentNegotiation) {
@@ -346,15 +367,118 @@ class HealthApiClient(
         }
     }
 
+    suspend fun lookupProductByBarcode(barcode: String): Result<FoodAiResultDto> = safeApiCall {
+        val cleanCode = barcode.filter(Char::isDigit)
+        if (cleanCode.length < 8) {
+            throw IllegalArgumentException(
+                trEn("Geçersiz barkod formatı.", "Invalid barcode format.")
+            )
+        }
+
+        val url =
+            "https://world.openfoodfacts.org/api/v2/product/$cleanCode.json?fields=product_name,product_name_tr,brands,serving_size,serving_quantity,nutriments"
+        val response = publicHttpClient.get(url) {
+            header(HttpHeaders.UserAgent, "HealthTrack/1.0 (https://healthtrack.app)")
+        }
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException(
+                trEn(
+                    "Bu barkod ($cleanCode) ürün veritabanında bulunamadı. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.",
+                    "Barcode ($cleanCode) was not found in the product database. Snap the nutrition label to add it with AI."
+                )
+            )
+        }
+
+        val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val status = (root["status"] as? JsonPrimitive)?.intOrNull ?: 0
+        val product = root["product"] as? JsonObject
+        if (status != 1 || product == null) {
+            throw IllegalStateException(
+                trEn(
+                    "Bu barkod ($cleanCode) ürün veritabanında bulunamadı. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.",
+                    "Barcode ($cleanCode) was not found in the product database. Snap the nutrition label to add it with AI."
+                )
+            )
+        }
+
+        fun JsonObject.str(key: String): String? =
+            (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotBlank() }
+
+        fun JsonObject.num(key: String): Double? =
+            (this[key] as? JsonPrimitive)?.doubleOrNull
+
+        val rawName = product.str("product_name_tr")
+            ?: product.str("product_name")
+            ?: trEn("Paketli Ürün ($cleanCode)", "Packaged Product ($cleanCode)")
+        val primaryBrand = product.str("brands")
+            ?.split(",")
+            ?.firstOrNull()
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+        val displayName = if (primaryBrand != null && !rawName.contains(primaryBrand, ignoreCase = true)) {
+            "$primaryBrand $rawName"
+        } else {
+            rawName
+        }
+
+        val nutriments = product["nutriments"] as? JsonObject
+        val servingSize = product.str("serving_size")
+        val kcalServing = nutriments?.num("energy-kcal_serving")
+            ?: nutriments?.num("energy-kj_serving")?.div(4.184)
+        val kcal100g = nutriments?.num("energy-kcal_100g")
+            ?: nutriments?.num("energy-kj_100g")?.div(4.184)
+
+        val useServing = kcalServing != null && kcalServing > 0.0 && servingSize != null
+        val suffix = if (useServing) "_serving" else "_100g"
+        val calories = ((if (useServing) kcalServing else kcal100g) ?: 0.0).roundToInt().coerceAtLeast(0)
+        val protein = ((nutriments?.num("proteins$suffix") ?: 0.0) * 10.0).roundToInt() / 10.0
+        val carbs = ((nutriments?.num("carbohydrates$suffix") ?: 0.0) * 10.0).roundToInt() / 10.0
+        val fat = ((nutriments?.num("fat$suffix") ?: 0.0) * 10.0).roundToInt() / 10.0
+        val fiber = ((nutriments?.num("fiber$suffix") ?: 0.0) * 10.0).roundToInt() / 10.0
+
+        if (calories == 0 && protein == 0.0 && carbs == 0.0 && fat == 0.0) {
+            throw IllegalStateException(
+                trEn(
+                    "$displayName bulundu ancak besin değerleri eksik. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.",
+                    "$displayName was found, but its nutrition values are missing. Snap the nutrition label to add it with AI."
+                )
+            )
+        }
+
+        val portion = if (useServing && servingSize != null) servingSize else "100g"
+        val item = FoodItem(
+            id = "barcode_$cleanCode",
+            name = displayName,
+            formattedPortion = portion,
+            calories = calories,
+            proteinG = protein,
+            carbsG = carbs,
+            fatG = fat,
+            fiberG = fiber,
+            iconKey = "meal"
+        )
+
+        FoodAiResultDto(
+            summary = trEn("Barkod ile bulundu ($cleanCode)", "Found via barcode ($cleanCode)"),
+            totalCalories = calories,
+            items = listOf(item),
+            disclaimer = trEn(
+                "OpenFoodFacts ürün veritabanından alındı (AI kotası kullanılmadı).",
+                "Loaded from OpenFoodFacts database (no AI quota used)."
+            )
+        )
+    }
+
     suspend fun analyzeFood(
         text: String,
         date: String,
         imageBase64: String? = null,
-        imageMimeType: String? = "image/jpeg"
+        imageMimeType: String? = "image/jpeg",
+        mode: String? = null
     ): Result<FoodAiResultDto> = safeApiCall {
         val response = httpClient.post("/health/ai/food") {
             contentType(ContentType.Application.Json)
-            setBody(FoodAiRequestDto(text, date, imageBase64, imageMimeType))
+            setBody(FoodAiRequestDto(text, date, imageBase64, imageMimeType, mode))
         }
         if (response.status.isSuccess()) {
             response.body<FoodAiResultDto>()
@@ -764,6 +888,19 @@ class HealthApiClient(
             throw response.toHttpApiException(
                 "Hatırlatma gönderilemedi",
                 "Could not send challenge nudge",
+                json
+            )
+        }
+    }
+
+    suspend fun claimChallengeReward(challengeId: String): Result<ChallengeDto> = safeApiCall {
+        val response = httpClient.post("/health/challenges/$challengeId/claim-reward")
+        if (response.status.isSuccess()) {
+            response.body<ChallengeDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Ödül kutlandı olarak işaretlenemedi",
+                "Could not mark challenge reward as celebrated",
                 json
             )
         }

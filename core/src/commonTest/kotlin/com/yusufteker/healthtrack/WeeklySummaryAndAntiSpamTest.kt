@@ -7,6 +7,8 @@ import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.HealthReminderType
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.RestModeConfig
+import com.yusufteker.healthtrack.core.model.RestModeReason
 import com.yusufteker.healthtrack.core.model.WaterEntry
 import com.yusufteker.healthtrack.core.model.WeightEntry
 import com.yusufteker.healthtrack.core.model.WorkoutLog
@@ -327,5 +329,46 @@ class WeeklySummaryAndAntiSpamTest {
             nowMs = baseMs + 10 * 86_400_000L
         )
         assertEquals(0, tokenStorage.getIgnoredFoodNotificationCount())
+    }
+
+    @Test
+    fun antiSpam_blocksRemindersWhenRestModeActiveAndAutoExpiresAfterEndDate() {
+        val tokenStorage = TokenStorage(MapSettings())
+        val baseMs = 1_700_000_000_000L
+
+        tokenStorage.saveRestModeConfig(
+            RestModeConfig(
+                isEnabled = true,
+                reason = RestModeReason.VACATION,
+                startDateIso = "2026-12-04",
+                endDateIso = "2026-12-06",
+                muteReminders = true
+            )
+        )
+
+        val blocked = SmartNotificationAntiSpamPolicy.evaluateFromStorage(
+            tokenStorage = tokenStorage,
+            type = HealthReminderType.WORKOUT,
+            todayIso = "2026-12-05",
+            hourOfDay = 14,
+            minuteOfHour = 0,
+            nowMs = baseMs
+        )
+        assertFalse(blocked.allowed)
+        assertEquals(AntiSpamBlockReason.REST_MODE_ACTIVE, blocked.blockReason)
+
+        // Past end date (2026-12-07 > 2026-12-06) -> auto-expires & archives dates
+        val allowedAfterVacation = SmartNotificationAntiSpamPolicy.evaluateFromStorage(
+            tokenStorage = tokenStorage,
+            type = HealthReminderType.WORKOUT,
+            todayIso = "2026-12-07",
+            hourOfDay = 14,
+            minuteOfHour = 0,
+            nowMs = baseMs
+        )
+        assertTrue(allowedAfterVacation.allowed)
+        val expiredConfig = tokenStorage.getRestModeConfig("2026-12-07")
+        assertFalse(expiredConfig.isEnabled)
+        assertTrue(expiredConfig.historicalProtectedDates.containsAll(listOf("2026-12-04", "2026-12-05", "2026-12-06")))
     }
 }

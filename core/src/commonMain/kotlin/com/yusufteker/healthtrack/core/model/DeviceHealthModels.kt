@@ -88,12 +88,29 @@ data class DeviceWorkoutRecord(
     val sourceName: String = trEn("Akıllı Saat", "Smartwatch")
 )
 
+@Serializable
+data class DeviceSleepRecord(
+    val date: String, // Wake-up local date YYYY-MM-DD
+    val totalSleepMinutes: Int,
+    val deepMinutes: Int = 0,
+    val remMinutes: Int = 0,
+    val coreMinutes: Int = 0,
+    val awakeMinutes: Int = 0,
+    val inBedMinutes: Int = 0,
+    val restingHeartRateBpm: Int? = null,
+    val hrvMs: Double? = null,
+    val bedtimeMillis: Long? = null,
+    val wakeTimeMillis: Long? = null,
+    val sourceName: String = "Apple Health"
+)
+
 /**
  * Aggregated payload returned by the platform health bridge for a requested time window.
  */
 data class DeviceHealthSnapshot(
     val weights: List<DeviceWeightRecord> = emptyList(),
     val workouts: List<DeviceWorkoutRecord> = emptyList(),
+    val sleepRecords: List<DeviceSleepRecord> = emptyList(),
     val platformName: String = "Health Connect"
 )
 
