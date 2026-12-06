@@ -8,11 +8,13 @@ import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
+import com.yusufteker.healthtrack.core.sync.DeviceWorkoutFilter
 import com.yusufteker.healthtrack.core.sync.GamificationEngine
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -475,6 +477,240 @@ class DeviceHealthSyncTest {
         } finally {
             LocalizationManager.setLanguage(previousLang, settings = null)
         }
+    }
+
+    @Test
+    fun `Google Fit auto-detected walks are skipped as workouts while daily steps still update`() = runTest {
+        val (database, _, manager) = createTestFixture()
+        val baseTime = 1_763_900_000_000L
+
+        val autoFitWalk = DeviceWorkoutRecord(
+            externalId = "fit_auto_walk",
+            date = "2026-11-24",
+            category = DeviceExerciseCategory.WALKING,
+            customTitle = "Sabah yürüyüşü",
+            durationMinutes = 25,
+            caloriesBurned = 110,
+            steps = 2800,
+            startTimeMillis = baseTime,
+            endTimeMillis = baseTime + 25 * 60_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit",
+            recordingMethod = DeviceRecordingMethod.AUTOMATICALLY_RECORDED,
+            deviceType = DeviceHardwareType.PHONE
+        )
+        val passiveFitWalkUnknown = DeviceWorkoutRecord(
+            externalId = "fit_unknown_walk",
+            date = "2026-11-24",
+            category = DeviceExerciseCategory.WALKING,
+            durationMinutes = 18,
+            caloriesBurned = 75,
+            steps = 1900,
+            startTimeMillis = baseTime + 2 * 3_600_000L,
+            endTimeMillis = baseTime + 2 * 3_600_000L + 18 * 60_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit",
+            recordingMethod = DeviceRecordingMethod.UNKNOWN,
+            deviceType = DeviceHardwareType.UNKNOWN
+        )
+        val passiveFitPhoneRun = DeviceWorkoutRecord(
+            externalId = "fit_phone_unknown_run",
+            date = "2026-11-24",
+            category = DeviceExerciseCategory.RUNNING,
+            durationMinutes = 15,
+            caloriesBurned = 120,
+            startTimeMillis = baseTime + 4 * 3_600_000L,
+            endTimeMillis = baseTime + 4 * 3_600_000L + 15 * 60_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit",
+            recordingMethod = DeviceRecordingMethod.UNKNOWN,
+            deviceType = DeviceHardwareType.PHONE
+        )
+        val samsungAutoWalk = DeviceWorkoutRecord(
+            externalId = "shealth_auto_walk",
+            date = "2026-11-24",
+            category = DeviceExerciseCategory.WALKING,
+            durationMinutes = 20,
+            caloriesBurned = 90,
+            startTimeMillis = baseTime + 6 * 3_600_000L,
+            endTimeMillis = baseTime + 6 * 3_600_000L + 20 * 60_000L,
+            sourcePackage = "com.sec.android.app.shealth",
+            sourceName = "Samsung Health",
+            recordingMethod = DeviceRecordingMethod.AUTOMATICALLY_RECORDED,
+            deviceType = DeviceHardwareType.WATCH
+        )
+        val dailySteps = DeviceWorkoutRecord(
+            externalId = "hc_steps_2026-11-24",
+            date = "2026-11-24",
+            category = DeviceExerciseCategory.DAILY_STEPS,
+            customTitle = "5400 Adım • Günlük Hareket",
+            durationMinutes = 54,
+            caloriesBurned = 0,
+            distanceMeters = 4050.0,
+            steps = 5400,
+            startTimeMillis = baseTime,
+            endTimeMillis = baseTime + 10 * 3_600_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit"
+        )
+
+        val firstSummary = manager.mergeSnapshot(
+            DeviceHealthSnapshot(
+                workouts = listOf(autoFitWalk, passiveFitWalkUnknown, passiveFitPhoneRun, samsungAutoWalk, dailySteps),
+                platformName = "Health Connect"
+            ),
+            syncToCloud = false
+        )
+
+        // Only DAILY_STEPS is imported; none of the auto/passive walks become explicit sport workouts
+        assertEquals(1, firstSummary.importedWorkouts)
+        val savedWorkouts = database.getAllWorkoutsForSync(1).filter { !it.isDeleted }
+        assertEquals(1, savedWorkouts.size)
+        assertTrue(savedWorkouts.first().isDailySteps)
+        assertTrue(savedWorkouts.none { !it.isDailySteps })
+
+        // Later in the day, steps increase and update cleanly without creating any sport entry
+        val updatedSteps = dailySteps.copy(
+            customTitle = "8200 Adım • Günlük Hareket",
+            durationMinutes = 82,
+            distanceMeters = 6150.0,
+            steps = 8200
+        )
+        val secondSummary = manager.mergeSnapshot(
+            DeviceHealthSnapshot(
+                workouts = listOf(autoFitWalk, updatedSteps),
+                platformName = "Health Connect"
+            ),
+            syncToCloud = false
+        )
+        assertEquals(0, secondSummary.importedWorkouts)
+        assertEquals(1, secondSummary.updatedWorkouts)
+        val afterUpdate = database.getAllWorkoutsForSync(1).filter { !it.isDeleted }
+        assertEquals(1, afterUpdate.size)
+        assertTrue(afterUpdate.first().isDailySteps)
+        assertTrue(afterUpdate.first().aiAnalysis!!.contains("8200"))
+    }
+
+    @Test
+    fun `explicit watch workouts and manual or bridged sports are imported across Google Fit and watch apps`() = runTest {
+        val (database, _, manager) = createTestFixture()
+        val baseTime = 1_763_950_000_000L
+
+        val wearOsWatchWalk = DeviceWorkoutRecord(
+            externalId = "wearos_walk",
+            date = "2026-11-25",
+            category = DeviceExerciseCategory.WALKING,
+            durationMinutes = 35,
+            caloriesBurned = 175,
+            startTimeMillis = baseTime,
+            endTimeMillis = baseTime + 35 * 60_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit",
+            recordingMethod = DeviceRecordingMethod.ACTIVELY_RECORDED,
+            deviceType = DeviceHardwareType.WATCH
+        )
+        val wearOsUnknownMethodWatchWalk = DeviceWorkoutRecord(
+            externalId = "wearos_watch_only",
+            date = "2026-11-25",
+            category = DeviceExerciseCategory.WALKING,
+            durationMinutes = 25,
+            caloriesBurned = 130,
+            startTimeMillis = baseTime + 2 * 3_600_000L,
+            endTimeMillis = baseTime + 2 * 3_600_000L + 25 * 60_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit",
+            recordingMethod = DeviceRecordingMethod.UNKNOWN,
+            deviceType = DeviceHardwareType.WATCH
+        )
+        val manualFitCycling = DeviceWorkoutRecord(
+            externalId = "fit_manual_cycling",
+            date = "2026-11-25",
+            category = DeviceExerciseCategory.CYCLING,
+            durationMinutes = 40,
+            caloriesBurned = 310,
+            startTimeMillis = baseTime + 4 * 3_600_000L,
+            endTimeMillis = baseTime + 4 * 3_600_000L + 40 * 60_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit",
+            recordingMethod = DeviceRecordingMethod.MANUAL_ENTRY,
+            deviceType = DeviceHardwareType.PHONE
+        )
+        val bridgedFitElliptical = DeviceWorkoutRecord(
+            externalId = "fit_bridged_elliptical",
+            date = "2026-11-25",
+            category = DeviceExerciseCategory.ELLIPTICAL,
+            durationMinutes = 30,
+            caloriesBurned = 260,
+            startTimeMillis = baseTime + 6 * 3_600_000L,
+            endTimeMillis = baseTime + 6 * 3_600_000L + 30 * 60_000L,
+            sourcePackage = "com.google.android.apps.fitness",
+            sourceName = "Google Fit",
+            recordingMethod = DeviceRecordingMethod.UNKNOWN,
+            deviceType = DeviceHardwareType.UNKNOWN
+        )
+        val huaweiRun = DeviceWorkoutRecord(
+            externalId = "huawei_run",
+            date = "2026-11-25",
+            category = DeviceExerciseCategory.RUNNING,
+            durationMinutes = 45,
+            caloriesBurned = 450,
+            startTimeMillis = baseTime + 8 * 3_600_000L,
+            endTimeMillis = baseTime + 8 * 3_600_000L + 45 * 60_000L,
+            sourcePackage = "com.huawei.health",
+            sourceName = "Huawei Health",
+            recordingMethod = DeviceRecordingMethod.ACTIVELY_RECORDED,
+            deviceType = DeviceHardwareType.WATCH
+        )
+        val samsungWatchElliptical = DeviceWorkoutRecord(
+            externalId = "samsung_elliptical",
+            date = "2026-11-25",
+            category = DeviceExerciseCategory.ELLIPTICAL,
+            durationMinutes = 25,
+            caloriesBurned = 210,
+            startTimeMillis = baseTime + 10 * 3_600_000L,
+            endTimeMillis = baseTime + 10 * 3_600_000L + 25 * 60_000L,
+            sourcePackage = "com.sec.android.app.shealth",
+            sourceName = "Samsung Health",
+            recordingMethod = DeviceRecordingMethod.ACTIVELY_RECORDED,
+            deviceType = DeviceHardwareType.WATCH
+        )
+
+        val summary = manager.mergeSnapshot(
+            DeviceHealthSnapshot(
+                workouts = listOf(
+                    wearOsWatchWalk,
+                    wearOsUnknownMethodWatchWalk,
+                    manualFitCycling,
+                    bridgedFitElliptical,
+                    huaweiRun,
+                    samsungWatchElliptical
+                ),
+                platformName = "Health Connect"
+            ),
+            syncToCloud = false
+        )
+
+        assertEquals(6, summary.importedWorkouts)
+        val saved = database.getAllWorkoutsForSync(1).filter { !it.isDeleted && !it.isDailySteps }
+        assertEquals(6, saved.size)
+
+        // Direct filter sanity checks
+        assertFalse(
+            DeviceWorkoutFilter.shouldImportAsExplicitWorkout(
+                category = DeviceExerciseCategory.OTHER,
+                sourcePackage = "com.google.android.apps.fitness",
+                recordingMethod = DeviceRecordingMethod.UNKNOWN,
+                deviceType = DeviceHardwareType.UNKNOWN
+            )
+        )
+        assertFalse(
+            DeviceWorkoutFilter.shouldImportAsExplicitWorkout(
+                category = DeviceExerciseCategory.WALKING,
+                sourcePackage = "com.sec.android.app.shealth",
+                recordingMethod = DeviceRecordingMethod.UNKNOWN,
+                deviceType = DeviceHardwareType.PHONE
+            )
+        )
     }
 }
 

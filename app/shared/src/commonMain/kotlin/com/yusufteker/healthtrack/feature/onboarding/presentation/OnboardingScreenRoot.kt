@@ -320,6 +320,12 @@ fun OnboardingScreenRoot(
                         OnboardingMicroStep.FOOD_REVIEW_SHEET -> confirmFoodReview()
                         OnboardingMicroStep.FOOD_RESULT_GAUGE -> {
                             state = state.copy(
+                                microStep = OnboardingMicroStep.FOOD_MEAL_PLANNER,
+                                demoFeedbackPill = null
+                            )
+                        }
+                        OnboardingMicroStep.FOOD_MEAL_PLANNER -> {
+                            state = state.copy(
                                 microStep = OnboardingMicroStep.WORKOUT_INPUT,
                                 demoFeedbackPill = null
                             )

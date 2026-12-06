@@ -613,6 +613,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_IS_PREMIUM = "ht_is_premium"
         private const val KEY_PREMIUM_UNTIL = "ht_premium_until"
         private const val KEY_HAS_SEEN_ONBOARDING = "ht_has_seen_onboarding"
+        private const val KEY_HAS_SEEN_MEAL_PLANNER_COACHMARK = "ht_has_seen_meal_planner_coachmark"
         private const val KEY_LAST_WIDGET_REMINDER_DATE = "ht_last_widget_reminder_date"
         private const val KEY_WIDGET_REMINDER_ENABLED = "ht_widget_reminder_enabled"
         const val KEY_PENDING_FRIEND_NOTIFS = "ht_pending_friend_notifs"
@@ -830,6 +831,13 @@ class TokenStorage(private val settings: Settings = Settings()) {
 
     fun setOnboardingSeen(seen: Boolean = true) {
         settings.putBoolean(KEY_HAS_SEEN_ONBOARDING, seen)
+    }
+
+    fun hasSeenMealPlannerCoachmark(): Boolean =
+        settings.getBoolean(KEY_HAS_SEEN_MEAL_PLANNER_COACHMARK, false)
+
+    fun setMealPlannerCoachmarkSeen(seen: Boolean = true) {
+        settings.putBoolean(KEY_HAS_SEEN_MEAL_PLANNER_COACHMARK, seen)
     }
 
     // ── Friend Activity Push Queue & Baselines ──

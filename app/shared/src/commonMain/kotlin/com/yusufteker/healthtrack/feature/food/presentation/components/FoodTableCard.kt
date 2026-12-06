@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,7 +66,6 @@ private fun MealSlotType.accentColor(): Color = when (this) {
 fun FoodTableCard(
     items: List<FoodItem>,
     totalCalories: Int,
-    summary: String?,
     targetCalories: Int = 2000,
     onRemoveItem: (String) -> Unit,
     onClearAll: (() -> Unit)? = null,
@@ -286,34 +284,6 @@ fun FoodTableCard(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-            }
-
-            // AI Summary box if available
-            if (!summary.isNullOrBlank()) {
-                Surface(
-                    color = HealthColors.Primary.copy(alpha = 0.10f),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = HealthColors.Primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
             }
 
             // Food Items Grouped by Meal Slot

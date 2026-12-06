@@ -286,7 +286,6 @@ fun FoodTableCardPreview() {
             FoodTableCard(
                 items = sampleFoodItems,
                 totalCalories = 900,
-                summary = "3 öğün başarıyla listelendi.",
                 onRemoveItem = {},
                 onClearAll = {}
             )

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.*
+import com.yusufteker.healthtrack.core.sync.DeviceWorkoutFilter
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.datetime.Instant
@@ -381,6 +382,36 @@ private fun mapWorkoutSamples(
         val rawName = workout.sourceRevision.source.name
         val productType = workout.sourceRevision.productType
         val friendlySourceName = resolveIosFriendlySourceName(bundleId, rawName, productType, isScale = false)
+        val category = mapHealthKitWorkoutType(workout.workoutActivityType)
+
+        val hwLower = productType.orEmpty().lowercase()
+        val rawNameLower = rawName.lowercase()
+        val deviceType = when {
+            hwLower.contains("watch") || rawNameLower.contains("apple watch") -> DeviceHardwareType.WATCH
+            hwLower.contains("iphone") -> DeviceHardwareType.PHONE
+            else -> DeviceHardwareType.UNKNOWN
+        }
+        val wasUserEntered = when (val raw = workout.metadata?.get(HKMetadataKeyWasUserEntered)) {
+            is Boolean -> raw
+            is NSNumber -> raw.boolValue
+            else -> false
+        }
+        val recordingMethod = when {
+            wasUserEntered -> DeviceRecordingMethod.MANUAL_ENTRY
+            deviceType == DeviceHardwareType.WATCH -> DeviceRecordingMethod.ACTIVELY_RECORDED
+            else -> DeviceRecordingMethod.UNKNOWN
+        }
+
+        if (!DeviceWorkoutFilter.shouldImportAsExplicitWorkout(
+                category = category,
+                sourcePackage = bundleId,
+                sourceName = friendlySourceName,
+                recordingMethod = recordingMethod,
+                deviceType = deviceType
+            )
+        ) {
+            return@mapNotNull null
+        }
 
         // Calories: prefer HKWorkout.totalEnergyBurned, fallback to overlapping activeEnergySamples
         val directKcal = workout.totalEnergyBurned?.doubleValueForUnit(kcalUnit)?.roundToInt() ?: 0
@@ -417,7 +448,7 @@ private fun mapWorkoutSamples(
         DeviceWorkoutRecord(
             externalId = workout.UUID.UUIDString,
             date = isoDate,
-            category = mapHealthKitWorkoutType(workout.workoutActivityType),
+            category = category,
             customTitle = brandTitle,
             durationMinutes = durationMinutes,
             caloriesBurned = kcal,
@@ -427,7 +458,9 @@ private fun mapWorkoutSamples(
             startTimeMillis = startMillis,
             endTimeMillis = endMillis,
             sourcePackage = bundleId,
-            sourceName = friendlySourceName
+            sourceName = friendlySourceName,
+            recordingMethod = recordingMethod,
+            deviceType = deviceType
         )
     }
 }

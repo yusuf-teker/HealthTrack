@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Button
@@ -442,10 +443,24 @@ private fun buildBubbleSpec(
                 "Calories rose 380 → 665 kcal and your macro bars updated."
             ),
             feedbackPill = state.demoFeedbackPill,
-            primaryActionLabel = trEn("Sonraki: Spor & Saat →", "Next: Workout & Watch →", lang),
+            primaryActionLabel = trEn("Sonraki: Ne Yesem? →", "Next: Meal Planner →", lang),
             secondarySkipLabel = null,
             showBackButton = false,
             preferAbove = false
+        )
+
+        OnboardingMicroStep.FOOD_MEAL_PLANNER -> SpotlightBubbleSpec(
+            badge = trEn("1/4 • BESLENME", "1/4 • NUTRITION", lang),
+            title = trEn("Ne Yesem? • Haftalık Plan", "What to Eat? • Meal Plan", lang),
+            description = trEn(
+                "Damak tadına ve hedeflerine göre haftalık yemek planını, tariflerini ve alışveriş listeni bu karttan oluşturabilirsin.",
+                "Build your weekly meal plan, recipes, and grocery list tailored to your taste and goals right from this card.",
+                lang
+            ),
+            primaryActionLabel = trEn("Sonraki: Spor & Saat →", "Next: Workout & Watch →", lang),
+            secondarySkipLabel = null,
+            showBackButton = false,
+            preferAbove = true
         )
 
         OnboardingMicroStep.WORKOUT_INPUT -> {
@@ -661,6 +676,14 @@ private fun OnboardingReadyView(
                         subtitle = str(
                             "Yaz, fotoğraf çek veya barkod okut; kalori, makro ve su hedefin otomatik hesaplansın.",
                             "Type, snap, or scan barcodes; calories, macros, and water targets calculate automatically."
+                        )
+                    )
+                    ReadyPillarCard(
+                        icon = Icons.Default.RestaurantMenu,
+                        title = str("Ne Yesem? & Haftalık Plan", "What to Eat? & Meal Plan"),
+                        subtitle = str(
+                            "Sevdiğin tarifleri seç; haftalık yemek planın ve otomatik alışveriş listen saniyeler içinde hazırlansın.",
+                            "Pick recipes you love to generate your weekly meal plan and automatic grocery list in seconds."
                         )
                     )
                     ReadyPillarCard(

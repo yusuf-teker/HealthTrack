@@ -89,6 +89,7 @@ import com.yusufteker.healthtrack.feature.challenge.presentation.ChallengeScreen
 import com.yusufteker.healthtrack.feature.food.presentation.FoodScreenRoot
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationScreenRoot
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationSection
+import com.yusufteker.healthtrack.feature.mealplanner.presentation.MealPlannerScreenRoot
 import com.yusufteker.healthtrack.feature.onboarding.presentation.OnboardingScreenRoot
 import com.yusufteker.healthtrack.feature.premium.presentation.PremiumScreenRoot
 import com.yusufteker.healthtrack.feature.profile.presentation.InitialProfileSetupScreenRoot
@@ -110,15 +111,20 @@ import com.yusufteker.healthtrack.ui.components.FriendActivityBannerHost
 import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.HealthBrandLogo
 import com.yusufteker.healthtrack.ui.components.HealthSnackbarHost
+import com.yusufteker.healthtrack.ui.components.LocalSpotlightController
 import com.yusufteker.healthtrack.ui.components.MotivationalToastHost
 import com.yusufteker.healthtrack.ui.components.NotificationPermissionDialog
 import com.yusufteker.healthtrack.ui.components.ShimmeringStreakPill
+import com.yusufteker.healthtrack.ui.components.SpotlightBubbleSpec
+import com.yusufteker.healthtrack.ui.components.SpotlightOverlay
+import com.yusufteker.healthtrack.ui.components.SpotlightTargetId
 import com.yusufteker.healthtrack.ui.components.WeeklySummaryPopupDialog
 import com.yusufteker.healthtrack.ui.components.WidgetPromoDialog
 import com.yusufteker.healthtrack.ui.components.WidgetQuickLogMode
 import com.yusufteker.healthtrack.ui.components.WidgetQuickLogSheetOverlay
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
+import com.yusufteker.healthtrack.ui.components.rememberSpotlightController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -290,6 +296,12 @@ private fun AppContent(
             }
             var isAnalyticsScreenOpen by remember(session.hasActiveSession) {
                 mutableStateOf(initialOpenAnalytics)
+            }
+            var isMealPlannerOpen by remember(session.hasActiveSession) {
+                mutableStateOf(false)
+            }
+            var isMealPlannerCoachmarkVisible by remember(session.hasActiveSession) {
+                mutableStateOf(false)
             }
             var pendingChallengeFriendId by remember { mutableStateOf<Int?>(null) }
             var pendingChallengeDetailId by remember { mutableStateOf<String?>(null) }
@@ -483,6 +495,7 @@ private fun AppContent(
                 !isInitialSetupVisible &&
                 !isProfileScreenOpen &&
                 !isAnalyticsScreenOpen &&
+                !isMealPlannerOpen &&
                 !isPremiumScreenOpen &&
                 !isGuestAuthOpen &&
                 gamificationSectionOpen == null
@@ -512,6 +525,8 @@ private fun AppContent(
                 if (!session.hasActiveSession || isOnboardingVisible) return@LaunchedEffect
                 isProfileScreenOpen = false
                 isAnalyticsScreenOpen = false
+                isMealPlannerOpen = false
+                isMealPlannerCoachmarkVisible = false
                 isPremiumScreenOpen = false
                 isGuestAuthOpen = false
                 if (target.tabName == "LEADERBOARD") {
@@ -660,6 +675,7 @@ private fun AppContent(
                     widgetBridge.checkWidgetInstalled { installed ->
                         isWidgetInstalled = installed
                         val canShowModal = !isOnboardingVisible &&
+                            !isMealPlannerCoachmarkVisible &&
                             !isProfileScreenOpen &&
                             !isAnalyticsScreenOpen &&
                             !isPremiumScreenOpen &&
@@ -780,6 +796,8 @@ private fun AppContent(
                 isOnboardingVisible,
                 isInitialSetupVisible,
                 isProfileScreenOpen,
+                isAnalyticsScreenOpen,
+                isMealPlannerCoachmarkVisible,
                 isPremiumScreenOpen,
                 isGuestAuthOpen,
                 gamificationSectionOpen,
@@ -793,6 +811,7 @@ private fun AppContent(
                     !isInitialSetupVisible &&
                     !isProfileScreenOpen &&
                     !isAnalyticsScreenOpen &&
+                    !isMealPlannerCoachmarkVisible &&
                     !isPremiumScreenOpen &&
                     !isGuestAuthOpen &&
                     gamificationSectionOpen == null &&
@@ -818,6 +837,7 @@ private fun AppContent(
                 isOnboardingVisible,
                 isInitialSetupVisible,
                 isProfileScreenOpen,
+                isMealPlannerCoachmarkVisible,
                 isPremiumScreenOpen,
                 isGuestAuthOpen,
                 gamificationSectionOpen,
@@ -831,6 +851,7 @@ private fun AppContent(
                     !isInitialSetupVisible &&
                     !isProfileScreenOpen &&
                     !isAnalyticsScreenOpen &&
+                    !isMealPlannerCoachmarkVisible &&
                     !isPremiumScreenOpen &&
                     !isGuestAuthOpen &&
                     gamificationSectionOpen == null &&
@@ -862,6 +883,7 @@ private fun AppContent(
                 isOnboardingVisible,
                 isInitialSetupVisible,
                 isProfileScreenOpen,
+                isMealPlannerCoachmarkVisible,
                 isPremiumScreenOpen,
                 isGuestAuthOpen,
                 gamificationSectionOpen,
@@ -877,6 +899,7 @@ private fun AppContent(
                     !isInitialSetupVisible &&
                     !isProfileScreenOpen &&
                     !isAnalyticsScreenOpen &&
+                    !isMealPlannerCoachmarkVisible &&
                     !isPremiumScreenOpen &&
                     !isGuestAuthOpen &&
                     gamificationSectionOpen == null &&
@@ -967,11 +990,13 @@ private fun AppContent(
                     @OptIn(ExperimentalComposeUiApi::class)
                     BackHandler(enabled = session.hasActiveSession) {
                         tokenStorage.setOnboardingSeen(true)
+                        tokenStorage.setMealPlannerCoachmarkSeen(true)
                         isOnboardingVisible = false
                     }
                     OnboardingScreenRoot(
                         onFinish = {
                             tokenStorage.setOnboardingSeen(true)
+                            tokenStorage.setMealPlannerCoachmarkSeen(true)
                             isOnboardingVisible = false
                             if (session.isAuthenticated && !tokenStorage.isPremium() && storeBillingClient.isStoreConnected) {
                                 premiumOfferType = "welcome"
@@ -1083,6 +1108,12 @@ private fun AppContent(
                                 .imePadding()
                         )
                     }
+                } else if (isMealPlannerOpen) {
+                    MealPlannerScreenRoot(
+                        onClose = { isMealPlannerOpen = false },
+                        onShowToast = showToast,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 } else if (isProfileScreenOpen) {
                     @Suppress("DEPRECATION")
                     @OptIn(ExperimentalComposeUiApi::class)
@@ -1128,6 +1159,7 @@ private fun AppContent(
                         onLogout = {
                             isProfileScreenOpen = false
                             isAnalyticsScreenOpen = false
+                            isMealPlannerCoachmarkVisible = false
                             isPremiumScreenOpen = false
                             isGuestAuthOpen = false
                             gamificationSectionOpen = null
@@ -1150,14 +1182,81 @@ private fun AppContent(
                         onShowToast = showToast
                     )
                 } else {
+                val mealPlannerSpotlightController = rememberSpotlightController()
+                @Suppress("DEPRECATION")
+                @OptIn(ExperimentalComposeUiApi::class)
+                BackHandler(enabled = isMealPlannerCoachmarkVisible) {
+                    tokenStorage.setMealPlannerCoachmarkSeen(true)
+                    isMealPlannerCoachmarkVisible = false
+                }
                 @Suppress("DEPRECATION")
                 @OptIn(ExperimentalComposeUiApi::class)
                 BackHandler(enabled = isEcoSwitcherOpen) {
                     isEcoSwitcherOpen = false
                 }
                 val bottomBarVisibility = remember { mutableStateOf(true) }
+                LaunchedEffect(
+                    session.hasActiveSession,
+                    session.userId,
+                    selectedTab,
+                    isOnboardingVisible,
+                    isInitialSetupVisible,
+                    isProfileScreenOpen,
+                    isAnalyticsScreenOpen,
+                    isMealPlannerOpen,
+                    isPremiumScreenOpen,
+                    isGuestAuthOpen,
+                    gamificationSectionOpen,
+                    updateStatus,
+                    isWidgetPromoDialogVisible,
+                    isNotifPermDialogVisible,
+                    isAutoBlePopupOpen,
+                    dailyRecapPopupData,
+                    weeklySummaryPopupData,
+                    bottomBarVisibility.value
+                ) {
+                    if (selectedTab != HealthTab.FOOD && isMealPlannerCoachmarkVisible) {
+                        isMealPlannerCoachmarkVisible = false
+                        return@LaunchedEffect
+                    }
+                    val canShowMealPlannerCoachmark = session.hasActiveSession &&
+                        session.userId != 0 &&
+                        selectedTab == HealthTab.FOOD &&
+                        tokenStorage.hasSeenOnboarding() &&
+                        !tokenStorage.hasSeenMealPlannerCoachmark() &&
+                        !isOnboardingVisible &&
+                        !isInitialSetupVisible &&
+                        !isProfileScreenOpen &&
+                        !isAnalyticsScreenOpen &&
+                        !isMealPlannerOpen &&
+                        !isPremiumScreenOpen &&
+                        !isGuestAuthOpen &&
+                        gamificationSectionOpen == null &&
+                        updateStatus == UpdateStatus.UpToDate &&
+                        !isWidgetPromoDialogVisible &&
+                        !isNotifPermDialogVisible &&
+                        !isAutoBlePopupOpen &&
+                        dailyRecapPopupData == null &&
+                        weeklySummaryPopupData == null &&
+                        bottomBarVisibility.value &&
+                        !isMealPlannerCoachmarkVisible
+                    if (canShowMealPlannerCoachmark) {
+                        if (database.getMealPlannerPreferencesSync(session.userId) != null) {
+                            tokenStorage.setMealPlannerCoachmarkSeen(true)
+                            return@LaunchedEffect
+                        }
+                        delay(650L)
+                        if (!tokenStorage.hasSeenMealPlannerCoachmark() &&
+                            selectedTab == HealthTab.FOOD &&
+                            bottomBarVisibility.value
+                        ) {
+                            isMealPlannerCoachmarkVisible = true
+                        }
+                    }
+                }
                 CompositionLocalProvider(
-                    LocalBottomBarVisibility provides bottomBarVisibility
+                    LocalBottomBarVisibility provides bottomBarVisibility,
+                    LocalSpotlightController provides (if (isMealPlannerCoachmarkVisible) mealPlannerSpotlightController else null)
                 ) {
                     Scaffold(
                         snackbarHost = { HealthSnackbarHost(snackbarHostState) },
@@ -1449,6 +1548,7 @@ private fun AppContent(
                         ) {
                             HorizontalPager(
                                 state = pagerState,
+                                userScrollEnabled = !isMealPlannerCoachmarkVisible,
                                 modifier = Modifier.fillMaxSize(),
                                 beyondViewportPageCount = 0
                             ) { page ->
@@ -1458,6 +1558,11 @@ private fun AppContent(
                                             coroutineScope.launch {
                                                 pagerState.animateScrollToPage(HealthTab.WEIGHT.ordinal)
                                             }
+                                        },
+                                        onOpenMealPlanner = {
+                                            tokenStorage.setMealPlannerCoachmarkSeen(true)
+                                            isMealPlannerCoachmarkVisible = false
+                                            isMealPlannerOpen = true
                                         },
                                         onOpenPremiumOffer = if (storeBillingClient.isStoreConnected) {
                                             {
@@ -1492,6 +1597,40 @@ private fun AppContent(
                                         onShowToast = showToast
                                     )
                                 }
+                            }
+                            if (isMealPlannerCoachmarkVisible && selectedTab == HealthTab.FOOD) {
+                                SpotlightOverlay(
+                                    controller = mealPlannerSpotlightController,
+                                    targetId = SpotlightTargetId.FOOD_MEAL_PLANNER_CARD,
+                                    preferTopScroll = false,
+                                    allowCutoutInteraction = true,
+                                    bubbleSpec = SpotlightBubbleSpec(
+                                        badge = trEn("YENİ ÖZELLİK", "NEW FEATURE", currentLanguage),
+                                        title = trEn("Ne Yesem? Yenilendi 🥗", "What to Eat? Upgraded 🥗", currentLanguage),
+                                        description = trEn(
+                                            "Sevdiğin tarifleri seç; hedeflerine uygun haftalık yemek planın ve alışveriş listen otomatik hazırlansın.",
+                                            "Pick the recipes you love to generate your weekly meal plan and automatic grocery list.",
+                                            currentLanguage
+                                        ),
+                                        primaryActionLabel = trEn("Hemen Dene →", "Try It Now →", currentLanguage),
+                                        secondarySkipLabel = trEn("Sonra", "Later", currentLanguage),
+                                        showBackButton = false,
+                                        preferAbove = true
+                                    ),
+                                    onPrimaryAction = {
+                                        tokenStorage.setMealPlannerCoachmarkSeen(true)
+                                        isMealPlannerCoachmarkVisible = false
+                                        isMealPlannerOpen = true
+                                    },
+                                    onSecondarySkip = {
+                                        tokenStorage.setMealPlannerCoachmarkSeen(true)
+                                        isMealPlannerCoachmarkVisible = false
+                                    },
+                                    onBack = {
+                                        tokenStorage.setMealPlannerCoachmarkSeen(true)
+                                        isMealPlannerCoachmarkVisible = false
+                                    }
+                                )
                             }
                         }
                     }

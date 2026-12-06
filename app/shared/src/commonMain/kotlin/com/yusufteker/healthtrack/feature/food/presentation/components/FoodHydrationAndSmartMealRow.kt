@@ -35,7 +35,9 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
+import com.yusufteker.healthtrack.ui.components.SpotlightTargetId
 import com.yusufteker.healthtrack.ui.components.bounceClick
+import com.yusufteker.healthtrack.ui.components.spotlightTarget
 
 /**
  * Clean, luxury bio-telemetry companion row:
@@ -247,6 +249,7 @@ fun FoodHydrationAndSmartMealRow(
                 modifier = Modifier
                     .weight(1f)
                     .height(130.dp)
+                    .spotlightTarget(SpotlightTargetId.FOOD_MEAL_PLANNER_CARD)
                     .clip(RoundedCornerShape(20.dp))
                     .clickable { onOpenSmartMeal() }
                     .bounceClick(),
@@ -288,8 +291,8 @@ fun FoodHydrationAndSmartMealRow(
 
                     Text(
                         text = str(
-                            "Eksik besinlere göre öğün & 4 öğünlük AI menüsü",
-                            "Meal ideas & 4-meal AI menu for your gaps"
+                            "Haftalık yemek planı, tarifler & market listesi",
+                            "Weekly meal plan, recipes & grocery list"
                         ),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
@@ -303,7 +306,7 @@ fun FoodHydrationAndSmartMealRow(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = str("Öğün Önerisi Gör →", "See Meal Ideas →"),
+                            text = str("Planı Gör →", "Open Planner →"),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             fontWeight = FontWeight.Bold,
                             color = Color.White,

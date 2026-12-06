@@ -68,6 +68,31 @@ data class DeviceWeightRecord(
 )
 
 /**
+ * How a workout or health sample was recorded on the source platform.
+ */
+@Serializable
+enum class DeviceRecordingMethod {
+    UNKNOWN,
+    ACTIVELY_RECORDED,
+    AUTOMATICALLY_RECORDED,
+    MANUAL_ENTRY
+}
+
+/**
+ * Physical device category reported by the platform health hub.
+ */
+@Serializable
+enum class DeviceHardwareType {
+    UNKNOWN,
+    WATCH,
+    FITNESS_BAND,
+    RING,
+    CHEST_STRAP,
+    PHONE,
+    OTHER
+}
+
+/**
  * Normalized workout / exercise session read from a smartwatch or fitness band
  * (e.g., Huawei Watch via Huawei Health, Xiaomi Smart Band via Mi Fitness -> Health Connect / HealthKit).
  */
@@ -85,7 +110,9 @@ data class DeviceWorkoutRecord(
     val startTimeMillis: Long,
     val endTimeMillis: Long,
     val sourcePackage: String = "",
-    val sourceName: String = trEn("Akıllı Saat", "Smartwatch")
+    val sourceName: String = trEn("Akıllı Saat", "Smartwatch"),
+    val recordingMethod: DeviceRecordingMethod = DeviceRecordingMethod.UNKNOWN,
+    val deviceType: DeviceHardwareType = DeviceHardwareType.UNKNOWN
 )
 
 @Serializable

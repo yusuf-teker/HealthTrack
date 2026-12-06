@@ -58,6 +58,32 @@ fun OnboardingFoodResultDarkPreview() {
 
 @Preview
 @Composable
+fun OnboardingFoodMealPlannerDarkPreview() {
+    HealthTrackTheme(darkTheme = true, language = AppLanguage.TR) {
+        OnboardingScreen(
+            state = createInitialOnboardingState(AppLanguage.TR).copy(
+                microStep = OnboardingMicroStep.FOOD_MEAL_PLANNER
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun OnboardingFoodMealPlannerLightPreview() {
+    HealthTrackTheme(darkTheme = false, language = AppLanguage.TR) {
+        OnboardingScreen(
+            state = createInitialOnboardingState(AppLanguage.TR).copy(
+                microStep = OnboardingMicroStep.FOOD_MEAL_PLANNER
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
 fun OnboardingWorkoutStepDarkPreview() {
     HealthTrackTheme(darkTheme = true, language = AppLanguage.TR) {
         OnboardingScreen(

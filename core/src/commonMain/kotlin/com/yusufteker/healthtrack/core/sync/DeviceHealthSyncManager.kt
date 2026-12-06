@@ -247,7 +247,8 @@ class DeviceHealthSyncManager(
         val deduplicatedDeviceWorkouts = snapshot.workouts
             .filter {
                 isoDateRegex.matches(it.date) &&
-                    (it.durationMinutes > 0 || it.caloriesBurned > 0 || (it.steps ?: 0) >= 20)
+                    (it.durationMinutes > 0 || it.caloriesBurned > 0 || (it.steps ?: 0) >= 20) &&
+                    DeviceWorkoutFilter.shouldImportAsExplicitWorkout(it)
             }
             .groupBy { record ->
                 if (record.category == DeviceExerciseCategory.DAILY_STEPS) {

@@ -15,6 +15,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun FoodScreenRoot(
     onNavigateToWeight: (() -> Unit)? = null,
+    onOpenMealPlanner: (() -> Unit)? = null,
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
     onShowToast: (String) -> Unit = {},
@@ -46,6 +47,7 @@ fun FoodScreenRoot(
         state = state,
         onIntent = viewModel::onIntent,
         onNavigateToWeight = onNavigateToWeight,
+        onOpenMealPlanner = onOpenMealPlanner,
         onOpenPremiumOffer = onOpenPremiumOffer,
         onOpenGuestAuth = onOpenGuestAuth,
         modifier = modifier

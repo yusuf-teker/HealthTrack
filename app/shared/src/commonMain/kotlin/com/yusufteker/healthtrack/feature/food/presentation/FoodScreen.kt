@@ -145,6 +145,7 @@ fun FoodScreen(
     state: FoodState,
     onIntent: (FoodIntent) -> Unit,
     onNavigateToWeight: (() -> Unit)? = null,
+    onOpenMealPlanner: (() -> Unit)? = null,
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -814,7 +815,13 @@ fun FoodScreen(
                 remainingCalories = (state.nutritionGoal.calories - state.totalCalories).coerceAtLeast(0),
                 onAddWater = { onIntent(FoodIntent.OnAddWater(it)) },
                 onResetWater = { onIntent(FoodIntent.OnResetWater) },
-                onOpenSmartMeal = { onIntent(FoodIntent.OnOpenSmartMealSheet) },
+                onOpenSmartMeal = {
+                    if (onOpenMealPlanner != null) {
+                        onOpenMealPlanner()
+                    } else {
+                        onIntent(FoodIntent.OnOpenSmartMealSheet)
+                    }
+                },
                 synergyTips = state.synergyTips,
                 onDismissSynergyTip = { onIntent(FoodIntent.OnDismissSynergyTip(it)) }
             )
@@ -836,7 +843,6 @@ fun FoodScreen(
             FoodTableCard(
                 items = state.items,
                 totalCalories = state.totalCalories,
-                summary = state.summary,
                 targetCalories = state.nutritionGoal.calories,
                 onRemoveItem = { onIntent(FoodIntent.OnRemoveItem(it)) },
                 onClearAll = { onIntent(FoodIntent.OnClearFoodLog) },

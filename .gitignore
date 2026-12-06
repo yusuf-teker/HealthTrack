@@ -37,6 +37,17 @@ Thumbs.db
 # Design files & mockups
 design/
 
+# Cloudflare R2 local staging media & Wrangler cache (uploaded to R2 CDN)
+r2_assets_ready/
+raw_meal_assets/
+.r2_webp_build/
+.wrangler/
+
+# Local runtime state & env secrets
+state/
+.env
+.env.*
+
 # Firebase & Google Services / Huawei HMS
 google-services.json
 GoogleService-Info.plist

@@ -15,6 +15,7 @@ import com.yusufteker.healthtrack.feature.auth.presentation.AuthViewModel
 import com.yusufteker.healthtrack.feature.challenge.presentation.ChallengeViewModel
 import com.yusufteker.healthtrack.feature.food.presentation.FoodViewModel
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationViewModel
+import com.yusufteker.healthtrack.feature.mealplanner.presentation.MealPlannerViewModel
 import com.yusufteker.healthtrack.feature.premium.presentation.PremiumViewModel
 import com.yusufteker.healthtrack.feature.profile.presentation.ProfileViewModel
 import com.yusufteker.healthtrack.feature.weight.presentation.WeightViewModel
@@ -28,6 +29,7 @@ import org.koin.mp.KoinPlatformTools
 val featureModule = module {
     viewModel { AuthViewModel(get(), get(), get(), get(), get<Settings>()) }
     viewModel { FoodViewModel(get(), get(), get(), get(), get()) }
+    viewModel { MealPlannerViewModel(get(), get()) }
     viewModel { WorkoutViewModel(get(), get(), get(), get(), get()) }
     viewModel { WeightViewModel(get(), get(), get(), get()) }
     viewModel { AnalyticsViewModel(get(), get(), get<HealthReportAiGenerator>(), get<SyncEngine>()) }

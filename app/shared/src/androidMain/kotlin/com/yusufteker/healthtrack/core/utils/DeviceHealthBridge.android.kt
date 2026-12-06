@@ -12,11 +12,14 @@ import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
+import androidx.health.connect.client.records.metadata.Device
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.*
+import com.yusufteker.healthtrack.core.sync.DeviceWorkoutFilter
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -406,6 +409,26 @@ private suspend fun readHealthConnectData(
 
             val localDate = session.startTime.atZone(zoneId).toLocalDate().format(isoFormatter)
             val pkg = session.metadata.dataOrigin.packageName
+            val sourceName = resolveFriendlySourceName(pkg, isScale = false)
+            val category = mapHealthConnectExerciseType(session.exerciseType)
+            val recordingMethod = mapHealthConnectRecordingMethod(session.metadata.recordingMethod)
+            val deviceType = mapHealthConnectDeviceType(session.metadata.device?.type)
+
+            if (!DeviceWorkoutFilter.shouldImportAsExplicitWorkout(
+                    category = category,
+                    sourcePackage = pkg,
+                    sourceName = sourceName,
+                    recordingMethod = recordingMethod,
+                    deviceType = deviceType
+                )
+            ) {
+                Napier.d(
+                    "DEVICE_SYNC: Skipping auto/passive exercise session pkg=$pkg cat=$category method=$recordingMethod device=$deviceType dur=${durationMinutes}m title=${session.title}",
+                    tag = "DEVICE_SYNC"
+                )
+                return@mapNotNull null
+            }
+
             val sessionRange = TimeRangeFilter.between(session.startTime, session.endTime)
 
             // Aggregate active or total calories burned during this workout window
@@ -464,7 +487,7 @@ private suspend fun readHealthConnectData(
             DeviceWorkoutRecord(
                 externalId = session.metadata.id.ifBlank { "hc_ex_$startMillis" },
                 date = localDate,
-                category = mapHealthConnectExerciseType(session.exerciseType),
+                category = category,
                 customTitle = session.title?.takeIf { it.isNotBlank() },
                 durationMinutes = durationMinutes,
                 caloriesBurned = if (activeKcal > 0) activeKcal else totalKcal,
@@ -474,7 +497,9 @@ private suspend fun readHealthConnectData(
                 startTimeMillis = startMillis,
                 endTimeMillis = endMillis,
                 sourcePackage = pkg,
-                sourceName = resolveFriendlySourceName(pkg, isScale = false)
+                sourceName = sourceName,
+                recordingMethod = recordingMethod,
+                deviceType = deviceType
             )
         }
 
@@ -688,6 +713,27 @@ private fun mapHealthConnectExerciseType(type: Int): DeviceExerciseCategory {
         ExerciseSessionRecord.EXERCISE_TYPE_MARTIAL_ARTS -> DeviceExerciseCategory.MARTIAL_ARTS
 
         else -> DeviceExerciseCategory.OTHER
+    }
+}
+
+private fun mapHealthConnectRecordingMethod(method: Int): DeviceRecordingMethod {
+    return when (method) {
+        Metadata.RECORDING_METHOD_ACTIVELY_RECORDED -> DeviceRecordingMethod.ACTIVELY_RECORDED
+        Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED -> DeviceRecordingMethod.AUTOMATICALLY_RECORDED
+        Metadata.RECORDING_METHOD_MANUAL_ENTRY -> DeviceRecordingMethod.MANUAL_ENTRY
+        else -> DeviceRecordingMethod.UNKNOWN
+    }
+}
+
+private fun mapHealthConnectDeviceType(type: Int?): DeviceHardwareType {
+    return when (type) {
+        Device.TYPE_WATCH -> DeviceHardwareType.WATCH
+        Device.TYPE_FITNESS_BAND -> DeviceHardwareType.FITNESS_BAND
+        Device.TYPE_RING -> DeviceHardwareType.RING
+        Device.TYPE_CHEST_STRAP -> DeviceHardwareType.CHEST_STRAP
+        Device.TYPE_PHONE -> DeviceHardwareType.PHONE
+        null, Device.TYPE_UNKNOWN -> DeviceHardwareType.UNKNOWN
+        else -> DeviceHardwareType.OTHER
     }
 }
 

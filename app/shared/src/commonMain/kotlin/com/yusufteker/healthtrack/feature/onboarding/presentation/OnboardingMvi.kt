@@ -47,6 +47,7 @@ enum class OnboardingMicroStep(
     FOOD_CALCULATE(OnboardingStep.FOOD_AI_DEMO, SpotlightTargetId.FOOD_CALCULATE_BUTTON),
     FOOD_REVIEW_SHEET(OnboardingStep.FOOD_AI_DEMO, SpotlightTargetId.FOOD_REVIEW_CONFIRM),
     FOOD_RESULT_GAUGE(OnboardingStep.FOOD_AI_DEMO, SpotlightTargetId.FOOD_CALORIE_GAUGE, preferTopScroll = true),
+    FOOD_MEAL_PLANNER(OnboardingStep.FOOD_AI_DEMO, SpotlightTargetId.FOOD_MEAL_PLANNER_CARD),
 
     // 2. Egzersiz & Saat (Workout & Watch)
     WORKOUT_INPUT(OnboardingStep.WORKOUT_SYNC_DEMO, SpotlightTargetId.WORKOUT_INPUT_FIELD),
