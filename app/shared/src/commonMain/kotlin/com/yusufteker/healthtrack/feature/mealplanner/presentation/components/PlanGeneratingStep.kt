@@ -32,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ fun PlanGeneratingStep(
     totalWeeklyMeals: Int,
     servingsCount: Int,
     selectedAppliances: Set<KitchenAppliance>,
+    preferSeasonalProduce: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val language = appLang()
@@ -170,7 +172,23 @@ fun PlanGeneratingStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(26.dp))
+        if (preferSeasonalProduce) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = CheckGreen.copy(alpha = 0.16f)
+            ) {
+                Text(
+                    text = str("🌿 Mevsimsel Tarifler Aktif", "🌿 Seasonal Produce Priority"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = CheckGreen,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
 
         GlassCard(
             modifier = Modifier.fillMaxWidth(),

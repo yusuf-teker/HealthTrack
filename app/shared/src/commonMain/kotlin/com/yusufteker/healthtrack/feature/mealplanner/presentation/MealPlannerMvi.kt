@@ -16,7 +16,9 @@ enum class MealPlannerMode {
     GENERATING,
     WEEKLY_PLAN,
     RECIPE_DETAIL,
-    GROCERY_LIST
+    GROCERY_LIST,
+    FAVORITES,
+    SEASONAL_PRODUCE
 }
 
 enum class MealWizardStep(val stepNumber: Int) {
@@ -41,7 +43,7 @@ data class MealPlannerState(
     val dailyCalorieTarget: Int = 2000,
     val dailyProteinTargetG: Double = 100.0,
 
-    // Step 1: Servings & Meal Slots
+    // Step 1: Servings & Meal Slots & Seasonal Produce
     val servingsCount: Int = 1,
     val selectedSlots: Set<MealSlotType> = setOf(
         MealSlotType.BREAKFAST,
@@ -49,6 +51,7 @@ data class MealPlannerState(
         MealSlotType.DINNER,
         MealSlotType.SNACK
     ),
+    val preferSeasonalProduce: Boolean = false,
 
     // Step 2: Weekly Styles & Swipe Deck
     val selectedStyles: Set<WeeklyStyleTag> = setOf(WeeklyStyleTag.HIGH_PROTEIN, WeeklyStyleTag.QUICK),
@@ -78,10 +81,16 @@ data class MealPlannerState(
     val detailDayIndex: Int? = null,
     val detailSlot: MealSlotType? = null,
     val detailServingsOverride: Int = 1,
+    val detailReturnMode: MealPlannerMode = MealPlannerMode.WEEKLY_PLAN,
+
+    // Favorites & Seasonal Produce
+    val favoriteRecipeIds: Set<String> = emptySet(),
+    val currentCalendarMonth: Int = 12,
+    val selectedSeasonalMonth: Int = 12,
+    val seasonalReturnMode: MealPlannerMode = MealPlannerMode.WEEKLY_PLAN,
 
     // Weekly Grocery List View
-    val groceryItems: List<WeeklyGroceryItem> = emptyList(),
-    val hidePantryStaples: Boolean = false
+    val groceryItems: List<WeeklyGroceryItem> = emptyList()
 ) {
     val totalWeeklyMeals: Int get() = selectedSlots.size * 7
     val isSwipeDeckFinished: Boolean get() = swipeIndex >= swipeCategories.size
@@ -98,6 +107,7 @@ sealed interface MealPlannerIntent {
     // Step 1
     data class OnSetServingsCount(val count: Int) : MealPlannerIntent
     data class OnToggleMealSlot(val slot: MealSlotType) : MealPlannerIntent
+    data object OnTogglePreferSeasonalProduce : MealPlannerIntent
 
     // Step 2
     data class OnToggleStyleTag(val tag: WeeklyStyleTag) : MealPlannerIntent
@@ -114,21 +124,34 @@ sealed interface MealPlannerIntent {
     data class OnToggleAppliance(val appliance: KitchenAppliance) : MealPlannerIntent
     data object OnGenerateWeeklyPlan : MealPlannerIntent
 
-    // Weekly Plan Dashboard
+    // Weekly Plan Dashboard & Favorites & Seasonal Produce
     data class OnSelectDay(val dayIndex: Int) : MealPlannerIntent
-    data class OnOpenRecipeDetail(val dayIndex: Int, val slot: MealSlotType, val recipeId: String) : MealPlannerIntent
+    data class OnOpenRecipeDetail(
+        val dayIndex: Int? = null,
+        val slot: MealSlotType? = null,
+        val recipeId: String
+    ) : MealPlannerIntent
     data class OnSwapMeal(val dayIndex: Int, val slot: MealSlotType, val currentRecipeId: String) : MealPlannerIntent
-    data class OnLogMealToDiary(val dayIndex: Int, val slot: MealSlotType, val recipeId: String) : MealPlannerIntent
+    data class OnLogMealToDiary(
+        val dayIndex: Int? = null,
+        val slot: MealSlotType,
+        val recipeId: String
+    ) : MealPlannerIntent
     data object OnOpenGroceryList : MealPlannerIntent
+    data object OnOpenFavorites : MealPlannerIntent
+    data class OnToggleFavoriteRecipe(val recipeId: String) : MealPlannerIntent
+    data object OnOpenSeasonalProduce : MealPlannerIntent
+    data class OnSelectSeasonalMonth(val month: Int) : MealPlannerIntent
+    data class OnAddSeasonalProduceToGrocery(val itemName: String) : MealPlannerIntent
 
     // Recipe Detail
     data class OnChangeDetailServings(val servings: Int) : MealPlannerIntent
 
     // Grocery List
     data class OnToggleGroceryItem(val key: String) : MealPlannerIntent
+    data class OnSetGroceryOwnedAmount(val key: String, val ownedAmount: Double) : MealPlannerIntent
     data class OnAddCustomGroceryItem(val item: String) : MealPlannerIntent
     data class OnRemoveCustomGroceryItem(val item: String) : MealPlannerIntent
-    data object OnToggleHidePantryStaples : MealPlannerIntent
     data class OnSendGroceryToPlanora(val launcher: ExternalAppLauncher) : MealPlannerIntent
 }
 

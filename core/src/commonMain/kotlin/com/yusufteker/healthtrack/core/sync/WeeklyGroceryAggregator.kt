@@ -11,6 +11,8 @@ import com.yusufteker.healthtrack.core.model.WeeklyGroceryItem
 import com.yusufteker.healthtrack.core.model.WeeklyMealPlan
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlin.math.abs
+import kotlin.math.round
 
 /**
  * Aggregates every ingredient across all 7 days of a [WeeklyMealPlan],
@@ -97,6 +99,8 @@ object WeeklyGroceryAggregator {
             .map { (key, acc) ->
                 val days = acc.dayLabelsByIndex.entries.sortedBy { it.key }.map { it.value }
                 val (displayUnit, displayAmount) = finalizeDisplayUnit(acc.unit, acc.totalAmount)
+                val owned = (plan.ownedGroceryAmounts[key] ?: 0.0).coerceIn(0.0, displayAmount)
+                val remaining = (displayAmount - owned).coerceAtLeast(0.0)
                 WeeklyGroceryItem(
                     key = key,
                     canonicalId = acc.canonicalId,
@@ -108,17 +112,53 @@ object WeeklyGroceryAggregator {
                     aisle = acc.aisle,
                     usedOnDays = days,
                     isPantryStaple = acc.isPantryStaple,
-                    isChecked = key in plan.checkedGroceryKeys
+                    isChecked = key in plan.checkedGroceryKeys,
+                    ownedAmount = owned,
+                    remainingAmount = remaining,
+                    formattedOwnedAmount = displayUnit.formatAmount(owned, language),
+                    formattedRemainingAmount = displayUnit.formatAmount(remaining, language)
                 )
             }
             .sortedWith(
                 compareBy<WeeklyGroceryItem>(
                     { it.isChecked },
-                    { it.isPantryStaple },
                     { it.aisle.sortOrder },
                     { it.displayName.lowercase() }
                 )
             )
+    }
+
+    /**
+     * Snaps a user-dragged "already at home" quantity to clean unit-aware increments
+     * and snaps cleanly to 0 or [totalAmount] near the ends of the bar.
+     */
+    fun snapOwnedAmount(
+        rawAmount: Double,
+        totalAmount: Double,
+        unit: MeasurementUnit
+    ): Double {
+        if (totalAmount <= 0.0) return 0.0
+        val step = when (unit) {
+            MeasurementUnit.G, MeasurementUnit.ML -> when {
+                totalAmount <= 50.0 -> 5.0
+                totalAmount <= 100.0 -> 10.0
+                totalAmount <= 500.0 -> 25.0
+                totalAmount <= 1000.0 -> 50.0
+                else -> 100.0
+            }
+            MeasurementUnit.TBSP, MeasurementUnit.TSP, MeasurementUnit.CUP ->
+                if (totalAmount <= 4.0) 0.5 else 1.0
+            MeasurementUnit.PIECE,
+            MeasurementUnit.SLICE,
+            MeasurementUnit.CLOVE,
+            MeasurementUnit.BUNCH,
+            MeasurementUnit.PINCH ->
+                if (abs(totalAmount - round(totalAmount)) > 0.05) 0.5 else 1.0
+        }
+        val clamped = rawAmount.coerceIn(0.0, totalAmount)
+        if (clamped <= step * 0.35) return 0.0
+        if (clamped >= totalAmount - step * 0.35) return totalAmount
+        return (round(clamped / step) * step).coerceIn(0.0, totalAmount)
     }
 
     /**
@@ -149,7 +189,7 @@ object WeeklyGroceryAggregator {
             "🛒 Weekly Grocery List (${plan.servingsCount} Servings)",
             language
         )
-        val remaining = items.filterNot { it.isChecked }
+        val remaining = items.filterNot { it.isReady }
         val grouped = remaining.groupBy { it.aisle }.entries.sortedBy { it.key.sortOrder }
 
         val sb = StringBuilder()
@@ -158,7 +198,7 @@ object WeeklyGroceryAggregator {
         for ((aisle, aisleItems) in grouped) {
             sb.appendLine("${aisle.emoji} ${aisle.localizedLabel(language)}")
             for (item in aisleItems) {
-                sb.appendLine("• ${item.displayName} — ${item.formattedAmount}")
+                sb.appendLine("• ${item.displayName} — ${item.formattedRemainingAmount}")
             }
             sb.appendLine()
         }

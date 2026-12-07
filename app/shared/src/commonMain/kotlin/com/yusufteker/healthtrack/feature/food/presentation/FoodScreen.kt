@@ -855,6 +855,9 @@ fun FoodScreen(
                 onDuplicateItem = { item ->
                     onIntent(FoodIntent.OnQuickRepeatFoodItem(item))
                 },
+                onSaveToInventory = { item ->
+                    onIntent(FoodIntent.OnSaveSingleAiItemToInventory(item))
+                },
                 onSelectMealSlotForAdd = { slot ->
                     onIntent(FoodIntent.OnSelectMealSlot(slot))
                     aiInputFocusRequester.requestFocus()

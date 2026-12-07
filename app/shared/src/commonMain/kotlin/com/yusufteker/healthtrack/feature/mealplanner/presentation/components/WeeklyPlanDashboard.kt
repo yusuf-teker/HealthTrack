@@ -23,8 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.data.SeasonalProduceCatalog
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.MealRecipe
 import com.yusufteker.healthtrack.core.model.MealSlotType
@@ -56,7 +57,8 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
-private val LoggedGreen = Color(0xFF10B981)
+private val FavoriteRose = Color(0xFFF43F5E)
+private val SeasonalGreen = Color(0xFF10B981)
 
 @Composable
 fun WeeklyPlanDashboard(
@@ -64,11 +66,15 @@ fun WeeklyPlanDashboard(
     selectedDayIndex: Int,
     recipesById: Map<String, MealRecipe>,
     groceryCount: Int,
+    favoriteRecipeIds: Set<String>,
+    currentSeasonalMonth: Int,
     onSelectDay: (Int) -> Unit,
     onOpenRecipe: (dayIndex: Int, slot: MealSlotType, recipeId: String) -> Unit,
     onSwapMeal: (dayIndex: Int, slot: MealSlotType, recipeId: String) -> Unit,
     onLogMeal: (dayIndex: Int, slot: MealSlotType, recipeId: String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     onOpenGroceryList: () -> Unit,
+    onOpenSeasonalProduce: () -> Unit,
     onStartNewWizard: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -94,71 +100,93 @@ fun WeeklyPlanDashboard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ── Quick Hero Action Banner: Weekly Grocery + Re-plan ──
+        // ── Quick Hero Action Banner: Weekly Grocery + Seasonal + Re-plan (Single Compact Row) ──
         item(key = "grocery_banner") {
+            val season = SeasonalProduceCatalog.seasonForMonth(currentSeasonalMonth)
+            val isSeasonalActive = plan.preferSeasonalProduce
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = HealthColors.Primary.copy(alpha = 0.16f),
                     border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.45f)),
                     modifier = Modifier
-                        .weight(1.35f)
+                        .weight(1.15f)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable(onClick = onOpenGroceryList)
                         .bounceClick()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(HealthColors.Primary),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(HealthColors.Primary),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ShoppingCart,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = str("Alışveriş Listesi", "Grocery List"),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = str(
-                                        "$groceryCount malzeme • ${plan.servingsCount} kişi",
-                                        "$groceryCount items • ${plan.servingsCount} ppl"
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = HealthColors.Primary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.ShoppingCart,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = HealthColors.Primary,
-                            modifier = Modifier.size(18.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = str("Alışveriş", "Grocery"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = str(
+                                    "$groceryCount ürün • ${plan.servingsCount} kişi",
+                                    "$groceryCount items • ${plan.servingsCount} ppl"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HealthColors.Primary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isSeasonalActive) SeasonalGreen.copy(alpha = 0.14f)
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = if (isSeasonalActive) BorderStroke(1.dp, SeasonalGreen.copy(alpha = 0.4f)) else null,
+                    modifier = Modifier
+                        .weight(0.62f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenSeasonalProduce)
+                        .bounceClick()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 11.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(text = season.emoji, fontSize = 18.sp)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = str("Mevsim", "Season"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSeasonalActive) SeasonalGreen else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -167,13 +195,13 @@ fun WeeklyPlanDashboard(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier
-                        .weight(0.65f)
+                        .weight(0.62f)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable(onClick = onStartNewWizard)
                         .bounceClick()
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 11.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -181,7 +209,7 @@ fun WeeklyPlanDashboard(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
                             tint = HealthColors.Primary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -189,7 +217,8 @@ fun WeeklyPlanDashboard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -288,9 +317,11 @@ fun WeeklyPlanDashboard(
                 plannedSlot = plannedSlot,
                 recipe = recipe,
                 servingsCount = plan.servingsCount,
+                isFavorite = recipe.id in favoriteRecipeIds,
                 onOpenDetail = { onOpenRecipe(selectedDayIndex, plannedSlot.slot, recipe.id) },
                 onSwap = { onSwapMeal(selectedDayIndex, plannedSlot.slot, recipe.id) },
-                onLogToDiary = { onLogMeal(selectedDayIndex, plannedSlot.slot, recipe.id) }
+                onLogToDiary = { onLogMeal(selectedDayIndex, plannedSlot.slot, recipe.id) },
+                onToggleFavorite = { onToggleFavorite(recipe.id) }
             )
         }
 
@@ -351,9 +382,11 @@ private fun PlannedMealCard(
     plannedSlot: PlannedMealSlot,
     recipe: MealRecipe,
     servingsCount: Int,
+    isFavorite: Boolean,
     onOpenDetail: () -> Unit,
     onSwap: () -> Unit,
-    onLogToDiary: () -> Unit
+    onLogToDiary: () -> Unit,
+    onToggleFavorite: () -> Unit
 ) {
     val language = appLang()
     val scaledCalories = (recipe.caloriesPerServing * plannedSlot.portionMultiplier).roundToInt()
@@ -416,30 +449,55 @@ private fun PlannedMealCard(
                     )
                 }
 
-                // Prep Time Pill (Top-End)
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xB80B0F19),
+                // Prep Time Pill + Favorite Heart Button (Top-End)
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(10.dp)
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xB80B0F19)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "${recipe.totalTimeMinutes} ${str("dk", "min")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xB80B0F19))
+                            .clickable(onClick = onToggleFavorite)
+                            .bounceClick(),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = "${recipe.totalTimeMinutes} ${str("dk", "min")}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = str(
+                                if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+                                if (isFavorite) "Remove from favorites" else "Add to favorites"
+                            ),
+                            tint = if (isFavorite) FavoriteRose else Color.White,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -542,16 +600,11 @@ private fun PlannedMealCard(
                         }
                     }
 
-                    // Log to Food Diary Button
+                    // Log to Food Diary Button (consistent action: every tap adds once + shows toast)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (plannedSlot.isLoggedToDiary) LoggedGreen.copy(alpha = 0.18f)
-                        else HealthColors.Primary.copy(alpha = 0.16f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (plannedSlot.isLoggedToDiary) LoggedGreen.copy(alpha = 0.6f)
-                            else HealthColors.Primary.copy(alpha = 0.55f)
-                        ),
+                        color = HealthColors.Primary.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .weight(1.25f)
                             .height(38.dp)
@@ -565,21 +618,17 @@ private fun PlannedMealCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = if (plannedSlot.isLoggedToDiary) Icons.Default.Check else Icons.Default.Add,
+                                imageVector = Icons.Default.Add,
                                 contentDescription = null,
-                                tint = if (plannedSlot.isLoggedToDiary) LoggedGreen else HealthColors.Primary,
+                                tint = HealthColors.Primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = if (plannedSlot.isLoggedToDiary) {
-                                    str("Günlüğe Eklendi", "Logged Today")
-                                } else {
-                                    str("Günlüğe Ekle", "Log Meal")
-                                },
+                                text = str("Günlüğe Ekle", "Log Meal"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (plannedSlot.isLoggedToDiary) LoggedGreen else HealthColors.Primary
+                                color = HealthColors.Primary
                             )
                         }
                     }

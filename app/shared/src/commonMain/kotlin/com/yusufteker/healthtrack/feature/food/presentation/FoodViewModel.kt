@@ -2527,6 +2527,7 @@ class FoodViewModel(
                         carbsG = item.carbsG,
                         fatG = item.fatG,
                         fiberG = item.fiberG,
+                        iconKey = item.iconKey,
                         micronutrients = item.micronutrients,
                         createdAt = now,
                         updatedAt = now
@@ -2584,6 +2585,7 @@ class FoodViewModel(
                     carbsG = item.carbsG,
                     fatG = item.fatG,
                     fiberG = item.fiberG,
+                    iconKey = item.iconKey,
                     micronutrients = item.micronutrients,
                     createdAt = now,
                     updatedAt = now

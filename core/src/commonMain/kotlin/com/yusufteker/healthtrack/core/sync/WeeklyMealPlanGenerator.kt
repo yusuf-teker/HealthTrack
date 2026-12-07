@@ -1,6 +1,7 @@
 package com.yusufteker.healthtrack.core.sync
 
 import com.yusufteker.healthtrack.core.data.CuratedRecipeCatalog
+import com.yusufteker.healthtrack.core.data.SeasonalProduceCatalog
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.KitchenAppliance
 import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
@@ -38,7 +39,8 @@ data class WeeklyPlanRequest(
     val selectedAppliances: Set<KitchenAppliance> = KitchenAppliance.defaultSelection,
     val catalog: List<MealRecipe> = CuratedRecipeCatalog.allRecipes,
     val seedOffset: Int = 0,
-    val previousPlanRecipeIds: Set<String> = emptySet()
+    val previousPlanRecipeIds: Set<String> = emptySet(),
+    val preferSeasonalProduce: Boolean = false
 )
 
 /**
@@ -69,6 +71,7 @@ object WeeklyMealPlanGenerator {
             .ifEmpty { listOf(MealSlotType.BREAKFAST, MealSlotType.LUNCH, MealSlotType.DINNER) }
 
         val weekStartIso = request.weekAnchorDateIso
+        val planMonth = SeasonalProduceCatalog.currentMonthFromIso(weekStartIso)
         val weekDates = List(7) { dayOffset -> shiftDateIso(weekStartIso, dayOffset) }
 
         val totalShare = orderedSlots.sumOf { defaultSlotCalorieShare[it] ?: 0.25 }.coerceAtLeast(0.01)
@@ -122,7 +125,9 @@ object WeeklyMealPlanGenerator {
                         usedCountThisWeek = usedRecipeCounts[recipe.id] ?: 0,
                         usedToday = recipe.id in usedToday,
                         usedProduceIds = usedProduceIds,
-                        wasInPreviousPlan = recipe.id in request.previousPlanRecipeIds
+                        wasInPreviousPlan = recipe.id in request.previousPlanRecipeIds,
+                        preferSeasonalProduce = request.preferSeasonalProduce,
+                        planMonth = planMonth
                     )
                     recipe to score
                 }
@@ -183,6 +188,7 @@ object WeeklyMealPlanGenerator {
             dailyProteinTargetG = request.dailyProteinTargetG,
             selectedAppliances = request.selectedAppliances.toList(),
             days = plannedDays,
+            preferSeasonalProduce = request.preferSeasonalProduce,
             createdAt = now,
             updatedAt = now
         )
@@ -227,6 +233,7 @@ object WeeklyMealPlanGenerator {
         val targetCal = (plan.dailyCalorieTarget * ratio).toInt().coerceAtLeast(150)
         val targetProt = (plan.dailyProteinTargetG * ratio).coerceAtLeast(8.0)
 
+        val planMonth = SeasonalProduceCatalog.currentMonthFromIso(plan.weekStartIso)
         val scored = pool.map { recipe ->
             val score = scoreRecipe(
                 recipe = recipe,
@@ -239,7 +246,9 @@ object WeeklyMealPlanGenerator {
                 usedCountThisWeek = if (recipe.id in usedInWeek) 1 else 0,
                 usedToday = false,
                 usedProduceIds = emptySet(),
-                wasInPreviousPlan = recipe.id in recentlyRejectedIds
+                wasInPreviousPlan = recipe.id in recentlyRejectedIds,
+                preferSeasonalProduce = plan.preferSeasonalProduce,
+                planMonth = planMonth
             )
             recipe to score
         }
@@ -331,7 +340,9 @@ object WeeklyMealPlanGenerator {
         usedCountThisWeek: Int,
         usedToday: Boolean,
         usedProduceIds: Set<String>,
-        wasInPreviousPlan: Boolean = false
+        wasInPreviousPlan: Boolean = false,
+        preferSeasonalProduce: Boolean = false,
+        planMonth: Int = 1
     ): Double {
         var score = 100.0
 
@@ -378,6 +389,11 @@ object WeeklyMealPlanGenerator {
         if (usedToday) score -= 120.0
         score -= usedCountThisWeek * 55.0
         if (wasInPreviousPlan) score -= 26.0
+
+        // 6. Seasonal produce preference boost/penalty
+        if (preferSeasonalProduce) {
+            score += SeasonalProduceCatalog.scoreRecipeSeasonality(recipe, planMonth)
+        }
 
         return score
     }

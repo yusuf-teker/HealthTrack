@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -73,6 +74,7 @@ fun EditFoodItemSheet(
     item: FoodItem,
     onSave: (FoodItem) -> Unit,
     onDuplicate: ((FoodItem) -> Unit)? = null,
+    onSaveToInventory: ((FoodItem) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -84,6 +86,16 @@ fun EditFoodItemSheet(
     var caloriesText by remember(item) { mutableStateOf(item.calories.toString()) }
     var selectedSlot by remember(item) { mutableStateOf(MealSlotResolver.resolveItemSlot(item)) }
     var previewItem by remember(item) { mutableStateOf(item) }
+    var savedToInventory by remember(item) { mutableStateOf(false) }
+
+    fun buildFinalItem(): FoodItem {
+        val finalCalories = caloriesText.toIntOrNull() ?: previewItem.calories
+        return previewItem.copy(
+            formattedPortion = portionText.trim().ifBlank { previewItem.formattedPortion },
+            calories = finalCalories.coerceAtLeast(0),
+            mealSlot = selectedSlot
+        )
+    }
 
     fun applyMultiplier(mult: Double) {
         selectedMultiplier = mult
@@ -333,6 +345,52 @@ fun EditFoodItemSheet(
                 }
             }
 
+            // Add to Inventory
+            if (onSaveToInventory != null) {
+                OutlinedButton(
+                    onClick = {
+                        savedToInventory = true
+                        onSaveToInventory(buildFinalItem())
+                    },
+                    enabled = !savedToInventory,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (savedToInventory) {
+                            HealthColors.Primary.copy(alpha = 0.65f)
+                        } else {
+                            HealthColors.Primary.copy(alpha = 0.45f)
+                        }
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = HealthColors.Primary.copy(alpha = if (savedToInventory) 0.16f else 0.08f),
+                        contentColor = HealthColors.Primary,
+                        disabledContainerColor = HealthColors.Primary.copy(alpha = 0.16f),
+                        disabledContentColor = HealthColors.Primary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bounceClick()
+                ) {
+                    Icon(
+                        imageVector = if (savedToInventory) Icons.Default.Check else Icons.Default.BookmarkAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (savedToInventory) {
+                            str("Envantere Eklendi", "Added to Inventory")
+                        } else {
+                            str("Envantere Ekle", "Add to Inventory")
+                        },
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
             // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -361,13 +419,7 @@ fun EditFoodItemSheet(
 
                 Button(
                     onClick = {
-                        val finalCalories = caloriesText.toIntOrNull() ?: previewItem.calories
-                        val finalItem = previewItem.copy(
-                            formattedPortion = portionText.trim().ifBlank { previewItem.formattedPortion },
-                            calories = finalCalories.coerceAtLeast(0),
-                            mealSlot = selectedSlot
-                        )
-                        onSave(finalItem)
+                        onSave(buildFinalItem())
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(

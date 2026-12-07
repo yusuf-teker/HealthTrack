@@ -1,6 +1,5 @@
 package com.yusufteker.healthtrack.feature.mealplanner.presentation.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +38,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,11 +75,10 @@ private val DoneGreen = Color(0xFF10B981)
 fun WeeklyGroceryView(
     plan: WeeklyMealPlan,
     items: List<WeeklyGroceryItem>,
-    hidePantryStaples: Boolean,
     onToggleItem: (String) -> Unit,
+    onSetOwnedAmount: (key: String, ownedAmount: Double) -> Unit,
     onAddCustomItem: (String) -> Unit,
     onRemoveCustomItem: (String) -> Unit,
-    onToggleHidePantry: () -> Unit,
     onSendToPlanora: () -> Unit,
     onCopiedFeedback: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -88,15 +88,13 @@ fun WeeklyGroceryView(
     val clipboardManager = LocalClipboardManager.current
     var customInput by remember { mutableStateOf("") }
 
-    val visibleItems = remember(items, hidePantryStaples) {
-        if (hidePantryStaples) items.filterNot { it.isPantryStaple } else items
-    }
-    val checkedCount = visibleItems.count { it.isChecked }
-    val totalCount = visibleItems.size.coerceAtLeast(1)
-    val progress = (checkedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)
+    val readyCount = items.count { it.isReady }
+    val toBuyCount = (items.size - readyCount).coerceAtLeast(0)
+    val totalCount = items.size.coerceAtLeast(1)
+    val progress = (readyCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)
 
-    val groupedByAisle = remember(visibleItems) {
-        visibleItems
+    val groupedByAisle = remember(items) {
+        items
             .groupBy { it.aisle }
             .entries
             .sortedBy { it.key.sortOrder }
@@ -123,52 +121,35 @@ fun WeeklyGroceryView(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Column {
-                                Text(
-                                    text = str(
-                                        "7 Günlük Toplam Liste (${plan.servingsCount} Kişilik)",
-                                        "7-Day Master List (${plan.servingsCount} Servings)"
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = str(
-                                        "$checkedCount / ${visibleItems.size} malzeme evde veya sepette",
-                                        "$checkedCount / ${visibleItems.size} items ready"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (hidePantryStaples) HealthColors.Primary.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                border = if (hidePantryStaples) BorderStroke(1.dp, HealthColors.Primary) else null,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable(onClick = onToggleHidePantry)
-                                    .bounceClick()
-                            ) {
-                                Text(
-                                    text = str(
-                                        if (hidePantryStaples) "🧂 Kiler Gizli" else "🧂 Kileri Gizle",
-                                        if (hidePantryStaples) "🧂 Staples Hidden" else "🧂 Hide Staples"
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (hidePantryStaples) HealthColors.Primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
+                            Text(
+                                text = str(
+                                    "7 Günlük Toplam Liste (${plan.servingsCount} Kişilik)",
+                                    "7-Day Master List (${plan.servingsCount} Servings)"
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = str(
+                                    "$readyCount / ${items.size} malzeme hazır • $toBuyCount alınacak",
+                                    "$readyCount / ${items.size} items ready • $toBuyCount to buy"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = str(
+                                    "Evde olanları alttaki çubuktan düş, sadece eksikleri al",
+                                    "Slide what you have at home to see only what you need to buy"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HealthColors.Primary
+                            )
                         }
 
                         LinearProgressIndicator(
@@ -212,7 +193,8 @@ fun WeeklyGroceryView(
                 items(aisleItems, key = { it.key }) { item ->
                     GroceryIngredientRow(
                         item = item,
-                        onToggle = { onToggleItem(item.key) }
+                        onToggle = { onToggleItem(item.key) },
+                        onSetOwnedAmount = { owned -> onSetOwnedAmount(item.key, owned) }
                     )
                 }
             }
@@ -333,7 +315,7 @@ fun WeeklyGroceryView(
             ) {
                 OutlinedButton(
                     onClick = {
-                        val text = WeeklyGroceryAggregator.formatShareableText(plan, visibleItems, language)
+                        val text = WeeklyGroceryAggregator.formatShareableText(plan, items, language)
                         clipboardManager.setText(AnnotatedString(text))
                         onCopiedFeedback(copiedMsg)
                     },
@@ -384,89 +366,187 @@ fun WeeklyGroceryView(
 @Composable
 private fun GroceryIngredientRow(
     item: WeeklyGroceryItem,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onSetOwnedAmount: (Double) -> Unit
 ) {
+    val language = appLang()
+    var localOwned by remember(item.key, item.ownedAmount, item.totalAmount) {
+        mutableStateOf(item.ownedAmount.coerceIn(0.0, item.totalAmount.coerceAtLeast(0.0)))
+    }
+    val liveRemaining = (item.totalAmount - localOwned).coerceAtLeast(0.0)
+    val liveFullyOwned = item.totalAmount > 0.0 && liveRemaining <= 0.001
+    val isDone = item.isChecked || liveFullyOwned
+    val hasPartialOwned = localOwned > 0.001 && !liveFullyOwned
+
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (item.isChecked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+        color = if (isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onToggle)
-            .bounceClick()
-            .alpha(if (item.isChecked) 0.58f else 1f)
+            .alpha(if (isDone) 0.68f else 1f)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            // Checkbox Circle
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (item.isChecked) DoneGreen
-                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
-                    ),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (item.isChecked) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(14.dp)
-                    )
+                // Checkbox Circle
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDone) DoneGreen
+                            else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isDone) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                 }
-            }
 
-            // Ingredient Small Icon
-            IngredientThumbIcon(
-                iconKey = item.iconKey,
-                aisle = item.aisle,
-                size = 36.dp
-            )
-
-            // Name & Days Used
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.displayName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                // Ingredient Small Icon
+                IngredientThumbIcon(
+                    iconKey = item.iconKey,
+                    aisle = item.aisle,
+                    size = 36.dp
                 )
-                if (item.usedOnDays.isNotEmpty()) {
+
+                // Name & Days Used
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.usedOnDays.joinToString(", "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = item.displayName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (item.usedOnDays.isNotEmpty()) {
+                        Text(
+                            text = item.usedOnDays.joinToString(", "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Aggregated / Remaining Quantity Badge
+                Column(horizontalAlignment = Alignment.End) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = when {
+                            item.isChecked -> MaterialTheme.colorScheme.surfaceVariant
+                            liveFullyOwned -> DoneGreen.copy(alpha = 0.16f)
+                            else -> HealthColors.Primary.copy(alpha = 0.14f)
+                        }
+                    ) {
+                        Text(
+                            text = when {
+                                item.isChecked -> item.formattedAmount
+                                liveFullyOwned -> str("Evde ✓", "Have all ✓")
+                                hasPartialOwned -> item.unit.formatAmount(liveRemaining, language)
+                                else -> item.formattedAmount
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = when {
+                                item.isChecked -> MaterialTheme.colorScheme.onSurfaceVariant
+                                liveFullyOwned -> DoneGreen
+                                else -> HealthColors.Primary
+                            },
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+                    if (hasPartialOwned && !item.isChecked) {
+                        Text(
+                            text = "/ ${item.formattedAmount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp, end = 2.dp)
+                        )
+                    }
                 }
             }
 
-            // Aggregated Quantity Badge
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (item.isChecked) MaterialTheme.colorScheme.surfaceVariant
-                else HealthColors.Primary.copy(alpha = 0.14f)
-            ) {
-                Text(
-                    text = item.formattedAmount,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (item.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else HealthColors.Primary,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                )
+            // "At Home" Deduction Slider
+            if (!item.isChecked && item.totalAmount > 0.0) {
+                val ownedText = if (localOwned <= 0.001) {
+                    "0"
+                } else {
+                    item.unit.formatAmount(localOwned, language)
+                }
+                val remainingText = item.unit.formatAmount(liveRemaining, language)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = str("🏠 Evde: $ownedText", "🏠 Home: $ownedText"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (localOwned > 0.001) DoneGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (liveFullyOwned) {
+                                str("Tamam, almana gerek yok ✓", "All set at home ✓")
+                            } else {
+                                str("Alınacak: $remainingText", "To buy: $remainingText")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (liveFullyOwned) DoneGreen else HealthColors.Primary
+                        )
+                    }
+
+                    Slider(
+                        value = localOwned.toFloat().coerceIn(0f, item.totalAmount.toFloat().coerceAtLeast(0.01f)),
+                        onValueChange = { raw ->
+                            localOwned = WeeklyGroceryAggregator.snapOwnedAmount(
+                                rawAmount = raw.toDouble(),
+                                totalAmount = item.totalAmount,
+                                unit = item.unit
+                            )
+                        },
+                        onValueChangeFinished = {
+                            onSetOwnedAmount(localOwned)
+                        },
+                        valueRange = 0f..item.totalAmount.toFloat().coerceAtLeast(0.01f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = if (localOwned > 0.001) DoneGreen else HealthColors.Primary,
+                            activeTrackColor = DoneGreen,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                    )
+                }
             }
         }
     }

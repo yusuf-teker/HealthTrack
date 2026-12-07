@@ -1068,46 +1068,11 @@ private fun AppContent(
                         onShowToast = showToast
                     )
                 } else if (isAnalyticsScreenOpen) {
-                    @Suppress("DEPRECATION")
-                    @OptIn(ExperimentalComposeUiApi::class)
-                    BackHandler(enabled = true) {
-                        isAnalyticsScreenOpen = false
-                    }
-                    Scaffold(
-                        topBar = {
-                            TopAppBar(
-                                title = {
-                                    Text(
-                                        text = str("AI Analiz & Rapor", "AI Analytics & Reports"),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                },
-                                navigationIcon = {
-                                    IconButton(
-                                        onClick = { isAnalyticsScreenOpen = false },
-                                        modifier = Modifier.bounceClick()
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = str("Geri", "Back")
-                                        )
-                                    }
-                                },
-                                colors = TopAppBarDefaults.topAppBarColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                )
-                            )
-                        }
-                    ) { analyticsPadding ->
-                        AnalyticsScreenRoot(
-                            onShowToast = showToast,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(analyticsPadding)
-                                .consumeWindowInsets(analyticsPadding)
-                                .imePadding()
-                        )
-                    }
+                    AnalyticsScreenRoot(
+                        onClose = { isAnalyticsScreenOpen = false },
+                        onShowToast = showToast,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 } else if (isMealPlannerOpen) {
                     MealPlannerScreenRoot(
                         onClose = { isMealPlannerOpen = false },
@@ -1637,7 +1602,7 @@ private fun AppContent(
                 }
                 }
 
-                if (!session.hasActiveSession || isGuestAuthOpen || isInitialSetupVisible || isPremiumScreenOpen || isProfileScreenOpen || isAnalyticsScreenOpen || gamificationSectionOpen != null) {
+                if (!session.hasActiveSession || isGuestAuthOpen || isInitialSetupVisible || isPremiumScreenOpen || isProfileScreenOpen || isAnalyticsScreenOpen || isMealPlannerOpen || gamificationSectionOpen != null) {
                     HealthSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier

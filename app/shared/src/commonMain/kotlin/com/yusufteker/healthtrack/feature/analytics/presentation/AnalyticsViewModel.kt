@@ -114,6 +114,12 @@ class AnalyticsViewModel(
 
     fun onIntent(intent: AnalyticsIntent) {
         when (intent) {
+            is AnalyticsIntent.OnOpenCategory -> {
+                _state.update { it.copy(activeCategory = intent.category) }
+            }
+            AnalyticsIntent.OnCloseCategory -> {
+                _state.update { it.copy(activeCategory = null) }
+            }
             is AnalyticsIntent.OnPeriodTypeChanged -> {
                 _state.update { it.copy(periodType = intent.periodType) }
                 refreshCurrentSelectionPreview()
@@ -177,7 +183,8 @@ class AnalyticsViewModel(
                         selectedDate = report.startDate,
                         selectedWeekMonday = mon,
                         selectedWeekSunday = sun,
-                        currentReport = report
+                        currentReport = report,
+                        activeCategory = AnalyticsCategory.REPORT_DETAIL
                     )
                 }
                 refreshCurrentSelectionPreview()
@@ -185,7 +192,14 @@ class AnalyticsViewModel(
             is AnalyticsIntent.OnDeleteReport -> {
                 viewModelScope.launch {
                     database.deleteAiReport(intent.reportId)
-                    _state.update { it.copy(infoMessage = trEn("Rapor silindi.", "Report deleted.")) }
+                    _state.update { current ->
+                        val deletedActive = current.currentReport?.id == intent.reportId &&
+                            current.activeCategory == AnalyticsCategory.REPORT_DETAIL
+                        current.copy(
+                            activeCategory = if (deletedActive) AnalyticsCategory.REPORT_ARCHIVE else current.activeCategory,
+                            infoMessage = trEn("Rapor silindi.", "Report deleted.")
+                        )
+                    }
                 }
             }
             is AnalyticsIntent.OnWhatsAppPhoneChanged -> {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
@@ -51,7 +50,6 @@ import kotlin.math.roundToInt
 fun RecipeDetailView(
     recipe: MealRecipe,
     servings: Int,
-    isLoggedToDiary: Boolean,
     onChangeServings: (Int) -> Unit,
     onLogToDiary: () -> Unit,
     modifier: Modifier = Modifier
@@ -351,7 +349,7 @@ fun RecipeDetailView(
                 onClick = onLogToDiary,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isLoggedToDiary) Color(0xFF10B981) else HealthColors.Primary,
+                    containerColor = HealthColors.Primary,
                     contentColor = Color.White
                 ),
                 modifier = Modifier
@@ -362,17 +360,16 @@ fun RecipeDetailView(
                     .bounceClick()
             ) {
                 Icon(
-                    imageVector = if (isLoggedToDiary) Icons.Default.Check else Icons.Default.Add,
+                    imageVector = Icons.Default.Add,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isLoggedToDiary) {
-                        str("Bugünkü Günlüğüne Eklendi (Tekrar Ekle)", "Logged Today (Add Again)")
-                    } else {
-                        str("Bugünkü Günlüğüme Ekle (${recipe.caloriesPerServing} kcal)", "Log to Food Diary (${recipe.caloriesPerServing} kcal)")
-                    },
+                    text = str(
+                        "Bugünkü Günlüğüme Ekle (${recipe.caloriesPerServing} kcal)",
+                        "Log to Food Diary (${recipe.caloriesPerServing} kcal)"
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold
                 )

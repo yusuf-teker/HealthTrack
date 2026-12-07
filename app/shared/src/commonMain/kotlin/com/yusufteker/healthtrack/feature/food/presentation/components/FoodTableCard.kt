@@ -74,6 +74,7 @@ fun FoodTableCard(
     onCancelAi: (() -> Unit)? = null,
     onUpdateItem: ((String, FoodItem) -> Unit)? = null,
     onDuplicateItem: ((FoodItem) -> Unit)? = null,
+    onSaveToInventory: ((FoodItem) -> Unit)? = null,
     onSelectMealSlotForAdd: ((MealSlotType) -> Unit)? = null,
     yesterdayItemsBySlot: Map<MealSlotType, List<FoodItem>> = emptyMap(),
     onRepeatYesterdaySlot: ((MealSlotType) -> Unit)? = null,
@@ -98,6 +99,7 @@ fun FoodTableCard(
                 editingItem = null
             },
             onDuplicate = onDuplicateItem,
+            onSaveToInventory = onSaveToInventory,
             onDismiss = { editingItem = null }
         )
     }
@@ -402,14 +404,15 @@ fun FoodTableCard(
                                 }
 
                                 // Slot Items with Swipe-to-Delete + Tap-to-Edit
+                                val canOpenSheet = onUpdateItem != null || onSaveToInventory != null
                                 slotItems.forEachIndexed { idx, item ->
                                     val itemKey = item.id.ifBlank { "${slot.name}_${item.name}_$idx" }
                                     key(itemKey) {
                                         SwipeableFoodTableRow(
                                             item = item,
-                                            canEdit = onUpdateItem != null,
+                                            canEdit = canOpenSheet,
                                             onEditClick = {
-                                                if (onUpdateItem != null) editingItem = item
+                                                if (canOpenSheet) editingItem = item
                                             },
                                             onRemove = {
                                                 onRemoveItem(item.id.ifBlank { item.name })
@@ -543,44 +546,43 @@ private fun SwipeableFoodTableRow(
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
         backgroundContent = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.85f))
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+            val isSwipingToDelete = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+            if (isSwipingToDelete) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.85f))
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterEnd
                 ) {
-                    Text(
-                        text = str("Sil", "Delete"),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onError
-                    )
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = str("Sil", "Delete"),
-                        tint = MaterialTheme.colorScheme.onError,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = str("Sil", "Delete"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onError
+                        )
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = str("Sil", "Delete"),
+                            tint = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
+            } else {
+                Box(modifier = Modifier.fillMaxSize())
             }
         },
         content = {
             FoodTableRowItem(
                 item = item,
                 canEdit = canEdit,
-                onEditClick = onEditClick,
-                onRemove = {
-                    if (!removedTriggered) {
-                        removedTriggered = true
-                        onRemove()
-                    }
-                }
+                onEditClick = onEditClick
             )
         }
     )
@@ -590,8 +592,7 @@ private fun SwipeableFoodTableRow(
 private fun FoodTableRowItem(
     item: FoodItem,
     canEdit: Boolean,
-    onEditClick: () -> Unit,
-    onRemove: () -> Unit
+    onEditClick: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
 
@@ -599,7 +600,7 @@ private fun FoodTableRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (isDark) HealthColors.SurfaceContainerLowest.copy(alpha = 0.85f) else HealthColors.SurfaceVariantLight.copy(alpha = 0.75f))
+            .background(if (isDark) HealthColors.SurfaceContainerLowest else HealthColors.SurfaceVariantLight)
             .then(
                 if (canEdit) {
                     Modifier.clickable(onClick = onEditClick)
@@ -693,30 +694,13 @@ private fun FoodTableRowItem(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "${item.calories} kcal",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false
-            )
-
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.size(30.dp).bounceClick()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = str("Sil", "Delete"),
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
+        Text(
+            text = "${item.calories} kcal",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

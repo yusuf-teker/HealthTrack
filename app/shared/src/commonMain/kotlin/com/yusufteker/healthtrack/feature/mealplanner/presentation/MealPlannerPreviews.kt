@@ -35,7 +35,18 @@ private val previewWeeklyPlan = WeeklyMealPlanGenerator.generate(
     )
 )
 
-private val previewGrocery = WeeklyGroceryAggregator.aggregate(previewWeeklyPlan)
+private val previewFavoriteIds = previewWeeklyPlan.days.first().meals.take(2).map { it.recipeId }.toSet()
+
+private val previewOwnedPlan = run {
+    val firstTwo = WeeklyGroceryAggregator.aggregate(previewWeeklyPlan).take(2)
+    val ownedMap = buildMap {
+        firstTwo.getOrNull(0)?.let { put(it.key, it.totalAmount / 2.0) }
+        firstTwo.getOrNull(1)?.let { put(it.key, it.totalAmount) }
+    }
+    previewWeeklyPlan.copy(ownedGroceryAmounts = ownedMap)
+}
+
+private val previewGrocery = WeeklyGroceryAggregator.aggregate(previewOwnedPlan)
 
 @Preview
 @Composable
@@ -47,6 +58,8 @@ fun MealPlannerWizardStep1DarkPreview() {
                 mode = MealPlannerMode.WIZARD,
                 wizardStep = MealWizardStep.SERVINGS_AND_MEALS,
                 servingsCount = 2,
+                preferSeasonalProduce = true,
+                selectedSeasonalMonth = 12,
                 recipesById = previewRecipesMap
             ),
             onIntent = {},
@@ -66,6 +79,8 @@ fun MealPlannerWizardStep1LightPreview() {
                 mode = MealPlannerMode.WIZARD,
                 wizardStep = MealWizardStep.SERVINGS_AND_MEALS,
                 servingsCount = 2,
+                preferSeasonalProduce = true,
+                selectedSeasonalMonth = 12,
                 recipesById = previewRecipesMap
             ),
             onIntent = {},
@@ -154,6 +169,8 @@ fun MealPlannerWeeklyDashboardDarkPreview() {
                 mode = MealPlannerMode.WEEKLY_PLAN,
                 activePlan = previewWeeklyPlan,
                 selectedDayIndex = 0,
+                favoriteRecipeIds = previewFavoriteIds,
+                selectedSeasonalMonth = 12,
                 recipesById = previewRecipesMap,
                 groceryItems = previewGrocery
             ),
@@ -174,6 +191,8 @@ fun MealPlannerWeeklyDashboardLightPreview() {
                 mode = MealPlannerMode.WEEKLY_PLAN,
                 activePlan = previewWeeklyPlan,
                 selectedDayIndex = 0,
+                favoriteRecipeIds = previewFavoriteIds,
+                selectedSeasonalMonth = 12,
                 recipesById = previewRecipesMap,
                 groceryItems = previewGrocery
             ),
@@ -215,9 +234,123 @@ fun MealPlannerGroceryListDarkPreview() {
             state = MealPlannerState(
                 isLoading = false,
                 mode = MealPlannerMode.GROCERY_LIST,
-                activePlan = previewWeeklyPlan,
+                activePlan = previewOwnedPlan,
                 recipesById = previewRecipesMap,
                 groceryItems = previewGrocery
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerGroceryListLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.GROCERY_LIST,
+                activePlan = previewOwnedPlan,
+                recipesById = previewRecipesMap,
+                groceryItems = previewGrocery
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerFavoritesDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.FAVORITES,
+                activePlan = previewWeeklyPlan,
+                favoriteRecipeIds = previewFavoriteIds,
+                recipesById = previewRecipesMap
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerFavoritesLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.FAVORITES,
+                activePlan = previewWeeklyPlan,
+                favoriteRecipeIds = previewFavoriteIds,
+                recipesById = previewRecipesMap
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerFavoritesEmptyDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.FAVORITES,
+                activePlan = previewWeeklyPlan,
+                favoriteRecipeIds = emptySet(),
+                recipesById = previewRecipesMap
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerSeasonalProduceDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.SEASONAL_PRODUCE,
+                activePlan = previewWeeklyPlan,
+                selectedSeasonalMonth = 12,
+                recipesById = previewRecipesMap
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerSeasonalProduceLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.SEASONAL_PRODUCE,
+                activePlan = previewWeeklyPlan,
+                selectedSeasonalMonth = 6,
+                recipesById = previewRecipesMap
             ),
             onIntent = {},
             onSendGroceryToPlanora = {},

@@ -70,6 +70,22 @@ private val populatedAnalyticsState = AnalyticsState(
     previewTargetProteinG = 145,
     previewWeightKg = 72.6,
     previewLoggedDays = 6,
+    deterministicInsights = listOf(
+        AnalyticsInstantInsight(
+            titleTr = "Kalori hedefi dengede ✓",
+            titleEn = "Calorie intake on target ✓",
+            detailTr = "2140 / 2200 kcal. Sürdürülebilir aralıktasın.",
+            detailEn = "2140 / 2200 kcal. Right inside your sweet spot.",
+            tone = InsightTone.POSITIVE
+        ),
+        AnalyticsInstantInsight(
+            titleTr = "Protein uyumu güçlü (%98)",
+            titleEn = "Strong protein compliance (98%)",
+            detailTr = "142g / 145g protein ile toparlanma ve tokluk desteği iyi.",
+            detailEn = "142g / 145g protein supports satiety and muscle recovery.",
+            tone = InsightTone.POSITIVE
+        )
+    ),
     adaptiveTdee = AdaptiveTdeeResult.Calibrated(
         estimatedTrueTdee = 2620,
         currentTargetCalories = 2200,
@@ -145,3 +161,46 @@ fun AnalyticsScreenEnglishPreview() {
     }
 }
 
+@Preview
+@Composable
+fun AnalyticsReportDetailDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        AnalyticsScreen(
+            state = populatedAnalyticsState.copy(activeCategory = AnalyticsCategory.REPORT_DETAIL),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun AnalyticsMetabolismDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        AnalyticsScreen(
+            state = populatedAnalyticsState.copy(activeCategory = AnalyticsCategory.METABOLISM_TDEE),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun AnalyticsDiscoveriesDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        AnalyticsScreen(
+            state = populatedAnalyticsState.copy(activeCategory = AnalyticsCategory.DISCOVERIES),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun AnalyticsWhatsAppDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        AnalyticsScreen(
+            state = populatedAnalyticsState.copy(activeCategory = AnalyticsCategory.WHATSAPP_AUTOMATION),
+            onIntent = {}
+        )
+    }
+}

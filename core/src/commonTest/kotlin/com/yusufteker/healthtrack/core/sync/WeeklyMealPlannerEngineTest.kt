@@ -1,11 +1,14 @@
 package com.yusufteker.healthtrack.core.sync
 
 import com.yusufteker.healthtrack.core.data.CuratedRecipeCatalog
+import com.yusufteker.healthtrack.core.data.IngredientSeasonStatus
+import com.yusufteker.healthtrack.core.data.SeasonalProduceCatalog
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.IngredientIconCatalog
 import com.yusufteker.healthtrack.core.model.KitchenAppliance
 import com.yusufteker.healthtrack.core.model.MealSlotType
+import com.yusufteker.healthtrack.core.model.MeasurementUnit
 import com.yusufteker.healthtrack.core.model.SwipeFoodCategoryCatalog
 import com.yusufteker.healthtrack.core.model.WeeklyStyleTag
 import kotlin.math.abs
@@ -335,5 +338,143 @@ class WeeklyMealPlannerEngineTest {
             currentId = swap.id
         }
         assertEquals(4, pickedIds.distinct().size)
+    }
+
+    @Test
+    fun groceryOwnedAmountsDeductRemainingAndOmitFullyOwnedFromShareText() {
+        val basePlan = WeeklyMealPlanGenerator.generate(
+            WeeklyPlanRequest(
+                userId = 5,
+                weekAnchorDateIso = "2026-12-07",
+                servingsCount = 2,
+                selectedSlots = listOf(MealSlotType.BREAKFAST, MealSlotType.LUNCH, MealSlotType.DINNER)
+            )
+        )
+        val initialItems = WeeklyGroceryAggregator.aggregate(basePlan, language = AppLanguage.TR)
+        assertTrue(initialItems.size >= 3)
+
+        val partialItem = initialItems[0]
+        val fullItem = initialItems[1]
+        val clampedItem = initialItems[2]
+
+        val partialOwned = partialItem.totalAmount / 2.0
+        val updatedPlan = basePlan.copy(
+            ownedGroceryAmounts = mapOf(
+                partialItem.key to partialOwned,
+                fullItem.key to fullItem.totalAmount,
+                clampedItem.key to (clampedItem.totalAmount + 999.0)
+            )
+        )
+
+        val updatedItems = WeeklyGroceryAggregator.aggregate(updatedPlan, language = AppLanguage.TR)
+        val partialResult = updatedItems.first { it.key == partialItem.key }
+        val fullResult = updatedItems.first { it.key == fullItem.key }
+        val clampedResult = updatedItems.first { it.key == clampedItem.key }
+
+        assertEquals(partialOwned, partialResult.ownedAmount, 0.001)
+        assertEquals(partialItem.totalAmount - partialOwned, partialResult.remainingAmount, 0.001)
+        assertFalse(partialResult.isFullyOwned)
+        assertFalse(partialResult.isReady)
+
+        assertTrue(fullResult.isFullyOwned)
+        assertTrue(fullResult.isReady)
+        assertEquals(0.0, fullResult.remainingAmount, 0.001)
+
+        assertEquals(clampedItem.totalAmount, clampedResult.ownedAmount, 0.001)
+        assertTrue(clampedResult.isFullyOwned)
+
+        val shareText = WeeklyGroceryAggregator.formatShareableText(updatedPlan, updatedItems, AppLanguage.TR)
+        assertTrue(shareText.contains(partialResult.formattedRemainingAmount))
+        assertFalse(shareText.contains("• ${fullResult.displayName} —"))
+        assertFalse(shareText.contains("• ${clampedResult.displayName} —"))
+    }
+
+    @Test
+    fun snapOwnedAmountSnapsToCleanStepsAndEnds() {
+        assertEquals(3.0, WeeklyGroceryAggregator.snapOwnedAmount(3.12, 6.0, MeasurementUnit.PIECE), 0.001)
+        assertEquals(0.0, WeeklyGroceryAggregator.snapOwnedAmount(0.2, 6.0, MeasurementUnit.PIECE), 0.001)
+        assertEquals(6.0, WeeklyGroceryAggregator.snapOwnedAmount(5.8, 6.0, MeasurementUnit.PIECE), 0.001)
+        assertEquals(250.0, WeeklyGroceryAggregator.snapOwnedAmount(242.0, 500.0, MeasurementUnit.G), 0.001)
+        assertEquals(1.5, WeeklyGroceryAggregator.snapOwnedAmount(1.4, 3.0, MeasurementUnit.TBSP), 0.001)
+    }
+
+    @Test
+    fun seasonalProduceCatalogCoversAll12MonthsWithBilingualData() {
+        assertEquals(12, SeasonalProduceCatalog.currentMonthFromIso("2026-12-07"))
+        assertEquals(1, SeasonalProduceCatalog.currentMonthFromIso("invalid"))
+
+        for (month in 1..12) {
+            val fruits = SeasonalProduceCatalog.fruitsForMonth(month)
+            val veggies = SeasonalProduceCatalog.vegetablesForMonth(month)
+            assertTrue(fruits.size >= 5, "Month $month should have >=5 fruits, found ${fruits.size}")
+            assertTrue(veggies.size >= 6, "Month $month should have >=6 veggies, found ${veggies.size}")
+        }
+
+        SeasonalProduceCatalog.all.forEach { item ->
+            assertTrue(item.nameTr.isNotBlank() && item.nameEn.isNotBlank())
+            assertTrue(item.benefitTr.isNotBlank() && item.benefitEn.isNotBlank())
+            assertTrue(item.months.isNotEmpty() && item.months.all { it in 1..12 })
+        }
+    }
+
+    @Test
+    fun ingredientSeasonStatusDistinguishesWinterSummerAndCanned() {
+        assertEquals(IngredientSeasonStatus.IN_SEASON, SeasonalProduceCatalog.ingredientSeasonStatus("broccoli", 12))
+        assertEquals(IngredientSeasonStatus.OUT_OF_SEASON, SeasonalProduceCatalog.ingredientSeasonStatus("broccoli", 7))
+        assertEquals(IngredientSeasonStatus.IN_SEASON, SeasonalProduceCatalog.ingredientSeasonStatus("strawberry", 7))
+        assertEquals(IngredientSeasonStatus.OUT_OF_SEASON, SeasonalProduceCatalog.ingredientSeasonStatus("strawberry", 12))
+        assertEquals(IngredientSeasonStatus.IN_SEASON, SeasonalProduceCatalog.ingredientSeasonStatus("eggplant", 7))
+        assertEquals(IngredientSeasonStatus.OUT_OF_SEASON, SeasonalProduceCatalog.ingredientSeasonStatus("eggplant", 12))
+        assertEquals(
+            IngredientSeasonStatus.YEAR_ROUND,
+            SeasonalProduceCatalog.ingredientSeasonStatus("tomato", 12, "Doğranmış Domates (Konserve)")
+        )
+    }
+
+    @Test
+    fun preferSeasonalProduceBoostsInSeasonRecipesWhileKeepingConstraints() {
+        val baseRequest = WeeklyPlanRequest(
+            userId = 64,
+            weekAnchorDateIso = "2026-12-07",
+            servingsCount = 2,
+            selectedSlots = listOf(
+                MealSlotType.BREAKFAST,
+                MealSlotType.LUNCH,
+                MealSlotType.DINNER,
+                MealSlotType.SNACK
+            ),
+            fitnessGoal = FitnessGoal.MAINTAIN,
+            dailyCalorieTarget = 1950,
+            dailyProteinTargetG = 110.0,
+            excludedIngredients = setOf("fish"),
+            selectedAppliances = setOf(KitchenAppliance.STOVETOP, KitchenAppliance.OVEN, KitchenAppliance.AIRFRYER),
+            seedOffset = 42,
+            preferSeasonalProduce = false
+        )
+
+        val standardPlan = WeeklyMealPlanGenerator.generate(baseRequest)
+        val seasonalPlan = WeeklyMealPlanGenerator.generate(baseRequest.copy(preferSeasonalProduce = true))
+
+        assertFalse(standardPlan.preferSeasonalProduce)
+        assertTrue(seasonalPlan.preferSeasonalProduce)
+
+        fun totalSeasonalScore(plan: com.yusufteker.healthtrack.core.model.WeeklyMealPlan): Double =
+            plan.days.flatMap { it.meals }.sumOf { slot ->
+                val recipe = CuratedRecipeCatalog.getById(slot.recipeId)!!
+                SeasonalProduceCatalog.scoreRecipeSeasonality(recipe, 12)
+            }
+
+        assertTrue(
+            totalSeasonalScore(seasonalPlan) > totalSeasonalScore(standardPlan),
+            "Expected seasonal plan score (${totalSeasonalScore(seasonalPlan)}) > standard plan score (${totalSeasonalScore(standardPlan)})"
+        )
+
+        seasonalPlan.days.forEach { day ->
+            day.meals.forEach { slot ->
+                val recipe = CuratedRecipeCatalog.getById(slot.recipeId)!!
+                assertTrue(WeeklyMealPlanGenerator.isRecipeAllergenSafe(recipe, baseRequest.excludedIngredients))
+                assertTrue(recipe.requiredAppliances.all { it in baseRequest.selectedAppliances })
+            }
+        }
     }
 }

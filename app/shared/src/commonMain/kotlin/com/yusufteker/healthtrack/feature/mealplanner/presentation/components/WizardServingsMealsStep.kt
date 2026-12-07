@@ -22,13 +22,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.data.SeasonalProduceCatalog
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
@@ -50,8 +55,12 @@ import com.yusufteker.healthtrack.ui.components.bounceClick
 fun WizardServingsMealsStep(
     servingsCount: Int,
     selectedSlots: Set<MealSlotType>,
+    preferSeasonalProduce: Boolean,
+    currentSeasonalMonth: Int,
     onSetServings: (Int) -> Unit,
     onToggleSlot: (MealSlotType) -> Unit,
+    onTogglePreferSeasonal: () -> Unit,
+    onOpenSeasonalProduce: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val language = appLang()
@@ -349,6 +358,94 @@ fun WizardServingsMealsStep(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // ── Card 3: Mevsim Meyve & Sebzelerini Kullan ──
+        val seasonalGreen = Color(0xFF10B981)
+        val season = SeasonalProduceCatalog.seasonForMonth(currentSeasonalMonth)
+        val monthName = SeasonalProduceCatalog.monthName(currentSeasonalMonth, language)
+
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onTogglePreferSeasonal),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (preferSeasonalProduce) seasonalGreen.copy(alpha = 0.2f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = season.emoji, fontSize = 20.sp)
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = str("Mevsim Meyve & Sebzelerini Kullan", "Prefer Seasonal Produce"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = str(
+                                "$monthName ayının taze sebze ve meyveli tarifleri öne çıkarılır",
+                                "Prioritizes recipes with fresh $monthName fruits & veggies"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Switch(
+                        checked = preferSeasonalProduce,
+                        onCheckedChange = { onTogglePreferSeasonal() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = seasonalGreen
+                        )
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenSeasonalProduce)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = str("🌿 $monthName mevsim listesini gör", "🌿 See $monthName seasonal list"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = seasonalGreen
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = seasonalGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }

@@ -21,6 +21,22 @@ data class AnalyticsDayBar(
     val isSelected: Boolean = false
 )
 
+enum class AnalyticsCategory {
+    REPORT_DETAIL,
+    METABOLISM_TDEE,
+    DISCOVERIES,
+    REPORT_ARCHIVE,
+    WHATSAPP_AUTOMATION;
+
+    fun localizedTitle(language: AppLanguage): String = when (this) {
+        REPORT_DETAIL -> trEn("AI Rapor Detayı", "AI Report Details", language)
+        METABOLISM_TDEE -> trEn("Metabolizma (TDEE)", "Metabolism (TDEE)", language)
+        DISCOVERIES -> trEn("Veri Keşifleri", "Data Discoveries", language)
+        REPORT_ARCHIVE -> trEn("Rapor Arşivi", "Report Archive", language)
+        WHATSAPP_AUTOMATION -> trEn("WhatsApp & Bildirim", "WhatsApp & Alerts", language)
+    }
+}
+
 enum class InsightTone { POSITIVE, INFO, ATTENTION }
 
 data class AnalyticsInstantInsight(
@@ -36,6 +52,7 @@ data class AnalyticsInstantInsight(
 
 data class AnalyticsState(
     val userName: String = "",
+    val activeCategory: AnalyticsCategory? = null,
     val periodType: AnalysisPeriodType = AnalysisPeriodType.DAILY,
     val selectedDate: String = getTodayIso(),
     val selectedWeekMonday: String = getWeekBoundsIso(getTodayIso()).first,
@@ -85,6 +102,8 @@ data class AnalyticsState(
 }
 
 sealed interface AnalyticsIntent {
+    data class OnOpenCategory(val category: AnalyticsCategory) : AnalyticsIntent
+    data object OnCloseCategory : AnalyticsIntent
     data class OnPeriodTypeChanged(val periodType: AnalysisPeriodType) : AnalyticsIntent
     data class OnDateSelected(val dateIso: String) : AnalyticsIntent
     data class OnShiftDay(val deltaDays: Int) : AnalyticsIntent

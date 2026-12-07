@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +20,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,8 +49,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.model.MealSlotType
+import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.FavoriteRecipesView
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.PlanGeneratingStep
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.RecipeDetailView
+import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.SeasonalProduceView
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.WeeklyGroceryView
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.WeeklyPlanDashboard
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.WizardAllergensStep
@@ -77,6 +84,8 @@ fun MealPlannerScreen(
         MealPlannerMode.WEEKLY_PLAN -> str("Haftalık Yemek Planın 🥗", "Your Weekly Meal Plan 🥗")
         MealPlannerMode.RECIPE_DETAIL -> str("Tarif Detayı", "Recipe Details")
         MealPlannerMode.GROCERY_LIST -> str("Haftalık Alışveriş Listesi 🛒", "Weekly Grocery List 🛒")
+        MealPlannerMode.FAVORITES -> str("Favori Yemeklerin ❤️", "Favorite Meals ❤️")
+        MealPlannerMode.SEASONAL_PRODUCE -> str("Mevsim Meyve & Sebzeleri 🌿", "Seasonal Produce 🌿")
     }
 
     Scaffold(
@@ -106,17 +115,59 @@ fun MealPlannerScreen(
                         }
                     },
                     actions = {
-                        if (state.mode == MealPlannerMode.WEEKLY_PLAN) {
-                            IconButton(
-                                onClick = { onIntent(MealPlannerIntent.OnOpenGroceryList) },
-                                modifier = Modifier.bounceClick()
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ShoppingCart,
-                                    contentDescription = str("Alışveriş Listesi", "Grocery List"),
-                                    tint = HealthColors.Primary
-                                )
+                        when (state.mode) {
+                            MealPlannerMode.WEEKLY_PLAN -> {
+                                val favCount = state.favoriteRecipeIds.size
+                                IconButton(
+                                    onClick = { onIntent(MealPlannerIntent.OnOpenFavorites) },
+                                    modifier = Modifier.bounceClick()
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (favCount > 0) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            contentDescription = str("Favori Yemekler", "Favorite Meals"),
+                                            tint = if (favCount > 0) Color(0xFFF43F5E) else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (favCount > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .size(15.dp)
+                                                    .clip(CircleShape)
+                                                    .background(HealthColors.Primary),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (favCount > 9) "9+" else "$favCount",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
+                            MealPlannerMode.RECIPE_DETAIL -> {
+                                val recipeId = state.detailRecipeId
+                                if (recipeId != null) {
+                                    val isFav = recipeId in state.favoriteRecipeIds
+                                    IconButton(
+                                        onClick = { onIntent(MealPlannerIntent.OnToggleFavoriteRecipe(recipeId)) },
+                                        modifier = Modifier.bounceClick()
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            contentDescription = str(
+                                                if (isFav) "Favorilerden çıkar" else "Favorilere ekle",
+                                                if (isFav) "Remove from favorites" else "Add to favorites"
+                                            ),
+                                            tint = if (isFav) Color(0xFFF43F5E) else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                            else -> Unit
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -172,8 +223,12 @@ fun MealPlannerScreen(
                             MealWizardStep.SERVINGS_AND_MEALS -> WizardServingsMealsStep(
                                 servingsCount = state.servingsCount,
                                 selectedSlots = state.selectedSlots,
+                                preferSeasonalProduce = state.preferSeasonalProduce,
+                                currentSeasonalMonth = state.currentCalendarMonth,
                                 onSetServings = { onIntent(MealPlannerIntent.OnSetServingsCount(it)) },
-                                onToggleSlot = { onIntent(MealPlannerIntent.OnToggleMealSlot(it)) }
+                                onToggleSlot = { onIntent(MealPlannerIntent.OnToggleMealSlot(it)) },
+                                onTogglePreferSeasonal = { onIntent(MealPlannerIntent.OnTogglePreferSeasonalProduce) },
+                                onOpenSeasonalProduce = { onIntent(MealPlannerIntent.OnOpenSeasonalProduce) }
                             )
                             MealWizardStep.STYLE_AND_SWIPE -> WizardSwipeDeckStep(
                                 selectedStyles = state.selectedStyles,
@@ -207,7 +262,8 @@ fun MealPlannerScreen(
                             dailyCalorieTarget = state.dailyCalorieTarget,
                             totalWeeklyMeals = state.totalWeeklyMeals,
                             servingsCount = state.servingsCount,
-                            selectedAppliances = state.selectedAppliances
+                            selectedAppliances = state.selectedAppliances,
+                            preferSeasonalProduce = state.preferSeasonalProduce
                         )
 
                         MealPlannerMode.WEEKLY_PLAN -> {
@@ -217,7 +273,9 @@ fun MealPlannerScreen(
                                     plan = plan,
                                     selectedDayIndex = state.selectedDayIndex,
                                     recipesById = state.recipesById,
-                                    groceryCount = state.groceryItems.size,
+                                    groceryCount = state.groceryItems.count { !it.isReady },
+                                    favoriteRecipeIds = state.favoriteRecipeIds,
+                                    currentSeasonalMonth = state.currentCalendarMonth,
                                     onSelectDay = { onIntent(MealPlannerIntent.OnSelectDay(it)) },
                                     onOpenRecipe = { dayIdx, slot, recipeId ->
                                         onIntent(MealPlannerIntent.OnOpenRecipeDetail(dayIdx, slot, recipeId))
@@ -228,7 +286,11 @@ fun MealPlannerScreen(
                                     onLogMeal = { dayIdx, slot, recipeId ->
                                         onIntent(MealPlannerIntent.OnLogMealToDiary(dayIdx, slot, recipeId))
                                     },
+                                    onToggleFavorite = { recipeId ->
+                                        onIntent(MealPlannerIntent.OnToggleFavoriteRecipe(recipeId))
+                                    },
                                     onOpenGroceryList = { onIntent(MealPlannerIntent.OnOpenGroceryList) },
+                                    onOpenSeasonalProduce = { onIntent(MealPlannerIntent.OnOpenSeasonalProduce) },
                                     onStartNewWizard = { onIntent(MealPlannerIntent.OnStartNewPlanWizard) }
                                 )
                             }
@@ -236,21 +298,21 @@ fun MealPlannerScreen(
 
                         MealPlannerMode.RECIPE_DETAIL -> {
                             val recipe = state.detailRecipe
-                            val dayIdx = state.detailDayIndex ?: state.selectedDayIndex
                             val slot = state.detailSlot ?: recipe?.allowedSlots?.firstOrNull()
-                            val isLogged = state.activePlan?.days
-                                ?.getOrNull(dayIdx)
-                                ?.meals
-                                ?.any { it.slot == slot && it.recipeId == recipe?.id && it.isLoggedToDiary } == true
 
                             if (recipe != null && slot != null) {
                                 RecipeDetailView(
                                     recipe = recipe,
                                     servings = state.detailServingsOverride,
-                                    isLoggedToDiary = isLogged,
                                     onChangeServings = { onIntent(MealPlannerIntent.OnChangeDetailServings(it)) },
                                     onLogToDiary = {
-                                        onIntent(MealPlannerIntent.OnLogMealToDiary(dayIdx, slot, recipe.id))
+                                        onIntent(
+                                            MealPlannerIntent.OnLogMealToDiary(
+                                                dayIndex = state.detailDayIndex,
+                                                slot = slot,
+                                                recipeId = recipe.id
+                                            )
+                                        )
                                     }
                                 )
                             }
@@ -262,15 +324,57 @@ fun MealPlannerScreen(
                                 WeeklyGroceryView(
                                     plan = plan,
                                     items = state.groceryItems,
-                                    hidePantryStaples = state.hidePantryStaples,
                                     onToggleItem = { onIntent(MealPlannerIntent.OnToggleGroceryItem(it)) },
+                                    onSetOwnedAmount = { key, owned ->
+                                        onIntent(MealPlannerIntent.OnSetGroceryOwnedAmount(key, owned))
+                                    },
                                     onAddCustomItem = { onIntent(MealPlannerIntent.OnAddCustomGroceryItem(it)) },
                                     onRemoveCustomItem = { onIntent(MealPlannerIntent.OnRemoveCustomGroceryItem(it)) },
-                                    onToggleHidePantry = { onIntent(MealPlannerIntent.OnToggleHidePantryStaples) },
                                     onSendToPlanora = onSendGroceryToPlanora,
                                     onCopiedFeedback = onShowToast
                                 )
                             }
+                        }
+
+                        MealPlannerMode.FAVORITES -> {
+                            val favRecipes = state.favoriteRecipeIds.mapNotNull { state.recipesById[it] }
+                            FavoriteRecipesView(
+                                favoriteRecipes = favRecipes,
+                                onOpenRecipe = { recipe ->
+                                    onIntent(
+                                        MealPlannerIntent.OnOpenRecipeDetail(
+                                            dayIndex = null,
+                                            slot = recipe.allowedSlots.firstOrNull(),
+                                            recipeId = recipe.id
+                                        )
+                                    )
+                                },
+                                onToggleFavorite = { recipeId ->
+                                    onIntent(MealPlannerIntent.OnToggleFavoriteRecipe(recipeId))
+                                },
+                                onLogRecipe = { recipe ->
+                                    onIntent(
+                                        MealPlannerIntent.OnLogMealToDiary(
+                                            dayIndex = null,
+                                            slot = recipe.allowedSlots.firstOrNull() ?: MealSlotType.LUNCH,
+                                            recipeId = recipe.id
+                                        )
+                                    )
+                                }
+                            )
+                        }
+
+                        MealPlannerMode.SEASONAL_PRODUCE -> {
+                            SeasonalProduceView(
+                                selectedMonth = state.selectedSeasonalMonth,
+                                currentMonth = state.currentCalendarMonth,
+                                hasActivePlan = state.activePlan != null,
+                                existingCustomGroceryItems = state.activePlan?.customGroceryItems.orEmpty(),
+                                onSelectMonth = { onIntent(MealPlannerIntent.OnSelectSeasonalMonth(it)) },
+                                onAddToGrocery = { name ->
+                                    onIntent(MealPlannerIntent.OnAddSeasonalProduceToGrocery(name))
+                                }
+                            )
                         }
                     }
                 }

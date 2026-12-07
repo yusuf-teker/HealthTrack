@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.feature.mealplanner.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yusufteker.healthtrack.core.data.CuratedRecipeCatalog
+import com.yusufteker.healthtrack.core.data.SeasonalProduceCatalog
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
@@ -75,6 +76,7 @@ class MealPlannerViewModel(
             val existingPlan = database.getLatestWeeklyMealPlanSync(userId)
 
             val todayIso = getTodayIso()
+            val currentMonth = SeasonalProduceCatalog.currentMonthFromIso(todayIso)
             val todayDayIndex = existingPlan?.days?.indexOfFirst { it.dateIso == todayIso }
                 ?.takeIf { it >= 0 } ?: 0
 
@@ -93,6 +95,9 @@ class MealPlannerViewModel(
                     servingsCount = savedPrefs?.servingsCount ?: existingPlan?.servingsCount ?: 1,
                     selectedSlots = savedPrefs?.selectedSlots?.toSet()?.takeIf { it.isNotEmpty() }
                         ?: current.selectedSlots,
+                    preferSeasonalProduce = savedPrefs?.preferSeasonalProduce
+                        ?: existingPlan?.preferSeasonalProduce
+                        ?: false,
                     selectedStyles = savedPrefs?.selectedStyles?.toSet() ?: current.selectedStyles,
                     likedCategoryIds = savedPrefs?.likedCategoryIds?.toSet().orEmpty(),
                     dislikedCategoryIds = savedPrefs?.dislikedCategoryIds?.toSet().orEmpty(),
@@ -102,6 +107,9 @@ class MealPlannerViewModel(
                         ?: KitchenAppliance.defaultSelection,
                     activePlan = existingPlan,
                     selectedDayIndex = todayDayIndex,
+                    favoriteRecipeIds = savedPrefs?.favoriteRecipeIds?.toSet().orEmpty(),
+                    currentCalendarMonth = currentMonth,
+                    selectedSeasonalMonth = currentMonth,
                     groceryItems = initialGrocery
                 )
             }
@@ -119,6 +127,9 @@ class MealPlannerViewModel(
                 it.copy(servingsCount = intent.count.coerceIn(1, 8))
             }
             is MealPlannerIntent.OnToggleMealSlot -> toggleMealSlot(intent.slot)
+            MealPlannerIntent.OnTogglePreferSeasonalProduce -> _state.update {
+                it.copy(preferSeasonalProduce = !it.preferSeasonalProduce)
+            }
 
             is MealPlannerIntent.OnToggleStyleTag -> toggleStyleTag(intent.tag)
             is MealPlannerIntent.OnSwipeCategory -> handleSwipeCategory(intent.categoryId, intent.liked)
@@ -143,7 +154,12 @@ class MealPlannerViewModel(
                     detailRecipeId = intent.recipeId,
                     detailDayIndex = intent.dayIndex,
                     detailSlot = intent.slot,
-                    detailServingsOverride = current.activePlan?.servingsCount ?: current.servingsCount
+                    detailServingsOverride = current.activePlan?.servingsCount ?: current.servingsCount,
+                    detailReturnMode = if (current.mode == MealPlannerMode.FAVORITES) {
+                        MealPlannerMode.FAVORITES
+                    } else {
+                        MealPlannerMode.WEEKLY_PLAN
+                    }
                 )
             }
             is MealPlannerIntent.OnSwapMeal -> swapMeal(intent.dayIndex, intent.slot, intent.currentRecipeId)
@@ -151,17 +167,34 @@ class MealPlannerViewModel(
             MealPlannerIntent.OnOpenGroceryList -> _state.update {
                 it.copy(mode = MealPlannerMode.GROCERY_LIST)
             }
+            MealPlannerIntent.OnOpenFavorites -> _state.update {
+                it.copy(mode = MealPlannerMode.FAVORITES)
+            }
+            is MealPlannerIntent.OnToggleFavoriteRecipe -> toggleFavoriteRecipe(intent.recipeId)
+            MealPlannerIntent.OnOpenSeasonalProduce -> _state.update { current ->
+                current.copy(
+                    mode = MealPlannerMode.SEASONAL_PRODUCE,
+                    selectedSeasonalMonth = current.currentCalendarMonth,
+                    seasonalReturnMode = if (current.mode == MealPlannerMode.WIZARD) {
+                        MealPlannerMode.WIZARD
+                    } else {
+                        MealPlannerMode.WEEKLY_PLAN
+                    }
+                )
+            }
+            is MealPlannerIntent.OnSelectSeasonalMonth -> _state.update {
+                it.copy(selectedSeasonalMonth = intent.month.coerceIn(1, 12))
+            }
+            is MealPlannerIntent.OnAddSeasonalProduceToGrocery -> addSeasonalProduceToGrocery(intent.itemName)
 
             is MealPlannerIntent.OnChangeDetailServings -> _state.update {
                 it.copy(detailServingsOverride = intent.servings.coerceIn(1, 10))
             }
 
             is MealPlannerIntent.OnToggleGroceryItem -> toggleGroceryItem(intent.key)
+            is MealPlannerIntent.OnSetGroceryOwnedAmount -> setGroceryOwnedAmount(intent.key, intent.ownedAmount)
             is MealPlannerIntent.OnAddCustomGroceryItem -> addCustomGroceryItem(intent.item)
             is MealPlannerIntent.OnRemoveCustomGroceryItem -> removeCustomGroceryItem(intent.item)
-            MealPlannerIntent.OnToggleHidePantryStaples -> _state.update {
-                it.copy(hidePantryStaples = !it.hidePantryStaples)
-            }
             is MealPlannerIntent.OnSendGroceryToPlanora -> sendGroceryToPlanora(intent.launcher)
         }
     }
@@ -169,8 +202,10 @@ class MealPlannerViewModel(
     private fun handleBackPress() {
         val current = _state.value
         when (current.mode) {
-            MealPlannerMode.RECIPE_DETAIL,
-            MealPlannerMode.GROCERY_LIST -> _state.update { it.copy(mode = MealPlannerMode.WEEKLY_PLAN) }
+            MealPlannerMode.RECIPE_DETAIL -> _state.update { it.copy(mode = current.detailReturnMode) }
+            MealPlannerMode.SEASONAL_PRODUCE -> _state.update { it.copy(mode = current.seasonalReturnMode) }
+            MealPlannerMode.GROCERY_LIST,
+            MealPlannerMode.FAVORITES -> _state.update { it.copy(mode = MealPlannerMode.WEEKLY_PLAN) }
             MealPlannerMode.GENERATING -> {
                 generationJob?.cancel()
                 _state.update {
@@ -193,10 +228,13 @@ class MealPlannerViewModel(
     }
 
     private fun startNewWizard() {
+        val currentMonth = SeasonalProduceCatalog.currentMonthFromIso(getTodayIso())
         _state.update { current ->
             current.copy(
                 mode = MealPlannerMode.WIZARD,
                 wizardStep = MealWizardStep.SERVINGS_AND_MEALS,
+                currentCalendarMonth = currentMonth,
+                selectedSeasonalMonth = currentMonth,
                 swipeIndex = 0,
                 swipeHistory = emptyList(),
                 swipeCategories = SwipeFoodCategoryCatalog.all
@@ -359,6 +397,8 @@ class MealPlannerViewModel(
                 dislikedCategoryIds = snapshot.dislikedCategoryIds.toList(),
                 selectedAppliances = snapshot.selectedAppliances.toList(),
                 hasCompletedSwipe = true,
+                favoriteRecipeIds = snapshot.favoriteRecipeIds.toList(),
+                preferSeasonalProduce = snapshot.preferSeasonalProduce,
                 updatedAt = currentTimeMillis()
             )
             database.saveMealPlannerPreferences(prefs)
@@ -388,7 +428,8 @@ class MealPlannerViewModel(
                     excludedIngredients = snapshot.excludedIngredients,
                     selectedAppliances = snapshot.selectedAppliances,
                     seedOffset = freshSeed,
-                    previousPlanRecipeIds = previousIds
+                    previousPlanRecipeIds = previousIds,
+                    preferSeasonalProduce = snapshot.preferSeasonalProduce
                 )
             )
             database.saveWeeklyMealPlan(generatedPlan)
@@ -473,12 +514,15 @@ class MealPlannerViewModel(
         )
     }
 
-    private fun logMealToDiary(dayIndex: Int, slot: MealSlotType, recipeId: String) {
+    private fun logMealToDiary(dayIndex: Int?, slot: MealSlotType, recipeId: String) {
         val current = _state.value
-        val plan = current.activePlan ?: return
         val recipe = current.recipesById[recipeId] ?: return
-        val day = plan.days.firstOrNull { it.dayIndex == dayIndex } ?: return
-        val plannedMeal = day.meals.firstOrNull { it.slot == slot && it.recipeId == recipeId }
+        val plannedMeal = dayIndex?.let { idx ->
+            current.activePlan?.days
+                ?.firstOrNull { it.dayIndex == idx }
+                ?.meals
+                ?.firstOrNull { it.slot == slot && it.recipeId == recipeId }
+        }
 
         viewModelScope.launch {
             val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: -1
@@ -525,33 +569,142 @@ class MealPlannerViewModel(
 
             database.upsertFood(foodLog)
 
-            // Mark logged inside active weekly plan
-            val updatedDays = plan.days.map { d ->
-                if (d.dayIndex != dayIndex) d
-                else d.copy(
-                    meals = d.meals.map { m ->
-                        if (m.slot == slot && m.recipeId == recipeId) m.copy(isLoggedToDiary = true) else m
-                    }
-                )
-            }
-            persistUpdatedPlan(plan.copy(days = updatedDays, updatedAt = now))
             emitToast(
                 trEn(
-                    "\"${recipe.titleTr}\" bugünkü beslenme günlüğüne eklendi!",
-                    "Added \"${recipe.titleEn}\" to today's food log!"
+                    "✓ \"${recipe.titleTr}\" bugünkü günlüğe eklendi!",
+                    "✓ Added \"${recipe.titleEn}\" to today's diary!"
                 )
             )
         }
     }
 
+    private fun toggleFavoriteRecipe(recipeId: String) {
+        val current = _state.value
+        val recipe = current.recipesById[recipeId] ?: return
+        val wasFavorite = recipeId in current.favoriteRecipeIds
+        val updatedFavorites = if (wasFavorite) {
+            current.favoriteRecipeIds - recipeId
+        } else {
+            current.favoriteRecipeIds + recipeId
+        }
+        _state.update { it.copy(favoriteRecipeIds = updatedFavorites) }
+
+        val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: -1
+        viewModelScope.launch {
+            val existingPrefs = database.getMealPlannerPreferencesSync(userId)
+            val snapshot = _state.value
+            val prefsToSave = (existingPrefs ?: MealPlannerPreferences(
+                userId = userId,
+                servingsCount = snapshot.servingsCount,
+                selectedSlots = snapshot.selectedSlots.toList(),
+                selectedStyles = snapshot.selectedStyles.toList(),
+                likedCategoryIds = snapshot.likedCategoryIds.toList(),
+                dislikedCategoryIds = snapshot.dislikedCategoryIds.toList(),
+                selectedAppliances = snapshot.selectedAppliances.toList(),
+                hasCompletedSwipe = snapshot.hasSavedSwipePreferences,
+                preferSeasonalProduce = snapshot.preferSeasonalProduce
+            )).copy(
+                favoriteRecipeIds = updatedFavorites.toList(),
+                updatedAt = currentTimeMillis()
+            )
+            database.saveMealPlannerPreferences(prefsToSave)
+        }
+
+        emitToast(
+            if (wasFavorite) {
+                trEn(
+                    "\"${recipe.titleTr}\" favorilerden çıkarıldı.",
+                    "Removed \"${recipe.titleEn}\" from favorites."
+                )
+            } else {
+                trEn(
+                    "❤️ \"${recipe.titleTr}\" favorilere eklendi!",
+                    "❤️ Added \"${recipe.titleEn}\" to favorites!"
+                )
+            }
+        )
+    }
+
+    private fun addSeasonalProduceToGrocery(itemName: String) {
+        val clean = itemName.trim()
+        if (clean.isEmpty()) return
+        val plan = _state.value.activePlan
+        if (plan == null) {
+            emitToast(trEn("Önce bir haftalık plan oluşturun.", "Create a weekly plan first."))
+            return
+        }
+        if (plan.customGroceryItems.any { it.equals(clean, ignoreCase = true) }) {
+            emitToast(
+                trEn(
+                    "\"$clean\" zaten alışveriş listende.",
+                    "\"$clean\" is already on your grocery list."
+                )
+            )
+            return
+        }
+        persistUpdatedPlan(
+            plan.copy(
+                customGroceryItems = plan.customGroceryItems + clean,
+                updatedAt = currentTimeMillis()
+            )
+        )
+        emitToast(
+            trEn(
+                "\"$clean\" alışveriş listesine eklendi!",
+                "Added \"$clean\" to grocery list!"
+            )
+        )
+    }
+
     private fun toggleGroceryItem(key: String) {
-        val plan = _state.value.activePlan ?: return
-        val updatedChecked = if (key in plan.checkedGroceryKeys) {
+        val current = _state.value
+        val plan = current.activePlan ?: return
+        val item = current.groceryItems.firstOrNull { it.key == key }
+        val updatedChecked = plan.checkedGroceryKeys.toMutableSet()
+        val updatedOwned = plan.ownedGroceryAmounts.toMutableMap()
+
+        if (item != null && (item.isChecked || item.isFullyOwned)) {
+            updatedChecked.remove(key)
+            updatedOwned.remove(key)
+        } else {
+            updatedChecked.add(key)
+        }
+        persistUpdatedPlan(
+            plan.copy(
+                checkedGroceryKeys = updatedChecked,
+                ownedGroceryAmounts = updatedOwned,
+                updatedAt = currentTimeMillis()
+            )
+        )
+    }
+
+    private fun setGroceryOwnedAmount(key: String, ownedAmount: Double) {
+        val current = _state.value
+        val plan = current.activePlan ?: return
+        val item = current.groceryItems.firstOrNull { it.key == key } ?: return
+        val snapped = WeeklyGroceryAggregator.snapOwnedAmount(
+            rawAmount = ownedAmount,
+            totalAmount = item.totalAmount,
+            unit = item.unit
+        )
+        val updatedOwned = plan.ownedGroceryAmounts.toMutableMap()
+        if (snapped <= 0.001) {
+            updatedOwned.remove(key)
+        } else {
+            updatedOwned[key] = snapped
+        }
+        val updatedChecked = if (snapped < item.totalAmount - 0.001) {
             plan.checkedGroceryKeys - key
         } else {
-            plan.checkedGroceryKeys + key
+            plan.checkedGroceryKeys
         }
-        persistUpdatedPlan(plan.copy(checkedGroceryKeys = updatedChecked, updatedAt = currentTimeMillis()))
+        persistUpdatedPlan(
+            plan.copy(
+                checkedGroceryKeys = updatedChecked,
+                ownedGroceryAmounts = updatedOwned,
+                updatedAt = currentTimeMillis()
+            )
+        )
     }
 
     private fun addCustomGroceryItem(raw: String) {
@@ -581,9 +734,8 @@ class MealPlannerViewModel(
         val current = _state.value
         val plan = current.activePlan ?: return
         val remaining = current.groceryItems
-            .filterNot { it.isChecked }
-            .filterNot { current.hidePantryStaples && it.isPantryStaple }
-            .map { "${it.displayName} (${it.formattedAmount})" } + plan.customGroceryItems
+            .filterNot { it.isReady }
+            .map { "${it.displayName} (${it.formattedRemainingAmount})" } + plan.customGroceryItems
 
         if (remaining.isEmpty()) {
             emitToast(trEn("Gönderilecek açık market ürünü kalmadı.", "No unchecked grocery items to send."))

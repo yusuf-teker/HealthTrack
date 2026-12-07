@@ -519,6 +519,8 @@ data class MealPlannerPreferences(
     val dislikedCategoryIds: List<String> = emptyList(),
     val selectedAppliances: List<KitchenAppliance> = KitchenAppliance.defaultSelection.toList(),
     val hasCompletedSwipe: Boolean = false,
+    val favoriteRecipeIds: List<String> = emptyList(),
+    val preferSeasonalProduce: Boolean = false,
     val updatedAt: Long = 0L
 )
 
@@ -550,7 +552,9 @@ data class WeeklyMealPlan(
     val selectedAppliances: List<KitchenAppliance>,
     val days: List<PlannedDay>,
     val checkedGroceryKeys: Set<String> = emptySet(),
+    val ownedGroceryAmounts: Map<String, Double> = emptyMap(),
     val customGroceryItems: List<String> = emptyList(),
+    val preferSeasonalProduce: Boolean = false,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L
 ) {
@@ -569,5 +573,15 @@ data class WeeklyGroceryItem(
     val aisle: GroceryAisle,
     val usedOnDays: List<String>,
     val isPantryStaple: Boolean,
-    val isChecked: Boolean
-)
+    val isChecked: Boolean,
+    val ownedAmount: Double = 0.0,
+    val remainingAmount: Double = totalAmount,
+    val formattedOwnedAmount: String = "",
+    val formattedRemainingAmount: String = formattedAmount
+) {
+    val isFullyOwned: Boolean
+        get() = totalAmount > 0.0 && remainingAmount <= 0.001
+
+    val isReady: Boolean
+        get() = isChecked || isFullyOwned
+}
