@@ -80,7 +80,7 @@ class MealPlannerViewModel(
         todayIso: String = getTodayIso(),
         existingPlanWeekStartIso: String? = _state.value.activePlan?.weekStartIso
     ): MealPlannerWeeklyQuota {
-        return tokenStorage.getMealPlannerWeeklyQuota(
+        return tokenStorage.nutrition.getMealPlannerWeeklyQuota(
             userId = userId,
             todayIso = todayIso,
             existingPlanWeekStartIso = existingPlanWeekStartIso
@@ -100,7 +100,7 @@ class MealPlannerViewModel(
             val effectiveProtein = goal?.proteinG?.takeIf { it > 0.0 }?.let { maxOf(it, calculatedProtein) }
                 ?: calculatedProtein
 
-            val savedExcluded = tokenStorage.getExcludedFoodIngredients(userId)
+            val savedExcluded = tokenStorage.nutrition.getExcludedFoodIngredients(userId)
             val savedPrefs = database.getMealPlannerPreferencesSync(userId)
             val existingPlan = database.getLatestWeeklyMealPlanSync(userId)
 
@@ -415,7 +415,7 @@ class MealPlannerViewModel(
             } else {
                 current.excludedIngredients + normalized
             }
-            tokenStorage.setExcludedFoodIngredients(updated, userId)
+            tokenStorage.nutrition.setExcludedFoodIngredients(updated, userId)
             current.copy(excludedIngredients = updated)
         }
     }
@@ -426,7 +426,7 @@ class MealPlannerViewModel(
         val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: -1
         _state.update { current ->
             val updated = current.excludedIngredients + normalized
-            tokenStorage.setExcludedFoodIngredients(updated, userId)
+            tokenStorage.nutrition.setExcludedFoodIngredients(updated, userId)
             current.copy(excludedIngredients = updated)
         }
     }
@@ -509,7 +509,7 @@ class MealPlannerViewModel(
                 )
             )
             database.saveWeeklyMealPlan(generatedPlan)
-            val updatedQuota = tokenStorage.recordMealPlannerPlanGeneration(
+            val updatedQuota = tokenStorage.nutrition.recordMealPlannerPlanGeneration(
                 userId = userId,
                 todayIso = getTodayIso()
             )
@@ -597,7 +597,7 @@ class MealPlannerViewModel(
         }
         val updatedPlan = plan.copy(days = updatedDays, updatedAt = currentTimeMillis())
         persistUpdatedPlan(updatedPlan)
-        val updatedQuota = tokenStorage.recordMealPlannerSwap(
+        val updatedQuota = tokenStorage.nutrition.recordMealPlannerSwap(
             userId = currentUserId(),
             todayIso = getTodayIso()
         )

@@ -74,6 +74,13 @@ class ProfileViewModel(
     private val friendActivityMonitor: FriendActivityMonitor? = null
 ) : ViewModel() {
 
+    private val profilePrefs = tokenStorage.profile
+    private val reminderPrefs = tokenStorage.reminders
+    private val popupPrefs = tokenStorage.popups
+    private val deviceSyncPrefs = tokenStorage.deviceSync
+    private val nutritionPrefs = tokenStorage.nutrition
+    private val socialPrefs = tokenStorage.social
+
     private val _state = MutableStateFlow(createInitialState())
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
@@ -97,22 +104,22 @@ class ProfileViewModel(
             }
         }
         viewModelScope.launch {
-            tokenStorage.isHuaweiConnectedFlow.collect { connected ->
+            deviceSyncPrefs.isHuaweiConnectedFlow.collect { connected ->
                 _state.update { it.copy(isHuaweiConnected = connected) }
             }
         }
         viewModelScope.launch {
-            tokenStorage.restModeFlow.collect { restConfig ->
+            nutritionPrefs.restModeFlow.collect { restConfig ->
                 _state.update { it.copy(restModeConfig = restConfig) }
             }
         }
         viewModelScope.launch {
-            tokenStorage.excludedFoodIngredientsFlow.collect { excluded ->
+            nutritionPrefs.excludedFoodIngredientsFlow.collect { excluded ->
                 _state.update { it.copy(excludedIngredients = excluded) }
             }
         }
         viewModelScope.launch {
-            tokenStorage.favoriteFoodIngredientsFlow.collect { favorites ->
+            nutritionPrefs.favoriteFoodIngredientsFlow.collect { favorites ->
                 _state.update { it.copy(favoriteIngredients = favorites) }
             }
         }
@@ -159,7 +166,7 @@ class ProfileViewModel(
     }
 
     private fun refreshAiQuota() {
-        if (!tokenStorage.getCustomGeminiApiKey().isNullOrBlank() || !tokenStorage.isAuthenticated()) return
+        if (!profilePrefs.getCustomGeminiApiKey().isNullOrBlank() || !tokenStorage.isAuthenticated()) return
         viewModelScope.launch {
             apiClient.getAiQuota().onSuccess { quota ->
                 _state.update { it.copy(aiQuota = quota) }
@@ -177,10 +184,10 @@ class ProfileViewModel(
                 } else if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
                     goal.parsedFitnessGoal
                 } else {
-                    tokenStorage.getUserFitnessGoal()
+                    profilePrefs.getFitnessGoal()
                 }
-                if (tokenStorage.getUserFitnessGoal() != resolvedFitnessGoal) {
-                    tokenStorage.setUserFitnessGoal(resolvedFitnessGoal)
+                if (profilePrefs.getFitnessGoal() != resolvedFitnessGoal) {
+                    profilePrefs.setFitnessGoal(resolvedFitnessGoal)
                 }
                 _state.update {
                     it.copy(
@@ -197,29 +204,29 @@ class ProfileViewModel(
         val name = tokenStorage.getName()
         val username = tokenStorage.getUsername()
         val profileImageUrl = tokenStorage.getProfileImageUrl()
-        val height = tokenStorage.getUserHeight().takeIf { it > 0.0 } ?: 175.0
-        val targetWeight = tokenStorage.getUserTargetWeight().takeIf { it > 0.0 } ?: 70.0
-        val weight = tokenStorage.getUserWeight().takeIf { it > 0.0 } ?: 72.0
-        val age = tokenStorage.getUserAge().takeIf { it > 0 } ?: 26
-        val gender = tokenStorage.getUserGender().takeIf { it.isNotBlank() } ?: "MALE"
-        val fitnessGoal = tokenStorage.getUserFitnessGoal()
-        val workoutReminder = tokenStorage.getWorkoutReminderFrequency()
-        val weightReminder = tokenStorage.getWeightReminderFrequency()
-        val weightReminderHour = tokenStorage.getWeightReminderHour()
-        val weightReminderMinute = tokenStorage.getWeightReminderMinute()
-        val foodReminder = tokenStorage.isFoodReminderEnabled()
-        val dailyRecapPopupEnabled = tokenStorage.isDailyRecapPopupEnabled()
-        val weeklySummaryPopupEnabled = tokenStorage.isWeeklySummaryPopupEnabled()
-        val widgetReminderEnabled = tokenStorage.isWidgetReminderEnabled()
-        val workoutDeviceTipEnabled = !tokenStorage.isWorkoutDeviceTipDismissed()
-        val weightScaleTipEnabled = !tokenStorage.isWeightScaleTipDismissed()
-        val autoDeviceSync = tokenStorage.isAutoDeviceSyncEnabled()
-        val hasConnectedDevice = tokenStorage.hasConnectedDevice()
-        val isHuaweiConnected = tokenStorage.isHuaweiConnected()
-        val lastDeviceSyncSummary = tokenStorage.getLastDeviceSyncSummary()
+        val height = profilePrefs.getHeight().takeIf { it > 0.0 } ?: 175.0
+        val targetWeight = profilePrefs.getTargetWeight().takeIf { it > 0.0 } ?: 70.0
+        val weight = profilePrefs.getWeight().takeIf { it > 0.0 } ?: 72.0
+        val age = profilePrefs.getAge().takeIf { it > 0 } ?: 26
+        val gender = profilePrefs.getGender().takeIf { it.isNotBlank() } ?: "MALE"
+        val fitnessGoal = profilePrefs.getFitnessGoal()
+        val workoutReminder = reminderPrefs.getWorkoutReminderFrequency()
+        val weightReminder = reminderPrefs.getWeightReminderFrequency()
+        val weightReminderHour = reminderPrefs.getWeightReminderHour()
+        val weightReminderMinute = reminderPrefs.getWeightReminderMinute()
+        val foodReminder = reminderPrefs.isFoodReminderEnabled()
+        val dailyRecapPopupEnabled = popupPrefs.isDailyRecapPopupEnabled()
+        val weeklySummaryPopupEnabled = popupPrefs.isWeeklySummaryPopupEnabled()
+        val widgetReminderEnabled = popupPrefs.isWidgetReminderEnabled()
+        val workoutDeviceTipEnabled = !popupPrefs.isWorkoutDeviceTipDismissed()
+        val weightScaleTipEnabled = !popupPrefs.isWeightScaleTipDismissed()
+        val autoDeviceSync = deviceSyncPrefs.isAutoDeviceSyncEnabled()
+        val hasConnectedDevice = deviceSyncPrefs.hasConnectedDevice()
+        val isHuaweiConnected = deviceSyncPrefs.isHuaweiConnected()
+        val lastDeviceSyncSummary = deviceSyncPrefs.getLastDeviceSyncSummary()
         val isDark = settings.getBoolean("dark_mode", true)
         val accent = AppThemeColor.fromId(settings.getString("theme_accent", AppThemeColor.OCEAN.id))
-        val customGeminiApiKey = tokenStorage.getCustomGeminiApiKey().orEmpty()
+        val customGeminiApiKey = profilePrefs.getCustomGeminiApiKey().orEmpty()
 
         return ProfileState(
             userId = userId,
@@ -251,10 +258,10 @@ class ProfileViewModel(
             themeAccent = accent,
             language = LocalizationManager.currentLanguage,
             customGeminiApiKey = customGeminiApiKey,
-            mutedWorkoutFriendIds = tokenStorage.getMutedWorkoutFriendIds(userId),
-            restModeConfig = tokenStorage.getRestModeConfig(),
-            excludedIngredients = tokenStorage.getExcludedFoodIngredients(userId),
-            favoriteIngredients = tokenStorage.getFavoriteFoodIngredients(userId)
+            mutedWorkoutFriendIds = socialPrefs.getMutedWorkoutFriendIds(userId),
+            restModeConfig = nutritionPrefs.getRestModeConfig(),
+            excludedIngredients = nutritionPrefs.getExcludedFoodIngredients(userId),
+            favoriteIngredients = nutritionPrefs.getFavoriteFoodIngredients(userId)
         )
     }
 
@@ -325,7 +332,7 @@ class ProfileViewModel(
                 if (intent.goal == _state.value.fitnessGoal) return
                 val s = _state.value
                 val macros = calculateMacroTargets(s.weightKg, s.heightCm, s.age, s.gender, intent.goal)
-                tokenStorage.setUserFitnessGoal(intent.goal)
+                profilePrefs.setFitnessGoal(intent.goal)
                 _state.update { current ->
                     current.copy(
                         fitnessGoal = intent.goal,
@@ -354,7 +361,7 @@ class ProfileViewModel(
                         updatedAt = currentTimeMillis(),
                         syncStatus = SyncStatus.PENDING
                     )
-                    tokenStorage.setUserFitnessGoal(intent.fitnessGoal)
+                    profilePrefs.setFitnessGoal(intent.fitnessGoal)
                     if (gamificationManager != null) {
                         gamificationManager.runQuietly { database.upsertNutritionGoal(updated) }
                     } else {
@@ -375,7 +382,7 @@ class ProfileViewModel(
                 }
             }
             is ProfileIntent.OnWorkoutReminderFrequencyChanged -> {
-                tokenStorage.setWorkoutReminderFrequency(intent.frequency)
+                reminderPrefs.setWorkoutReminderFrequency(intent.frequency)
                 _state.update { it.copy(workoutReminderFrequency = intent.frequency) }
                 val lang = LocalizationManager.currentLanguage
                 val msg = if (intent.frequency == com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency.OFF) {
@@ -395,9 +402,9 @@ class ProfileViewModel(
                 onIntent(ProfileIntent.OnWeightReminderSettingsChanged(intent.frequency, state.value.weightReminderHour, state.value.weightReminderMinute))
             }
             is ProfileIntent.OnWeightReminderSettingsChanged -> {
-                tokenStorage.setWeightReminderFrequency(intent.frequency)
-                tokenStorage.setWeightReminderHour(intent.hour)
-                tokenStorage.setWeightReminderMinute(intent.minute)
+                reminderPrefs.setWeightReminderFrequency(intent.frequency)
+                reminderPrefs.setWeightReminderHour(intent.hour)
+                reminderPrefs.setWeightReminderMinute(intent.minute)
                 _state.update {
                     it.copy(
                         weightReminderFrequency = intent.frequency,
@@ -421,7 +428,7 @@ class ProfileViewModel(
                 }
             }
             is ProfileIntent.OnFoodReminderChanged -> {
-                tokenStorage.setFoodReminderEnabled(intent.enabled)
+                reminderPrefs.setFoodReminderEnabled(intent.enabled)
                 _state.update { it.copy(foodReminderEnabled = intent.enabled) }
                 val lang = LocalizationManager.currentLanguage
                 val msg = if (intent.enabled) {
@@ -434,27 +441,27 @@ class ProfileViewModel(
                 }
             }
             is ProfileIntent.OnDailyRecapPopupEnabledChanged -> {
-                tokenStorage.setDailyRecapPopupEnabled(intent.enabled)
+                popupPrefs.setDailyRecapPopupEnabled(intent.enabled)
                 _state.update { it.copy(dailyRecapPopupEnabled = intent.enabled) }
             }
             is ProfileIntent.OnWeeklySummaryPopupEnabledChanged -> {
-                tokenStorage.setWeeklySummaryPopupEnabled(intent.enabled)
+                popupPrefs.setWeeklySummaryPopupEnabled(intent.enabled)
                 _state.update { it.copy(weeklySummaryPopupEnabled = intent.enabled) }
             }
             is ProfileIntent.OnWidgetReminderEnabledChanged -> {
-                tokenStorage.setWidgetReminderEnabled(intent.enabled)
+                popupPrefs.setWidgetReminderEnabled(intent.enabled)
                 _state.update { it.copy(widgetReminderEnabled = intent.enabled) }
             }
             is ProfileIntent.OnWorkoutDeviceTipEnabledChanged -> {
-                tokenStorage.setWorkoutDeviceTipDismissed(!intent.enabled)
+                popupPrefs.setWorkoutDeviceTipDismissed(!intent.enabled)
                 _state.update { it.copy(workoutDeviceTipEnabled = intent.enabled) }
             }
             is ProfileIntent.OnWeightScaleTipEnabledChanged -> {
-                tokenStorage.setWeightScaleTipDismissed(!intent.enabled)
+                popupPrefs.setWeightScaleTipDismissed(!intent.enabled)
                 _state.update { it.copy(weightScaleTipEnabled = intent.enabled) }
             }
             is ProfileIntent.OnAutoDeviceSyncChanged -> {
-                tokenStorage.setAutoDeviceSyncEnabled(intent.enabled)
+                deviceSyncPrefs.setAutoDeviceSyncEnabled(intent.enabled)
                 BackgroundHealthSyncController.syncSchedule(intent.enabled)
                 _state.update { it.copy(isAutoDeviceSyncEnabled = intent.enabled) }
             }
@@ -472,7 +479,7 @@ class ProfileViewModel(
             }
             is ProfileIntent.OnActivateRestMode -> {
                 val today = getTodayIso()
-                val current = tokenStorage.getRestModeConfig(today)
+                val current = nutritionPrefs.getRestModeConfig(today)
                 val endIso = intent.durationDays?.let { days ->
                     shiftDateIso(today, (days - 1).coerceAtLeast(0))
                 }
@@ -484,7 +491,7 @@ class ProfileViewModel(
                     muteReminders = intent.muteReminders,
                     historicalProtectedDates = current.historicalProtectedDates
                 )
-                tokenStorage.saveRestModeConfig(newConfig)
+                nutritionPrefs.saveRestModeConfig(newConfig)
                 _state.update { it.copy(restModeConfig = newConfig) }
                 val lang = LocalizationManager.currentLanguage
                 viewModelScope.launch {
@@ -500,7 +507,7 @@ class ProfileViewModel(
                 }
             }
             ProfileIntent.OnDisableRestMode -> {
-                val disabled = tokenStorage.disableRestMode()
+                val disabled = nutritionPrefs.disableRestMode()
                 _state.update { it.copy(restModeConfig = disabled) }
                 val lang = LocalizationManager.currentLanguage
                 viewModelScope.launch {
@@ -521,7 +528,7 @@ class ProfileViewModel(
             is ProfileIntent.OnAddCustomFavoriteIngredient -> updateFavoriteIngredient(intent.rawText, toggle = false)
             is ProfileIntent.OnSaveCustomGeminiApiKey -> {
                 val trimmed = intent.apiKey.trim()
-                tokenStorage.setCustomGeminiApiKey(trimmed)
+                profilePrefs.setCustomGeminiApiKey(trimmed)
                 _state.update { it.copy(customGeminiApiKey = trimmed) }
                 val lang = LocalizationManager.currentLanguage
                 viewModelScope.launch {
@@ -533,7 +540,7 @@ class ProfileViewModel(
                 }
             }
             ProfileIntent.OnClearCustomGeminiApiKey -> {
-                tokenStorage.setCustomGeminiApiKey(null)
+                profilePrefs.setCustomGeminiApiKey(null)
                 _state.update { it.copy(customGeminiApiKey = "") }
                 val lang = LocalizationManager.currentLanguage
                 viewModelScope.launch {
@@ -632,17 +639,17 @@ class ProfileViewModel(
             }
             ProfileIntent.OnSaveProfileClicked -> saveProfile()
             ProfileIntent.OnScreenAppeared -> {
-                val currentFitnessGoal = tokenStorage.getUserFitnessGoal()
+                val currentFitnessGoal = profilePrefs.getFitnessGoal()
                 _state.update { current ->
                     current.copy(
                         fitnessGoal = currentFitnessGoal,
                         profileImageUrl = tokenStorage.getProfileImageUrl(),
-                        dailyRecapPopupEnabled = tokenStorage.isDailyRecapPopupEnabled(),
-                        weeklySummaryPopupEnabled = tokenStorage.isWeeklySummaryPopupEnabled(),
-                        widgetReminderEnabled = tokenStorage.isWidgetReminderEnabled(),
-                        workoutDeviceTipEnabled = !tokenStorage.isWorkoutDeviceTipDismissed(),
-                        weightScaleTipEnabled = !tokenStorage.isWeightScaleTipDismissed(),
-                        isAutoDeviceSyncEnabled = tokenStorage.isAutoDeviceSyncEnabled()
+                        dailyRecapPopupEnabled = popupPrefs.isDailyRecapPopupEnabled(),
+                        weeklySummaryPopupEnabled = popupPrefs.isWeeklySummaryPopupEnabled(),
+                        widgetReminderEnabled = popupPrefs.isWidgetReminderEnabled(),
+                        workoutDeviceTipEnabled = !popupPrefs.isWorkoutDeviceTipDismissed(),
+                        weightScaleTipEnabled = !popupPrefs.isWeightScaleTipDismissed(),
+                        isAutoDeviceSyncEnabled = deviceSyncPrefs.isAutoDeviceSyncEnabled()
                     )
                 }
                 refreshSocialData()
@@ -694,7 +701,7 @@ class ProfileViewModel(
                     val mutedRes = mutedDeferred.await()
 
                     mutedRes.onSuccess { mutedList ->
-                        tokenStorage.syncMutedWorkoutFriendIds(mutedList)
+                        socialPrefs.syncMutedWorkoutFriendIds(mutedList)
                     }
 
                     profileRes.onSuccess { p ->
@@ -708,7 +715,7 @@ class ProfileViewModel(
                                 profileImageUrl = p.profileImageUrl ?: it.profileImageUrl,
                                 followersCount = p.followersCount,
                                 followingCount = p.followingCount,
-                                mutedWorkoutFriendIds = tokenStorage.getMutedWorkoutFriendIds()
+                                mutedWorkoutFriendIds = socialPrefs.getMutedWorkoutFriendIds()
                             )
                         }
                     }
@@ -733,7 +740,7 @@ class ProfileViewModel(
                             (followersRes.getOrNull() ?: _state.value.followers).map { it.id } +
                                 (followingRes.getOrNull() ?: _state.value.following).map { it.id }
                             ).toSet().size
-                        tokenStorage.setFriendsCount(uniqueFriends)
+                        socialPrefs.setFriendsCount(uniqueFriends)
                     }
                     requestsRes.onSuccess { list ->
                         friendActivityMonitor?.updatePendingFollowRequestsCount(list.size)
@@ -751,7 +758,7 @@ class ProfileViewModel(
         val currentMuted = _state.value.mutedWorkoutFriendIds
         val isCurrentlyMuted = currentMuted.contains(friendUserId)
         val willBeEnabled = isCurrentlyMuted
-        tokenStorage.setFriendWorkoutTrackingEnabled(friendUserId, willBeEnabled)
+        socialPrefs.setFriendWorkoutTrackingEnabled(friendUserId, willBeEnabled)
         val updatedMuted = if (willBeEnabled) currentMuted - friendUserId else currentMuted + friendUserId
         val lang = LocalizationManager.currentLanguage
         val message = if (willBeEnabled) {
@@ -1025,19 +1032,24 @@ class ProfileViewModel(
         }
     }
 
+    // ── Profile Persistence & Nutrition Goals ────────────────────────────
+
+    private fun persistBodyMetricsToPrefs(s: ProfileState) {
+        profilePrefs.setWeight(s.weightKg)
+        profilePrefs.setTargetWeight(s.targetWeightKg)
+        profilePrefs.setHeight(s.heightCm)
+        profilePrefs.setAge(s.age)
+        profilePrefs.setGender(s.gender)
+        profilePrefs.setFitnessGoal(s.fitnessGoal)
+    }
+
     private suspend fun persistProfileChanges(ensureInitialWeight: Boolean = false) {
         val s = _state.value
         val userId = s.userId
         if (userId == 0) return
 
         try {
-            // Update persistent token storage
-            tokenStorage.setUserWeight(s.weightKg)
-            tokenStorage.setUserTargetWeight(s.targetWeightKg)
-            tokenStorage.setUserHeight(s.heightCm)
-            tokenStorage.setUserAge(s.age)
-            tokenStorage.setUserGender(s.gender)
-            tokenStorage.setUserFitnessGoal(s.fitnessGoal)
+            persistBodyMetricsToPrefs(s)
             settings.putBoolean("dark_mode", s.isDarkMode)
             settings.putString("theme_accent", s.themeAccent.id)
 
@@ -1157,21 +1169,18 @@ class ProfileViewModel(
         super.onCleared()
         val s = _state.value
         if (s.userId != 0 && tokenStorage.hasActiveSession() && tokenStorage.getUserId() == s.userId) {
-            tokenStorage.setUserWeight(s.weightKg)
-            tokenStorage.setUserTargetWeight(s.targetWeightKg)
-            tokenStorage.setUserHeight(s.heightCm)
-            tokenStorage.setUserAge(s.age)
-            tokenStorage.setUserGender(s.gender)
-            tokenStorage.setUserFitnessGoal(s.fitnessGoal)
+            persistBodyMetricsToPrefs(s)
         }
     }
 
+    // ── Huawei Health Cloud Sync ─────────────────────────────────────────
+
     private fun refreshHuaweiStatus() {
         if (!tokenStorage.isAuthenticated()) return
-        val wasConnected = _state.value.isHuaweiConnected || tokenStorage.isHuaweiConnected()
+        val wasConnected = _state.value.isHuaweiConnected || deviceSyncPrefs.isHuaweiConnected()
         viewModelScope.launch {
             apiClient.getHuaweiStatus().onSuccess { status ->
-                tokenStorage.setHuaweiConnected(status.connected)
+                deviceSyncPrefs.setHuaweiConnected(status.connected)
                 _state.update {
                     it.copy(
                         isHuaweiConnected = status.connected,
@@ -1225,7 +1234,7 @@ class ProfileViewModel(
     private fun handleHuaweiCallback(status: String, reason: String?) {
         val lang = LocalizationManager.currentLanguage
         if (status.equals("connected", ignoreCase = true)) {
-            tokenStorage.setHuaweiConnected(true)
+            deviceSyncPrefs.setHuaweiConnected(true)
             _state.update {
                 it.copy(
                     isHuaweiConnected = true,
@@ -1268,7 +1277,7 @@ class ProfileViewModel(
             _state.update { it.copy(isHuaweiBusy = true, errorMessage = null, infoMessage = null) }
             apiClient.syncHuaweiHealth(days = 7)
                 .onSuccess { dto ->
-                    tokenStorage.setHuaweiConnected(dto.connected)
+                    deviceSyncPrefs.setHuaweiConnected(dto.connected)
                     if (!dto.connected || dto.needsReauth) {
                         val reauthMsg = trEn(
                             "Huawei Sağlık yetkisinin yenilenmesi gerekiyor. Lütfen yeniden bağlanın.",
@@ -1287,7 +1296,7 @@ class ProfileViewModel(
                     }
                     val snapshot = dto.toDeviceHealthSnapshot()
                     val summary = deviceHealthSyncManager.mergeSnapshot(snapshot)
-                    tokenStorage.setLastHuaweiSyncMs(currentTimeMillis())
+                    deviceSyncPrefs.setLastHuaweiSyncMs(currentTimeMillis())
                     val baseMsg = if (showConnectedFeedback && summary.totalChanges == 0 && dto.warnings.isEmpty()) {
                         trEn(
                             "Huawei Sağlık bağlandı ✓ Verileriniz eşitlendi.",
@@ -1383,8 +1392,8 @@ class ProfileViewModel(
             _state.update { it.copy(isHuaweiBusy = true, errorMessage = null, infoMessage = null) }
             apiClient.disconnectHuaweiHealth()
                 .onSuccess {
-                    tokenStorage.setHuaweiConnected(false)
-                    tokenStorage.setLastHuaweiSyncMs(0L)
+                    deviceSyncPrefs.setHuaweiConnected(false)
+                    deviceSyncPrefs.setLastHuaweiSyncMs(0L)
                     val msg = trEn("Huawei Sağlık bağlantısı kesildi.", "Huawei Health disconnected.", lang)
                     _state.update {
                         it.copy(
@@ -1432,8 +1441,8 @@ class ProfileViewModel(
             }
 
             if (userId != 0) {
-                tokenStorage.setExcludedFoodIngredients(newExcluded, userId)
-                tokenStorage.setFavoriteFoodIngredients(newFavorites, userId)
+                nutritionPrefs.setExcludedFoodIngredients(newExcluded, userId)
+                nutritionPrefs.setFavoriteFoodIngredients(newFavorites, userId)
             }
 
             current.copy(
@@ -1463,8 +1472,8 @@ class ProfileViewModel(
             }
 
             if (userId != 0) {
-                tokenStorage.setFavoriteFoodIngredients(newFavorites, userId)
-                tokenStorage.setExcludedFoodIngredients(newExcluded, userId)
+                nutritionPrefs.setFavoriteFoodIngredients(newFavorites, userId)
+                nutritionPrefs.setExcludedFoodIngredients(newExcluded, userId)
             }
 
             current.copy(

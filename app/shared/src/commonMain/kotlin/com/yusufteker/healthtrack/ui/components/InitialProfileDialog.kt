@@ -240,31 +240,48 @@ fun InitialProfileDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            GoalChoiceCard(
-                                label = str("Kilo Verme", "Lose Weight"),
-                                multiplier = "1.2x kg",
-                                isSelected = selectedGoal == FitnessGoal.LOSE_WEIGHT,
-                                onClick = { selectedGoal = FitnessGoal.LOSE_WEIGHT },
-                                modifier = Modifier.weight(1f)
-                            )
-                            GoalChoiceCard(
-                                label = str("Sabit Kalma", "Maintain"),
-                                multiplier = "1.0x kg",
-                                isSelected = selectedGoal == FitnessGoal.MAINTAIN,
-                                onClick = { selectedGoal = FitnessGoal.MAINTAIN },
-                                modifier = Modifier.weight(1f)
-                            )
-                            GoalChoiceCard(
-                                label = str("Kaslanma", "Build Muscle"),
-                                multiplier = "1.4x kg",
-                                isSelected = selectedGoal == FitnessGoal.BUILD_MUSCLE,
-                                onClick = { selectedGoal = FitnessGoal.BUILD_MUSCLE },
-                                modifier = Modifier.weight(1f)
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                GoalChoiceCard(
+                                    label = str("Kilo Verme", "Lose Weight"),
+                                    multiplier = "1.2x kg",
+                                    isSelected = selectedGoal == FitnessGoal.LOSE_WEIGHT,
+                                    onClick = { selectedGoal = FitnessGoal.LOSE_WEIGHT },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                GoalChoiceCard(
+                                    label = str("Yağ Yak & Kas Yap", "Body Recomp"),
+                                    multiplier = "1.6x kg",
+                                    isSelected = selectedGoal == FitnessGoal.BODY_RECOMP,
+                                    onClick = { selectedGoal = FitnessGoal.BODY_RECOMP },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                GoalChoiceCard(
+                                    label = str("Sabit Kalma", "Maintain"),
+                                    multiplier = "1.0x kg",
+                                    isSelected = selectedGoal == FitnessGoal.MAINTAIN,
+                                    onClick = { selectedGoal = FitnessGoal.MAINTAIN },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                GoalChoiceCard(
+                                    label = str("Kaslanma", "Build Muscle"),
+                                    multiplier = "1.4x kg",
+                                    isSelected = selectedGoal == FitnessGoal.BUILD_MUSCLE,
+                                    onClick = { selectedGoal = FitnessGoal.BUILD_MUSCLE },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
 
                         val parsedWeight = weightText.toLocaleDoubleOrNull() ?: 70.0

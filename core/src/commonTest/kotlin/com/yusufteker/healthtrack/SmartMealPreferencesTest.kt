@@ -193,12 +193,12 @@ class SmartMealPreferencesTest {
             refreshToken = "ref"
         )
 
-        storage.setExcludedFoodIngredients(setOf("dairy", "nuts"))
-        storage.setFavoriteFoodIngredients(setOf("chicken", "salad"))
+        storage.nutrition.setExcludedFoodIngredients(setOf("dairy", "nuts"))
+        storage.nutrition.setFavoriteFoodIngredients(setOf("chicken", "salad"))
 
         val reloaded = TokenStorage(settings)
-        assertEquals(setOf("dairy", "nuts"), reloaded.getExcludedFoodIngredients())
-        assertEquals(setOf("chicken", "salad"), reloaded.getFavoriteFoodIngredients())
+        assertEquals(setOf("dairy", "nuts"), reloaded.nutrition.getExcludedFoodIngredients())
+        assertEquals(setOf("chicken", "salad"), reloaded.nutrition.getFavoriteFoodIngredients())
 
         assertTrue(MealPreferencesCatalog.conflictingFavoritesForExcluded("dairy").containsAll(listOf("yogurt", "cheese")))
         assertTrue(MealPreferencesCatalog.conflictingExcludesForFavorite("yogurt").contains("dairy"))

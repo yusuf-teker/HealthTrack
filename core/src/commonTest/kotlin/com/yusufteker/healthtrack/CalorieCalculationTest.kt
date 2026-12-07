@@ -67,6 +67,10 @@ class CalorieCalculationTest {
         val loseWeightProtein = calculateProteinTarget(80.0, FitnessGoal.LOSE_WEIGHT)
         assertEquals(96.0, loseWeightProtein, 0.01)
 
+        // User is 80 kg and wants body recomposition (yağ yak & kas yap: 1.6x body weight)
+        val recompProtein = calculateProteinTarget(80.0, FitnessGoal.BODY_RECOMP)
+        assertEquals(128.0, recompProtein, 0.01)
+
         // Dynamic change on another day when weight is 89.5 kg
         val dynamicMuscleProtein = calculateProteinTarget(89.5, FitnessGoal.BUILD_MUSCLE)
         assertEquals(125.3, dynamicMuscleProtein, 0.01)
@@ -77,10 +81,24 @@ class CalorieCalculationTest {
         // 80kg, 180cm, 30y male: BMR = 800 + 1125 - 150 + 5 = 1780; TDEE = 2447.5
         val maintain = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.MAINTAIN)
         val lose = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.LOSE_WEIGHT)
+        val recomp = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.BODY_RECOMP)
         val gain = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.BUILD_MUSCLE)
         assertEquals(2450, maintain)
         assertEquals(2050, lose)
+        assertEquals(2250, recomp)
         assertEquals(2750, gain)
-        assertTrue(lose < maintain && maintain < gain)
+        assertTrue(lose < recomp && recomp < maintain && maintain < gain)
+    }
+
+    @Test
+    fun testBodyFatPersonalizesCalorieAndProteinTargetsAtSameWeight() {
+        // Two 90 kg males: lean athlete (14% fat) vs higher body fat (32% fat)
+        val leanCal = calculateCalorieTarget(90.0, 180.0, 30, "MALE", FitnessGoal.BODY_RECOMP, bodyFatPercent = 14.0)
+        val highFatCal = calculateCalorieTarget(90.0, 180.0, 30, "MALE", FitnessGoal.BODY_RECOMP, bodyFatPercent = 32.0)
+        assertTrue(leanCal > highFatCal, "Leaner 90kg user ($leanCal) should have higher target than 32% fat user ($highFatCal)")
+
+        val leanProtein = calculateProteinTarget(90.0, FitnessGoal.BODY_RECOMP, bodyFatPercent = 14.0)
+        val highFatProtein = calculateProteinTarget(90.0, FitnessGoal.BODY_RECOMP, bodyFatPercent = 32.0)
+        assertTrue(leanProtein > highFatProtein, "Leaner 90kg user ($leanProtein g) should need more LBM-based protein than 32% fat user ($highFatProtein g)")
     }
 }

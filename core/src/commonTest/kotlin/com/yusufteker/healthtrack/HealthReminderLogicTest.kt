@@ -33,7 +33,7 @@ class HealthReminderLogicTest {
         val userId = 10
         val today = "2026-11-12"
 
-        tokenStorage.setWeightReminderFrequency(WeightReminderFrequency.DAILY)
+        tokenStorage.reminders.setWeightReminderFrequency(WeightReminderFrequency.DAILY)
 
         // No weights logged yet -> should send reminder
         assertTrue(HealthReminderLogic.shouldSendWeightReminder(userId, today, database, tokenStorage))
@@ -52,7 +52,7 @@ class HealthReminderLogicTest {
         val userId = 10
         val today = "2026-11-12"
 
-        tokenStorage.setWeightReminderFrequency(WeightReminderFrequency.EVERY_3_DAYS)
+        tokenStorage.reminders.setWeightReminderFrequency(WeightReminderFrequency.EVERY_3_DAYS)
 
         // Latest weight logged 2 days ago ("2026-11-10") -> should NOT send reminder
         database.upsertWeight(WeightEntry(id = "w1", userId = userId, date = "2026-11-10", weightKg = 75.0))
@@ -64,7 +64,7 @@ class HealthReminderLogicTest {
         assertTrue(HealthReminderLogic.shouldSendWeightReminder(userId, today, database, tokenStorage))
 
         // If user already notified today -> should NOT send reminder
-        tokenStorage.setLastWeightReminderDate(today)
+        tokenStorage.reminders.setLastWeightReminderDate(today)
         assertFalse(HealthReminderLogic.shouldSendWeightReminder(userId, today, database, tokenStorage))
     }
 
@@ -77,7 +77,7 @@ class HealthReminderLogicTest {
         val userId = 10
         val today = "2026-11-12"
 
-        tokenStorage.setWeightReminderFrequency(WeightReminderFrequency.OFF)
+        tokenStorage.reminders.setWeightReminderFrequency(WeightReminderFrequency.OFF)
         assertFalse(HealthReminderLogic.shouldSendWeightReminder(userId, today, database, tokenStorage))
     }
 
@@ -90,7 +90,7 @@ class HealthReminderLogicTest {
         val userId = 10
         val today = "2026-11-12"
 
-        tokenStorage.setFoodReminderEnabled(true)
+        tokenStorage.reminders.setFoodReminderEnabled(true)
 
         // No food logged yet today -> should send reminder
         assertTrue(HealthReminderLogic.shouldSendFoodReminder(userId, today, database, tokenStorage))
@@ -100,7 +100,7 @@ class HealthReminderLogicTest {
         assertFalse(HealthReminderLogic.shouldSendFoodReminder(userId, today, database, tokenStorage))
 
         // If food reminder is disabled -> should NOT send reminder
-        tokenStorage.setFoodReminderEnabled(false)
+        tokenStorage.reminders.setFoodReminderEnabled(false)
         assertFalse(HealthReminderLogic.shouldSendFoodReminder(userId, today, database, tokenStorage))
     }
 }

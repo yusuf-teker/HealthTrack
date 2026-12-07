@@ -616,40 +616,60 @@ fun ProfileScreen(
                         }
                     }
 
-                    // 3 Hedef Kartı
-                    Row(
+                    // 4 Hedef Kartı (2x2 Grid)
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FitnessGoalOptionCard(
-                            title = str("Kilo Verme", "Lose Weight"),
-                            multiplier = "1.2x kg",
-                            icon = Icons.Rounded.LocalFireDepartment,
-                            isSelected = state.fitnessGoal == FitnessGoal.LOSE_WEIGHT,
-                            accentColor = HealthColors.NutrientCarbs,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onIntent(ProfileIntent.OnFitnessGoalChanged(FitnessGoal.LOSE_WEIGHT)) }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FitnessGoalOptionCard(
+                                title = str("Kilo Verme", "Lose Weight"),
+                                multiplier = "1.2x kg",
+                                icon = Icons.Rounded.LocalFireDepartment,
+                                isSelected = state.fitnessGoal == FitnessGoal.LOSE_WEIGHT,
+                                accentColor = HealthColors.NutrientCarbs,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onIntent(ProfileIntent.OnFitnessGoalChanged(FitnessGoal.LOSE_WEIGHT)) }
+                            )
 
-                        FitnessGoalOptionCard(
-                            title = str("Sabit Kalma", "Maintain"),
-                            multiplier = "1.0x kg",
-                            icon = Icons.Rounded.Scale,
-                            isSelected = state.fitnessGoal == FitnessGoal.MAINTAIN,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onIntent(ProfileIntent.OnFitnessGoalChanged(FitnessGoal.MAINTAIN)) }
-                        )
+                            FitnessGoalOptionCard(
+                                title = str("Yağ Yak & Kas Yap", "Body Recomp"),
+                                multiplier = "1.6x kg",
+                                icon = Icons.Rounded.Bolt,
+                                isSelected = state.fitnessGoal == FitnessGoal.BODY_RECOMP,
+                                accentColor = HealthColors.NutrientLipids,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onIntent(ProfileIntent.OnFitnessGoalChanged(FitnessGoal.BODY_RECOMP)) }
+                            )
+                        }
 
-                        FitnessGoalOptionCard(
-                            title = str("Kaslanma", "Build Muscle"),
-                            multiplier = "1.4x kg",
-                            icon = Icons.Rounded.FitnessCenter,
-                            isSelected = state.fitnessGoal == FitnessGoal.BUILD_MUSCLE,
-                            accentColor = HealthColors.NutrientProtein,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onIntent(ProfileIntent.OnFitnessGoalChanged(FitnessGoal.BUILD_MUSCLE)) }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FitnessGoalOptionCard(
+                                title = str("Sabit Kalma", "Maintain"),
+                                multiplier = "1.0x kg",
+                                icon = Icons.Rounded.Scale,
+                                isSelected = state.fitnessGoal == FitnessGoal.MAINTAIN,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onIntent(ProfileIntent.OnFitnessGoalChanged(FitnessGoal.MAINTAIN)) }
+                            )
+
+                            FitnessGoalOptionCard(
+                                title = str("Kaslanma", "Build Muscle"),
+                                multiplier = "1.4x kg",
+                                icon = Icons.Rounded.FitnessCenter,
+                                isSelected = state.fitnessGoal == FitnessGoal.BUILD_MUSCLE,
+                                accentColor = HealthColors.NutrientProtein,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onIntent(ProfileIntent.OnFitnessGoalChanged(FitnessGoal.BUILD_MUSCLE)) }
+                            )
+                        }
                     }
 
                     // Kompakt Özet & Makro Düzenleme Satırı

@@ -143,6 +143,7 @@ object AdaptiveTelemetryEngine {
 
         val goalOffset = when (fitnessGoal) {
             FitnessGoal.LOSE_WEIGHT -> -400
+            FitnessGoal.BODY_RECOMP -> -200
             FitnessGoal.BUILD_MUSCLE -> 250
             FitnessGoal.MAINTAIN -> 0
         }

@@ -93,11 +93,12 @@ class GamificationManager(
             id = "goal_$userId",
             userId = userId
         )
-        val hasConnectedDevice = settings.getBoolean(TokenStorage.KEY_HAS_CONNECTED_DEVICE, false)
-        val friendsCount = tokenStorage?.getFriendsCount(userId)
+        val hasConnectedDevice = tokenStorage?.deviceSync?.hasConnectedDevice()
+            ?: settings.getBoolean(TokenStorage.KEY_HAS_CONNECTED_DEVICE, false)
+        val friendsCount = tokenStorage?.social?.getFriendsCount(userId)
             ?: settings.getInt("${TokenStorage.KEY_SOCIAL_FRIENDS_COUNT_PREFIX}_$userId", 0).coerceAtLeast(0)
         val latestWeight = weights.firstOrNull { !it.isDeleted && it.weightKg > 0.0 }?.weightKg
-        val restDates = tokenStorage?.getRestModeConfig(todayIso)?.allProtectedDatesUpTo(todayIso).orEmpty()
+        val restDates = tokenStorage?.nutrition?.getRestModeConfig(todayIso)?.allProtectedDatesUpTo(todayIso).orEmpty()
         val summary = GamificationEngine.evaluate(
             foods = foods,
             workouts = workouts,
@@ -212,9 +213,9 @@ class GamificationManager(
     fun observeSummary(userId: Int): Flow<GamificationSummary> {
         if (userId == 0) return flowOf(GamificationSummary())
 
-        val deviceConnectedFlow = tokenStorage?.hasConnectedDeviceFlow
+        val deviceConnectedFlow = tokenStorage?.deviceSync?.hasConnectedDeviceFlow
             ?: flowOf(settings.getBoolean(TokenStorage.KEY_HAS_CONNECTED_DEVICE, false))
-        val friendsCountFlow = tokenStorage?.friendsCountFlow
+        val friendsCountFlow = tokenStorage?.social?.friendsCountFlow
             ?: flowOf(settings.getInt("${TokenStorage.KEY_SOCIAL_FRIENDS_COUNT_PREFIX}_$userId", 0).coerceAtLeast(0))
 
         return combine(
@@ -234,7 +235,7 @@ class GamificationManager(
             val goal = inputs.goal
             val latestWeight = weights.firstOrNull { !it.isDeleted && it.weightKg > 0.0 }?.weightKg
             val todayIso = getTodayIso()
-            val restDates = tokenStorage?.getRestModeConfig(todayIso)?.allProtectedDatesUpTo(todayIso).orEmpty()
+            val restDates = tokenStorage?.nutrition?.getRestModeConfig(todayIso)?.allProtectedDatesUpTo(todayIso).orEmpty()
             val summary = GamificationEngine.evaluate(
                 foods = foods,
                 workouts = workouts,

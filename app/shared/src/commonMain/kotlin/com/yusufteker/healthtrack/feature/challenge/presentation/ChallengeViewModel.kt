@@ -496,10 +496,10 @@ class ChallengeViewModel(
             challenge.nextNudgeAvailableAtMs != null && challenge.nextNudgeAvailableAtMs!! > nowMs -> challenge.nextNudgeAvailableAtMs
             else -> null
         }
-        val localUnlockAt = tokenStorage.getChallengeNudgeUnlockAtMs(challenge.id, currentUserId)
+        val localUnlockAt = tokenStorage.social.getChallengeNudgeUnlockAtMs(challenge.id, currentUserId)
             .takeIf { it > nowMs }
         if (serverUnlockAt != null && serverUnlockAt > (localUnlockAt ?: 0L) && currentUserId > 0) {
-            tokenStorage.setChallengeNudgeUnlockAtMs(challenge.id, serverUnlockAt, currentUserId)
+            tokenStorage.social.setChallengeNudgeUnlockAtMs(challenge.id, serverUnlockAt, currentUserId)
         }
         return listOfNotNull(serverUnlockAt, localUnlockAt).maxOrNull()
     }
@@ -521,7 +521,7 @@ class ChallengeViewModel(
                     }
                     val currentUserId = tokenStorage.getUserId().takeIf { it > 0 } ?: _state.value.userId
                     if (unlockAtMs != null && currentUserId > 0) {
-                        tokenStorage.setChallengeNudgeUnlockAtMs(challengeId, unlockAtMs, currentUserId)
+                        tokenStorage.social.setChallengeNudgeUnlockAtMs(challengeId, unlockAtMs, currentUserId)
                     }
                     _state.update {
                         val updatedMap = if (unlockAtMs != null) {

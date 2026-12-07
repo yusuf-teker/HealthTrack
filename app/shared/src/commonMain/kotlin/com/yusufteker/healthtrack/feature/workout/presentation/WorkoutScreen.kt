@@ -279,17 +279,7 @@ fun WorkoutScreen(
                 )
             }
 
-            // ── Ambient Daily Steps & Movement Telemetry Widget (Option 1) ──
-            state.dailySteps?.let { steps ->
-                if (steps.stepCount > 0) {
-                    DailyStepsTelemetryCard(
-                        dailySteps = steps,
-                        modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_WATCH_CARD)
-                    )
-                }
-            }
-
-        // ── AI & Manual Workout Telemetry Logger Card ──
+            // ── AI & Manual Workout Telemetry Logger Card ──
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -1159,7 +1149,7 @@ private fun WorkoutStrainHeroCard(
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     WorkoutTelemetryMetricTile(
                         label = str("Aktif Süre", "Active Time"),
@@ -1180,6 +1170,18 @@ private fun WorkoutStrainHeroCard(
                         isDark = isDark,
                         onClick = onStrainClick
                     )
+
+                    state.dailySteps?.takeIf { it.stepCount > 0 }?.let { steps ->
+                        val stepColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+                        WorkoutTelemetryMetricTile(
+                            label = str("Adım", "Steps"),
+                            valueText = "${steps.stepCount}/${steps.stepTarget}",
+                            progress = steps.progress,
+                            accentColor = stepColor,
+                            isDark = isDark,
+                            modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_WATCH_CARD)
+                        )
+                    }
                 }
             }
         }
@@ -1193,6 +1195,7 @@ private fun WorkoutTelemetryMetricTile(
     progress: Float,
     accentColor: Color,
     isDark: Boolean,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
     val trackBg = if (isDark) Color.White.copy(alpha = 0.08f) else HealthColors.SurfaceVariantLight
@@ -1201,7 +1204,7 @@ private fun WorkoutTelemetryMetricTile(
         animationSpec = tween(durationMillis = 600)
     )
 
-    val tileModifier = Modifier
+    val tileModifier = modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(8.dp))
         .let { base ->
@@ -1833,34 +1836,6 @@ private fun WorkoutProgramBannerCard(
                         fontWeight = FontWeight.Bold,
                         color = HealthColors.Primary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                    )
-                }
-            }
-
-            if (program != null && scheduledDay != null && !scheduledDay.isRestDay && scheduledDay.exercises.isNotEmpty()) {
-                Button(
-                    onClick = onQuickLogDay,
-                    modifier = Modifier.fillMaxWidth().bounceClick(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (alreadyLogged) Color(0xFF10B981) else HealthColors.Primary
-                    ),
-                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = if (alreadyLogged) Icons.Rounded.CheckCircle else Icons.Default.Bolt,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (alreadyLogged) {
-                            str("Program Günü Kaydedildi • Tekrar Ekle", "Program Day Logged • Add Again")
-                        } else {
-                            str("Tek Tıkla Antrenmanı Ekle (~$estCalories kcal)", "One-Tap Log Workout (~$estCalories kcal)")
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
                     )
                 }
             }

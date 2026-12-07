@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  * Reuses [MealPlannerMediaConfig.r2BaseUrl] (`equipment/` and `exercises/` prefixes).
  */
 object WorkoutMediaConfig {
-    var mediaVersion: Int = 1
+    var mediaVersion: Int = 3
 
     fun resolveMediaUrl(relativePath: String): String? {
         val base = MealPlannerMediaConfig.r2BaseUrl.trim().trimEnd('/')
@@ -639,22 +639,41 @@ enum class WorkoutEquipment(
     ),
     ELLIPTICAL_ROWER(
         id = "elliptical_rower",
-        labelTr = "Eliptik / Kürek / Bisiklet",
-        labelEn = "Elliptical / Rower / Bike",
-        subtitleTr = "Eklem dostu salon kardiyosu",
-        subtitleEn = "Low-impact cardio conditioning",
+        labelTr = "Eliptik Bisiklet",
+        labelEn = "Elliptical Bike",
+        subtitleTr = "Eklem dostu ev & salon kardiyosu",
+        subtitleEn = "Low-impact home & gym cardio",
         emoji = "🚴",
         accentHex = 0xFFF97316,
-        location = EquipmentLocation.GYM,
+        location = EquipmentLocation.BOTH,
         targetMuscles = setOf(
             MuscleCategory.CARDIO,
-            MuscleCategory.FULL_BODY,
             MuscleCategory.LEGS,
-            MuscleCategory.BACK
+            MuscleCategory.FULL_BODY
         ),
         supportsWeightKg = false,
         defaultWeightStepKg = 0.0,
         imagePath = "equipment/eq_elliptical_rower.webp"
+    ),
+    ROWING_MACHINE(
+        id = "rowing_machine",
+        labelTr = "Kürek Makinesi",
+        labelEn = "Rowing Machine",
+        subtitleTr = "Tüm vücut kardiyo, sırt & bacak",
+        subtitleEn = "Full-body cardio, back & legs",
+        emoji = "🚣",
+        accentHex = 0xFF0EA5E9,
+        location = EquipmentLocation.BOTH,
+        targetMuscles = setOf(
+            MuscleCategory.FULL_BODY,
+            MuscleCategory.CARDIO,
+            MuscleCategory.BACK,
+            MuscleCategory.LEGS,
+            MuscleCategory.CORE
+        ),
+        supportsWeightKg = false,
+        defaultWeightStepKg = 0.0,
+        imagePath = "equipment/eq_rowing_machine.webp"
     );
 
     fun localizedLabel(language: AppLanguage = LocalizationManager.currentLanguage): String =
@@ -673,7 +692,7 @@ enum class WorkoutEquipment(
             EXERCISE_MAT
         )
 
-        val ibbGymEquipment: Set<WorkoutEquipment> = setOf(
+        val fullGymEquipment: Set<WorkoutEquipment> = setOf(
             BODYWEIGHT,
             DUMBBELL,
             ADJUSTABLE_BENCH,
@@ -697,10 +716,11 @@ enum class WorkoutEquipment(
             DIP_STATION,
             EZ_BAR_PREACHER,
             AB_CRUNCH_MACHINE,
-            ELLIPTICAL_ROWER
+            ELLIPTICAL_ROWER,
+            ROWING_MACHINE
         )
 
-        val defaultGymEquipment: Set<WorkoutEquipment> = ibbGymEquipment
+        val defaultGymEquipment: Set<WorkoutEquipment> = fullGymEquipment
 
         val basicGymEquipment: Set<WorkoutEquipment> = setOf(
             BODYWEIGHT,
@@ -859,8 +879,8 @@ enum class ProgramCreationMode(
 ) {
     AI_SMART(
         id = "ai_smart",
-        labelTr = "AI / Akıllı Program",
-        labelEn = "AI / Smart Builder",
+        labelTr = "Akıllı Program",
+        labelEn = "Smart Builder",
         subtitleTr = "Hedef, seviye ve ekipmanına göre otomatik dengeli plan",
         subtitleEn = "Auto-balanced plan tailored to your goal, level & gear"
     ),
@@ -926,8 +946,14 @@ data class EquipmentInventory(
         4 to TrainingEnvironment.GYM,
         5 to TrainingEnvironment.HOME,
         6 to TrainingEnvironment.HOME
-    )
+    ),
+    val restDayIndices: Set<Int> = emptySet(),
+    val favoriteEquipment: Set<WorkoutEquipment> = emptySet(),
+    val equipmentWeightsKg: Map<String, Double> = emptyMap()
 ) {
+    fun isRestDay(dayIndex: Int): Boolean = dayIndex in restDayIndices
+
+    fun activeTrainingDayCount(): Int = (0..6).count { it !in restDayIndices }
     fun equipmentForDay(dayIndex: Int): Pair<TrainingEnvironment, Set<WorkoutEquipment>> {
         val dayEnv = when (environment) {
             TrainingEnvironment.GYM -> TrainingEnvironment.GYM
@@ -938,18 +964,22 @@ data class EquipmentInventory(
                 else if (dayIndex % 2 == 0) TrainingEnvironment.GYM else TrainingEnvironment.HOME
             }
         }
-        val gear = when (dayEnv) {
-            TrainingEnvironment.HOME -> homeEquipment + WorkoutEquipment.BODYWEIGHT
-            TrainingEnvironment.GYM -> gymEquipment + WorkoutEquipment.BODYWEIGHT
-            TrainingEnvironment.HYBRID -> gymEquipment + homeEquipment + WorkoutEquipment.BODYWEIGHT
+        val rawGear = when (dayEnv) {
+            TrainingEnvironment.HOME -> homeEquipment
+            TrainingEnvironment.GYM -> gymEquipment
+            TrainingEnvironment.HYBRID -> gymEquipment + homeEquipment
         }
+        val gear = rawGear.ifEmpty { setOf(WorkoutEquipment.BODYWEIGHT) }
         return dayEnv to gear
     }
 
-    fun combinedEquipment(): Set<WorkoutEquipment> = when (environment) {
-        TrainingEnvironment.HOME -> homeEquipment + WorkoutEquipment.BODYWEIGHT
-        TrainingEnvironment.GYM -> gymEquipment + WorkoutEquipment.BODYWEIGHT
-        TrainingEnvironment.HYBRID -> homeEquipment + gymEquipment + WorkoutEquipment.BODYWEIGHT
+    fun combinedEquipment(): Set<WorkoutEquipment> {
+        val raw = when (environment) {
+            TrainingEnvironment.HOME -> homeEquipment
+            TrainingEnvironment.GYM -> gymEquipment
+            TrainingEnvironment.HYBRID -> homeEquipment + gymEquipment
+        }
+        return raw.ifEmpty { setOf(WorkoutEquipment.BODYWEIGHT) }
     }
 
     fun snapHomeWeight(
@@ -1024,15 +1054,74 @@ data class PlannedWorkoutDay(
 
     fun estimatedCalories(
         userWeightKg: Double,
-        catalog: ExerciseCatalog = ExerciseCatalog
+        catalog: ExerciseCatalog = ExerciseCatalog,
+        biometrics: UserBiometrics? = null
     ): Int {
         if (isRestDay || exercises.isEmpty()) return 0
-        val safeWeight = if (userWeightKg > 30.0) userWeightKg else 75.0
-        val avgMet = exercises.mapNotNull { catalog.byId(it.exerciseId)?.metValue }
-            .takeIf { it.isNotEmpty() }
-            ?.average() ?: 5.0
-        val hours = estimatedDurationMinutes(catalog) / 60.0
-        return (avgMet * safeWeight * hours).roundToInt().coerceAtLeast(45)
+        val safeWeight = biometrics?.safeWeightKg
+            ?: if (userWeightKg > 30.0) userWeightKg else 75.0
+
+        // Lean mass / body composition metabolic modifier:
+        // More lean muscle tissue at the same body weight burns slightly more kcal/min.
+        val leanRatio = biometrics?.leanBodyMassKg?.let { it / safeWeight }
+        val compositionFactor = if (leanRatio != null) {
+            (0.86 + (leanRatio - 0.65) * 0.85).coerceIn(0.90, 1.12)
+        } else {
+            1.0
+        }
+
+        // Gentle age metabolic modifier
+        val age = biometrics?.safeAge ?: 28
+        val ageFactor = when {
+            age >= 60 -> 0.93
+            age >= 45 -> 0.96
+            else -> 1.0
+        }
+
+        var totalKcal = 0.0
+        exercises.forEach { planned ->
+            val def = catalog.byId(planned.exerciseId)
+            val baseMet = def?.metValue ?: 5.0
+            val sets = planned.sets.coerceAtLeast(1)
+            val workSecPerSet = when {
+                def?.id in setOf(
+                    "incline_treadmill_walk",
+                    "elliptical_trainer",
+                    "rowing_machine",
+                    "stationary_bike",
+                    "jump_rope"
+                ) -> planned.reps.coerceAtLeast(3) * 60
+                def?.weightMode == ExerciseWeightMode.DURATION_ONLY -> planned.reps.coerceAtLeast(20)
+                else -> (planned.reps.coerceIn(5, 25) * 3.2).roundToInt()
+            }
+            val restSecTotal = (sets - 1).coerceAtLeast(0) * planned.restSeconds.coerceIn(20, 180)
+            val exerciseHours = ((sets * workSecPerSet) + restSecTotal + 45) / 3600.0
+
+            // Lifted load intensity factor: lifting heavier relative to body weight increases MET
+            val loadFactor = if (planned.weightKg != null && planned.weightKg > 0.0) {
+                val effectiveLoadKg = if (def?.weightMode == ExerciseWeightMode.DUMBBELL_EACH) {
+                    planned.weightKg * 2.0
+                } else {
+                    planned.weightKg
+                }
+                val relativeLoad = effectiveLoadKg / safeWeight
+                (1.0 + (relativeLoad * 0.24)).coerceIn(1.0, 1.30)
+            } else {
+                1.0
+            }
+
+            // Shorter rest intervals raise cardiovascular / metabolic density
+            val densityFactor = when {
+                def?.weightMode == ExerciseWeightMode.DURATION_ONLY -> 1.0
+                planned.restSeconds <= 45 -> 1.06
+                planned.restSeconds >= 105 -> 0.95
+                else -> 1.0
+            }
+
+            totalKcal += baseMet * loadFactor * densityFactor * safeWeight * exerciseHours
+        }
+
+        return (totalKcal * compositionFactor * ageFactor).roundToInt().coerceAtLeast(45)
     }
 }
 
@@ -1082,5 +1171,7 @@ data class WorkoutPlannerPreferences(
     val defaultLevel: WorkoutExperienceLevel = WorkoutExperienceLevel.INTERMEDIATE,
     val defaultDuration: WorkoutProgramDuration = WorkoutProgramDuration.WEEKLY,
     val exerciseLastWeightsKg: Map<String, Double> = emptyMap(),
+    val favoriteEquipment: Set<WorkoutEquipment> = emptySet(),
+    val equipmentWeightsKg: Map<String, Double> = emptyMap(),
     val updatedAt: Long = 0L
 )

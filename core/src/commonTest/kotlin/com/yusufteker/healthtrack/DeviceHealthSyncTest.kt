@@ -30,9 +30,9 @@ class DeviceHealthSyncTest {
                 accessToken = "test_token",
                 refreshToken = "test_refresh"
             )
-            setUserWeight(75.0)
-            setUserTargetWeight(70.0)
-            setUserFitnessGoal(FitnessGoal.BUILD_MUSCLE)
+            profile.setWeight(75.0)
+            profile.setTargetWeight(70.0)
+            profile.setFitnessGoal(FitnessGoal.BUILD_MUSCLE)
         }
         val database = HealthDatabase(settings)
         val apiClient = HealthApiClient(tokenStorage)
@@ -78,7 +78,7 @@ class DeviceHealthSyncTest {
         assertNotNull(entry.muscleMassKg)
         assertNotNull(entry.musclePercent)
         assertTrue(entry.musclePercent > 50.0)
-        assertEquals(74.4, tokenStorage.getUserWeight())
+        assertEquals(74.4, tokenStorage.profile.getWeight())
         assertNotNull(entry.note)
         assertTrue(entry.note.contains("Zepp Life"))
     }

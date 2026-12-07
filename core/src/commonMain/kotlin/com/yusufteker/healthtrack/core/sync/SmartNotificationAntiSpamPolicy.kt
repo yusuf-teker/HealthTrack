@@ -118,20 +118,21 @@ object SmartNotificationAntiSpamPolicy {
         minuteOfHour: Int,
         nowMs: Long
     ): AntiSpamDecision {
-        val restConfig = tokenStorage.getRestModeConfig(todayIso)
+        val reminderPrefs = tokenStorage.reminders
+        val restConfig = tokenStorage.nutrition.getRestModeConfig(todayIso)
         if (restConfig.isActiveOn(todayIso) && restConfig.muteReminders) {
             return AntiSpamDecision(allowed = false, blockReason = AntiSpamBlockReason.REST_MODE_ACTIVE)
         }
         val lastSameTypeDate = when (type) {
-            HealthReminderType.WORKOUT -> tokenStorage.getLastWorkoutReminderDate()
-            HealthReminderType.WEIGHT -> tokenStorage.getLastWeightReminderDate()
-            HealthReminderType.FOOD -> tokenStorage.getLastFoodReminderDate()
-            null -> tokenStorage.getLastWeeklyReportReminderDate()
+            HealthReminderType.WORKOUT -> reminderPrefs.getLastWorkoutReminderDate()
+            HealthReminderType.WEIGHT -> reminderPrefs.getLastWeightReminderDate()
+            HealthReminderType.FOOD -> reminderPrefs.getLastFoodReminderDate()
+            null -> reminderPrefs.getLastWeeklyReportReminderDate()
         }
         val ignoredCount = when (type) {
-            HealthReminderType.WORKOUT -> tokenStorage.getIgnoredWorkoutNotificationCount()
-            HealthReminderType.WEIGHT -> tokenStorage.getIgnoredWeightNotificationCount()
-            HealthReminderType.FOOD -> tokenStorage.getIgnoredFoodNotificationCount()
+            HealthReminderType.WORKOUT -> reminderPrefs.getIgnoredWorkoutNotificationCount()
+            HealthReminderType.WEIGHT -> reminderPrefs.getIgnoredWeightNotificationCount()
+            HealthReminderType.FOOD -> reminderPrefs.getIgnoredFoodNotificationCount()
             null -> 0
         }
         return evaluate(
@@ -139,9 +140,9 @@ object SmartNotificationAntiSpamPolicy {
             hourOfDay = hourOfDay,
             minuteOfHour = minuteOfHour,
             nowMs = nowMs,
-            dailySentCountToday = tokenStorage.getDailyReminderCountForDate(todayIso),
-            lastAnyReminderSentAtMs = tokenStorage.getLastLocalReminderSentAtMs(),
-            lastAppActiveAtMs = tokenStorage.getLastAppActiveAtMs(),
+            dailySentCountToday = reminderPrefs.getDailyReminderCountForDate(todayIso),
+            lastAnyReminderSentAtMs = reminderPrefs.getLastLocalReminderSentAtMs(),
+            lastAppActiveAtMs = reminderPrefs.getLastAppActiveAtMs(),
             lastSameTypeReminderDateIso = lastSameTypeDate,
             ignoredConsecutiveCountForType = ignoredCount,
             applyRecentAppActivityCheck = type != null
@@ -158,29 +159,30 @@ object SmartNotificationAntiSpamPolicy {
         todayIso: String,
         nowMs: Long
     ) {
-        tokenStorage.incrementDailyReminderCount(todayIso)
-        tokenStorage.setLastLocalReminderSentAtMs(nowMs)
+        val reminderPrefs = tokenStorage.reminders
+        reminderPrefs.incrementDailyReminderCount(todayIso)
+        reminderPrefs.setLastLocalReminderSentAtMs(nowMs)
         when (type) {
             HealthReminderType.WORKOUT -> {
-                tokenStorage.setLastWorkoutReminderDate(todayIso)
-                tokenStorage.setIgnoredWorkoutNotificationCount(
-                    (tokenStorage.getIgnoredWorkoutNotificationCount() + 1).coerceAtMost(10)
+                reminderPrefs.setLastWorkoutReminderDate(todayIso)
+                reminderPrefs.setIgnoredWorkoutNotificationCount(
+                    (reminderPrefs.getIgnoredWorkoutNotificationCount() + 1).coerceAtMost(10)
                 )
             }
             HealthReminderType.WEIGHT -> {
-                tokenStorage.setLastWeightReminderDate(todayIso)
-                tokenStorage.setIgnoredWeightNotificationCount(
-                    (tokenStorage.getIgnoredWeightNotificationCount() + 1).coerceAtMost(10)
+                reminderPrefs.setLastWeightReminderDate(todayIso)
+                reminderPrefs.setIgnoredWeightNotificationCount(
+                    (reminderPrefs.getIgnoredWeightNotificationCount() + 1).coerceAtMost(10)
                 )
             }
             HealthReminderType.FOOD -> {
-                tokenStorage.setLastFoodReminderDate(todayIso)
-                tokenStorage.setIgnoredFoodNotificationCount(
-                    (tokenStorage.getIgnoredFoodNotificationCount() + 1).coerceAtMost(10)
+                reminderPrefs.setLastFoodReminderDate(todayIso)
+                reminderPrefs.setIgnoredFoodNotificationCount(
+                    (reminderPrefs.getIgnoredFoodNotificationCount() + 1).coerceAtMost(10)
                 )
             }
             null -> {
-                tokenStorage.setLastWeeklyReportReminderDate(todayIso)
+                reminderPrefs.setLastWeeklyReportReminderDate(todayIso)
             }
         }
     }
@@ -193,11 +195,12 @@ object SmartNotificationAntiSpamPolicy {
         type: HealthReminderType,
         nowMs: Long
     ) {
-        tokenStorage.setLastAppActiveAtMs(nowMs)
+        val reminderPrefs = tokenStorage.reminders
+        reminderPrefs.setLastAppActiveAtMs(nowMs)
         when (type) {
-            HealthReminderType.WORKOUT -> tokenStorage.setIgnoredWorkoutNotificationCount(0)
-            HealthReminderType.WEIGHT -> tokenStorage.setIgnoredWeightNotificationCount(0)
-            HealthReminderType.FOOD -> tokenStorage.setIgnoredFoodNotificationCount(0)
+            HealthReminderType.WORKOUT -> reminderPrefs.setIgnoredWorkoutNotificationCount(0)
+            HealthReminderType.WEIGHT -> reminderPrefs.setIgnoredWeightNotificationCount(0)
+            HealthReminderType.FOOD -> reminderPrefs.setIgnoredFoodNotificationCount(0)
         }
     }
 }

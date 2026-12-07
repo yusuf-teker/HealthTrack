@@ -60,11 +60,11 @@ object IosPushSwiftBridge {
         val defaults = NSUserDefaults.standardUserDefaults
         val storage = TokenStorage(com.russhwolf.settings.NSUserDefaultsSettings(defaults))
         if (typeRaw != null && typeRaw.equals("WORKOUT", ignoreCase = true) && actorUserId > 0) {
-            if (!storage.isFriendWorkoutTrackingEnabled(actorUserId)) {
+            if (!storage.social.isFriendWorkoutTrackingEnabled(actorUserId)) {
                 return
             }
         }
-        storage.setHasUnreadNotificationBadge(true)
+        storage.social.setHasUnreadNotificationBadge(true)
         defaults.synchronize()
         val event = FriendNotificationBus.emitFromPushPayload(
             id = id,

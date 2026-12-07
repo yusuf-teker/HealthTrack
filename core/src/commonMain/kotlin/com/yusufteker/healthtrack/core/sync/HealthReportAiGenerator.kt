@@ -60,6 +60,7 @@ class HealthReportAiGenerator(
         val calScore = when {
             caloriesIntake == 0 -> 15
             fitnessGoal == FitnessGoal.LOSE_WEIGHT && netCalories in (targetCalories - 650)..(targetCalories + 50) -> 35
+            fitnessGoal == FitnessGoal.BODY_RECOMP && netCalories in (targetCalories - 350)..(targetCalories + 150) -> 35
             fitnessGoal == FitnessGoal.BUILD_MUSCLE && caloriesIntake in (targetCalories - 150)..(targetCalories + 400) -> 35
             abs(calRatio - 1.0) <= 0.15 -> 35
             abs(calRatio - 1.0) <= 0.30 -> 24
@@ -160,6 +161,32 @@ class HealthReportAiGenerator(
                         trEn(
                             "Yarın karbonhidrat kaynaklarını kompleks lifli sebzelerle dengeleyerek 300 kcal açık oluşturun.",
                             "Tomorrow, balance carb sources with fibrous vegetables to create a 300 kcal deficit.",
+                            language
+                        )
+                    )
+                }
+            }
+            FitnessGoal.BODY_RECOMP -> {
+                if (caloriesIntake > 0 && netCalories <= targetCalories + 150 && proteinG >= targetProteinG * 0.85) {
+                    highlights.add(
+                        trEn(
+                            "Body Recomp dengesi harika: hafif kalori kontrolü ($netCalories kcal) ve yüksek protein ile yağ yakımı + kas sentezi desteklendi.",
+                            "Great Body Recomp balance: mild calorie control ($netCalories kcal) with high protein supported simultaneous fat loss and muscle synthesis.",
+                            language
+                        )
+                    )
+                } else if (netCalories > targetCalories + 250) {
+                    warnings.add(
+                        trEn(
+                            "Net kalori ($netCalories kcal), Body Recomp hedefinizin ($targetCalories kcal) üzerinde kaldı.",
+                            "Net calories ($netCalories kcal) exceeded your Body Recomp target ($targetCalories kcal).",
+                            language
+                        )
+                    )
+                    recommendations.add(
+                        trEn(
+                            "Yarın proteini yüksek tutup sade karbonhidrat/yağ porsiyonlarını hafifçe azaltarak ~200 kcal açık hedefleyin.",
+                            "Tomorrow, keep protein high and trim refined carbs/fats slightly to hold a ~200 kcal deficit.",
                             language
                         )
                     )
@@ -454,6 +481,32 @@ class HealthReportAiGenerator(
                         trEn(
                             "Akşam saatlerindeki sodyum/karbonhidrat tüketimini azaltıp günlük 350 kcal net açık hedefleyin.",
                             "Trim late-evening sodium and refined carbs and aim for a 350 kcal daily net deficit.",
+                            language
+                        )
+                    )
+                }
+            }
+            FitnessGoal.BODY_RECOMP -> {
+                if (weightDelta in -0.6..0.1 && avgProteinG >= targetProteinG * 0.85) {
+                    highlights.add(
+                        trEn(
+                            "Body Recomp için ideal hafta: kilonuz kontrollü ilerlerken ($startWeight → $endWeight kg) yüksek protein kas artışını destekledi.",
+                            "Ideal Body Recomp week: steady weight trend ($startWeight → $endWeight kg) paired with high protein supported lean muscle gain.",
+                            language
+                        )
+                    )
+                } else if (weightDelta > 0.35) {
+                    warnings.add(
+                        trEn(
+                            "Body Recomp hedefinde bu hafta +$weightDelta kg artış görüldü; kalori açığı korunamamış olabilir.",
+                            "Weight rose by +$weightDelta kg during Body Recomp; the mild deficit may not have held.",
+                            language
+                        )
+                    )
+                    recommendations.add(
+                        trEn(
+                            "Protein hedefini koruyup günlük ~200 kcal hafif açıkla ilerleyin ve ağırlık antrenmanlarını aksatmayın.",
+                            "Maintain your protein target, hold a mild ~200 kcal daily deficit, and stay consistent with resistance training.",
                             language
                         )
                     )

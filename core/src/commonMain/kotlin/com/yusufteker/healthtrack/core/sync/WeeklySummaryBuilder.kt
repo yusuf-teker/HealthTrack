@@ -136,9 +136,9 @@ class WeeklySummaryBuilder(
         val fitnessGoal = if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
             goal.parsedFitnessGoal
         } else {
-            tokenStorage.getUserFitnessGoal()
+            tokenStorage.profile.getFitnessGoal()
         }
-        val fallbackWeight = tokenStorage.getUserWeight().takeIf { it > 0.0 } ?: 72.0
+        val fallbackWeight = tokenStorage.profile.getWeight().takeIf { it > 0.0 } ?: 72.0
 
         return buildForRange(
             weekMondayIso = prevMonday,
@@ -151,9 +151,9 @@ class WeeklySummaryBuilder(
             goal = goal,
             fitnessGoal = fitnessGoal,
             fallbackWeightKg = fallbackWeight,
-            hasConnectedDevice = tokenStorage.hasConnectedDevice(),
-            friendsCount = tokenStorage.getFriendsCount(userId),
-            protectedRestDates = tokenStorage.getRestModeConfig(todayIso).allProtectedDatesUpTo(todayIso)
+            hasConnectedDevice = tokenStorage.deviceSync.hasConnectedDevice(),
+            friendsCount = tokenStorage.social.getFriendsCount(userId),
+            protectedRestDates = tokenStorage.nutrition.getRestModeConfig(todayIso).allProtectedDatesUpTo(todayIso)
         )
     }
 

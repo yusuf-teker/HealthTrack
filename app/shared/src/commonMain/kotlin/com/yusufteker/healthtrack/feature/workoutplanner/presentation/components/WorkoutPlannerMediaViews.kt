@@ -139,24 +139,35 @@ fun EquipmentArtwork(
     shape: Shape = RoundedCornerShape(18.dp)
 ) {
     val language = appLang()
+    val isDark = LocalIsDarkTheme.current
     val accent = Color(equipment.accentHex)
     val remoteUrl = remember(equipment.imagePath, WorkoutMediaConfig.mediaVersion) {
         WorkoutMediaConfig.resolveMediaUrl(equipment.imagePath)
     }
     var imageLoaded by remember(remoteUrl) { mutableStateOf(false) }
 
+    val backdropBrush = if (isDark) {
+        Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF475569).copy(alpha = 0.58f),
+                Color(0xFF1E293B).copy(alpha = 0.92f),
+                Color(0xFF0F172A)
+            )
+        )
+    } else {
+        Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFFFFFF),
+                Color(0xFFF1F5F9),
+                Color(0xFFE2E8F0)
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .clip(shape)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        accent.copy(alpha = 0.24f),
-                        Color(0xFF0E1422),
-                        Color(0xFF070A12)
-                    )
-                )
-            ),
+            .background(backdropBrush),
         contentAlignment = Alignment.Center
     ) {
         if (!imageLoaded) {
@@ -178,10 +189,12 @@ fun EquipmentArtwork(
             AsyncImage(
                 model = remoteUrl,
                 contentDescription = equipment.localizedLabel(language),
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 onSuccess = { imageLoaded = true },
                 onError = { imageLoaded = false },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(4.dp)
             )
         }
     }
@@ -203,6 +216,7 @@ fun ExerciseAnimationBox(
     showPlayPauseControl: Boolean = false,
     showCompactBreathingBar: Boolean = true,
     initiallyPlaying: Boolean = true,
+    onClick: (() -> Unit)? = null,
     onRepCycleUpdate: ((RepBreathState) -> Unit)? = null
 ) {
     val language = appLang()
@@ -262,7 +276,13 @@ fun ExerciseAnimationBox(
                 color = accent.copy(alpha = 0.30f),
                 shape = shape
             )
-            .clickable { isPlaying = !isPlaying }
+            .clickable {
+                if (onClick != null) {
+                    onClick()
+                } else {
+                    isPlaying = !isPlaying
+                }
+            }
     ) {
         val boxW = maxWidth
         val boxH = maxHeight

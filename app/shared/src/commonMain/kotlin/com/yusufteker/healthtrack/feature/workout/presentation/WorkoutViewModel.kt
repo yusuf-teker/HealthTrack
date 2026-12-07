@@ -40,10 +40,15 @@ class WorkoutViewModel(
     private val deviceHealthSyncManager: DeviceHealthSyncManager
 ) : ViewModel() {
 
+    private val profilePrefs = tokenStorage.profile
+    private val reminderPrefs = tokenStorage.reminders
+    private val popupPrefs = tokenStorage.popups
+    private val deviceSyncPrefs = tokenStorage.deviceSync
+
     private val _state = MutableStateFlow(
         WorkoutState(
-            userWeightKg = tokenStorage.getUserWeight().takeIf { it > 0.0 } ?: 75.0,
-            reminderFrequency = tokenStorage.getWorkoutReminderFrequency()
+            userWeightKg = profilePrefs.getWeight().takeIf { it > 0.0 } ?: 75.0,
+            reminderFrequency = reminderPrefs.getWorkoutReminderFrequency()
         )
     )
     val state: StateFlow<WorkoutState> = _state.asStateFlow()
@@ -60,9 +65,9 @@ class WorkoutViewModel(
     init {
         viewModelScope.launch {
             combine(
-                tokenStorage.hasConnectedDeviceFlow,
-                tokenStorage.isHuaweiConnectedFlow,
-                tokenStorage.workoutDeviceTipDismissedFlow
+                deviceSyncPrefs.hasConnectedDeviceFlow,
+                deviceSyncPrefs.isHuaweiConnectedFlow,
+                popupPrefs.workoutDeviceTipDismissedFlow
             ) { dev, hw, dismissed ->
                 !(dev || hw) && !dismissed
             }.collect { showTip ->
@@ -106,7 +111,7 @@ class WorkoutViewModel(
     )
 
     private fun refreshAiQuota() {
-        val hasCustomKey = !tokenStorage.getCustomGeminiApiKey().isNullOrBlank()
+        val hasCustomKey = !profilePrefs.getCustomGeminiApiKey().isNullOrBlank()
         val isGuest = tokenStorage.isGuest()
         _state.update {
             it.copy(
@@ -181,7 +186,7 @@ class WorkoutViewModel(
             }
             is WorkoutIntent.OnDeleteWorkout -> deleteWorkout(intent.id)
             is WorkoutIntent.OnReminderFrequencyChanged -> {
-                tokenStorage.setWorkoutReminderFrequency(intent.frequency)
+                reminderPrefs.setWorkoutReminderFrequency(intent.frequency)
                 _state.update { it.copy(reminderFrequency = intent.frequency, isReminderDialogOpen = false) }
                 val lang = LocalizationManager.currentLanguage
                 val msg = if (intent.frequency == com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency.OFF) {
@@ -197,7 +202,7 @@ class WorkoutViewModel(
             }
             is WorkoutIntent.OnSetReminderDialogOpen -> _state.update { it.copy(isReminderDialogOpen = intent.isOpen) }
             is WorkoutIntent.OnDismissWatchConnectTip -> {
-                tokenStorage.setWorkoutDeviceTipDismissed(true)
+                popupPrefs.setWorkoutDeviceTipDismissed(true)
                 _state.update { it.copy(showWatchConnectTip = false) }
             }
             is WorkoutIntent.OnQuickLogProgramDayClicked -> quickLogProgramDay()
@@ -270,7 +275,7 @@ class WorkoutViewModel(
                 if (latest != null) {
                     _state.update { it.copy(userWeightKg = latest.weightKg) }
                 } else {
-                    val fallback = tokenStorage.getUserWeight()
+                    val fallback = profilePrefs.getWeight()
                     if (fallback > 0.0) {
                         _state.update { it.copy(userWeightKg = fallback) }
                     }
@@ -595,22 +600,22 @@ class WorkoutViewModel(
     }
 
     private fun syncHuaweiSilentlyIfConnected() {
-        if (!tokenStorage.isAuthenticated() || !tokenStorage.isAutoDeviceSyncEnabled() || !tokenStorage.isHuaweiConnected()) {
+        if (!tokenStorage.isAuthenticated() || !deviceSyncPrefs.isAutoDeviceSyncEnabled() || !deviceSyncPrefs.isHuaweiConnected()) {
             return
         }
         val now = currentTime()
-        if (now - tokenStorage.getLastHuaweiSyncMs() < 5 * 60 * 1000L) {
+        if (now - deviceSyncPrefs.getLastHuaweiSyncMs() < 5 * 60 * 1000L) {
             return
         }
         viewModelScope.launch {
             apiClient.syncHuaweiHealth(days = 7).onSuccess { dto ->
-                tokenStorage.setHuaweiConnected(dto.connected)
+                deviceSyncPrefs.setHuaweiConnected(dto.connected)
                 if (dto.connected && !dto.needsReauth) {
                     deviceHealthSyncManager.mergeSnapshot(
                         dto.toDeviceHealthSnapshot(),
                         syncToCloud = true
                     )
-                    tokenStorage.setLastHuaweiSyncMs(currentTime())
+                    deviceSyncPrefs.setLastHuaweiSyncMs(currentTime())
                 }
             }
         }

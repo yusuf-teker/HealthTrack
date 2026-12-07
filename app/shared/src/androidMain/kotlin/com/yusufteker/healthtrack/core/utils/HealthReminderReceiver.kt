@@ -304,9 +304,12 @@ class HealthReminderReceiver : BroadcastReceiver() {
                 return decision.allowed
             }
 
+            val reminderPrefs = tokenStorage.reminders
+            val profilePrefs = tokenStorage.profile
+
             when (intent?.action) {
                 HealthReminderNotifications.ACTION_WORKOUT_REMINDER -> {
-                    val freq = tokenStorage.getWorkoutReminderFrequency()
+                    val freq = reminderPrefs.getWorkoutReminderFrequency()
                     if (freq == WorkoutReminderFrequency.OFF) return
                     if (!isAllowedByAntiSpam(HealthReminderType.WORKOUT, "WORKOUT")) return
 
@@ -334,8 +337,8 @@ class HealthReminderReceiver : BroadcastReceiver() {
                         todayIso = todayIso,
                         hasWorkoutToday = hasWorkoutToday,
                         yesterdayCaloriesBurned = yesterdayCalories,
-                        lastNotificationDate = tokenStorage.getLastWorkoutReminderDate(),
-                        ignoredConsecutiveDays = tokenStorage.getIgnoredWorkoutNotificationCount(),
+                        lastNotificationDate = reminderPrefs.getLastWorkoutReminderDate(),
+                        ignoredConsecutiveDays = reminderPrefs.getIgnoredWorkoutNotificationCount(),
                         dayOfWeek = isoDayOfWeek
                     )
                     if (!shouldSend) return
@@ -354,7 +357,7 @@ class HealthReminderReceiver : BroadcastReceiver() {
                 }
 
                 HealthReminderNotifications.ACTION_WEIGHT_REMINDER -> {
-                    val freq = tokenStorage.getWeightReminderFrequency()
+                    val freq = reminderPrefs.getWeightReminderFrequency()
                     if (freq == WeightReminderFrequency.OFF) return
                     if (!isAllowedByAntiSpam(HealthReminderType.WEIGHT, "WEIGHT")) return
 
@@ -364,7 +367,7 @@ class HealthReminderReceiver : BroadcastReceiver() {
                         frequency = freq,
                         todayIso = todayIso,
                         latestWeightDate = latestWeight?.date,
-                        lastNotificationDate = tokenStorage.getLastWeightReminderDate()
+                        lastNotificationDate = reminderPrefs.getLastWeightReminderDate()
                     )
                     if (!shouldSend) return
 
@@ -415,8 +418,8 @@ class HealthReminderReceiver : BroadcastReceiver() {
                 }
 
                 HealthReminderNotifications.ACTION_WEEKLY_REPORT_REMINDER -> {
-                    if (!tokenStorage.isAutoWeeklyWhatsAppEnabled()) return
-                    if (tokenStorage.getLastWeeklyReportReminderDate() == todayIso) return
+                    if (!profilePrefs.isAutoWeeklyWhatsAppEnabled()) return
+                    if (reminderPrefs.getLastWeeklyReportReminderDate() == todayIso) return
                     if (!isAllowedByAntiSpam(null, "WEEKLY_REPORT")) return
 
                     HealthReminderNotifications.ensureNotificationChannels(context)
@@ -488,25 +491,28 @@ class BootCompletedReceiver : BroadcastReceiver() {
             val tokenStorage = TokenStorage(settings)
             if (!tokenStorage.hasActiveSession()) return
 
-            if (tokenStorage.getWorkoutReminderFrequency() != WorkoutReminderFrequency.OFF) {
+            val reminderPrefs = tokenStorage.reminders
+            val profilePrefs = tokenStorage.profile
+
+            if (reminderPrefs.getWorkoutReminderFrequency() != WorkoutReminderFrequency.OFF) {
                 scheduleDailyBroadcastAlarm(
                     context = context,
-                    hour = tokenStorage.getWorkoutReminderHour(),
-                    minute = tokenStorage.getWorkoutReminderMinute(),
+                    hour = reminderPrefs.getWorkoutReminderHour(),
+                    minute = reminderPrefs.getWorkoutReminderMinute(),
                     action = HealthReminderNotifications.ACTION_WORKOUT_REMINDER,
                     requestCode = HealthReminderNotifications.WORKOUT_ALARM_REQUEST_CODE
                 )
             }
-            if (tokenStorage.getWeightReminderFrequency() != WeightReminderFrequency.OFF) {
+            if (reminderPrefs.getWeightReminderFrequency() != WeightReminderFrequency.OFF) {
                 scheduleDailyBroadcastAlarm(
                     context = context,
-                    hour = tokenStorage.getWeightReminderHour(),
-                    minute = tokenStorage.getWeightReminderMinute(),
+                    hour = reminderPrefs.getWeightReminderHour(),
+                    minute = reminderPrefs.getWeightReminderMinute(),
                     action = HealthReminderNotifications.ACTION_WEIGHT_REMINDER,
                     requestCode = HealthReminderNotifications.WEIGHT_ALARM_REQUEST_CODE
                 )
             }
-            if (tokenStorage.isFoodReminderEnabled()) {
+            if (reminderPrefs.isFoodReminderEnabled()) {
                 scheduleDailyBroadcastAlarm(
                     context = context,
                     hour = 13,
@@ -515,7 +521,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
                     requestCode = HealthReminderNotifications.FOOD_ALARM_REQUEST_CODE
                 )
             }
-            if (tokenStorage.isAutoWeeklyWhatsAppEnabled()) {
+            if (profilePrefs.isAutoWeeklyWhatsAppEnabled()) {
                 val calendar = Calendar.getInstance().apply {
                     set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
                     set(Calendar.HOUR_OF_DAY, 21)

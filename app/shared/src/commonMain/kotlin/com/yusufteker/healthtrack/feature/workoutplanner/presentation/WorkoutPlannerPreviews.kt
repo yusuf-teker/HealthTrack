@@ -8,6 +8,7 @@ import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
+import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
 import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
 import com.yusufteker.healthtrack.core.model.WorkoutProgram
@@ -122,6 +123,54 @@ fun WorkoutPlannerDashboardLightPreview() {
                 activeProgram = previewSampleProgram,
                 selectedWeekNumber = 1,
                 selectedDayIndex = 2
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerGeneratingDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.GENERATING,
+                generatingCompletedSteps = 3,
+                fitnessGoal = FitnessGoal.BODY_RECOMP,
+                userBiometrics = UserBiometrics(
+                    weightKg = 84.0,
+                    heightCm = 179.0,
+                    age = 32,
+                    gender = "MALE",
+                    bodyFatPercent = 21.5,
+                    musclePercent = 41.0
+                )
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerGeneratingLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.GENERATING,
+                generatingCompletedSteps = 4,
+                fitnessGoal = FitnessGoal.BODY_RECOMP,
+                userBiometrics = UserBiometrics(
+                    weightKg = 68.0,
+                    heightCm = 166.0,
+                    age = 48,
+                    gender = "FEMALE",
+                    bodyFatPercent = 29.0,
+                    musclePercent = 31.0
+                )
             ),
             onIntent = {}
         )

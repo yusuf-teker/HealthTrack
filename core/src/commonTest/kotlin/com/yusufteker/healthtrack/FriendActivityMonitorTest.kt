@@ -44,17 +44,17 @@ class FriendActivityMonitorTest {
             type = FriendActivityType.MEAL
         )
 
-        storage.enqueuePendingFriendNotification(first)
-        storage.enqueuePendingFriendNotification(duplicate)
-        storage.enqueuePendingFriendNotification(second)
+        storage.social.enqueuePendingFriendNotification(first)
+        storage.social.enqueuePendingFriendNotification(duplicate)
+        storage.social.enqueuePendingFriendNotification(second)
 
-        val pending = storage.getPendingFriendNotifications()
+        val pending = storage.social.getPendingFriendNotifications()
         assertEquals(2, pending.size)
         assertEquals(listOf("push_1", "push_2"), pending.map { it.id })
         assertEquals("Ayşe spor yaptı", pending.first().titleTr)
 
-        storage.clearPendingFriendNotifications()
-        assertTrue(storage.getPendingFriendNotifications().isEmpty())
+        storage.social.clearPendingFriendNotifications()
+        assertTrue(storage.social.getPendingFriendNotifications().isEmpty())
     }
 
     @Test
@@ -180,14 +180,14 @@ class FriendActivityMonitorTest {
         val storage = TokenStorage(MapSettings())
         storage.saveSession(10, "Test", "test", "token", "refresh")
 
-        assertTrue(storage.isFriendWorkoutTrackingEnabled(99))
-        storage.setFriendWorkoutTrackingEnabled(99, enabled = false)
-        kotlin.test.assertFalse(storage.isFriendWorkoutTrackingEnabled(99))
-        assertEquals(setOf(99), storage.getMutedWorkoutFriendIds())
+        assertTrue(storage.social.isFriendWorkoutTrackingEnabled(99))
+        storage.social.setFriendWorkoutTrackingEnabled(99, enabled = false)
+        kotlin.test.assertFalse(storage.social.isFriendWorkoutTrackingEnabled(99))
+        assertEquals(setOf(99), storage.social.getMutedWorkoutFriendIds())
 
-        storage.setFriendWorkoutTrackingEnabled(99, enabled = true)
-        assertTrue(storage.isFriendWorkoutTrackingEnabled(99))
-        assertTrue(storage.getMutedWorkoutFriendIds().isEmpty())
+        storage.social.setFriendWorkoutTrackingEnabled(99, enabled = true)
+        assertTrue(storage.social.isFriendWorkoutTrackingEnabled(99))
+        assertTrue(storage.social.getMutedWorkoutFriendIds().isEmpty())
     }
 
     @Test
@@ -215,13 +215,13 @@ class FriendActivityMonitorTest {
     @Test
     fun tokenStoragePersistsAndClearsUnreadNotificationBadge() {
         val storage = TokenStorage(MapSettings())
-        assertFalse(storage.getHasUnreadNotificationBadge())
+        assertFalse(storage.social.getHasUnreadNotificationBadge())
 
-        storage.setHasUnreadNotificationBadge(true)
-        assertTrue(storage.getHasUnreadNotificationBadge())
+        storage.social.setHasUnreadNotificationBadge(true)
+        assertTrue(storage.social.getHasUnreadNotificationBadge())
 
-        storage.setHasUnreadNotificationBadge(false)
-        assertFalse(storage.getHasUnreadNotificationBadge())
+        storage.social.setHasUnreadNotificationBadge(false)
+        assertFalse(storage.social.getHasUnreadNotificationBadge())
     }
 
     @Test
@@ -229,7 +229,7 @@ class FriendActivityMonitorTest {
         val settings = MapSettings()
         val storage = TokenStorage(settings)
         storage.saveSession(10, "Test", "test", "token", "refresh")
-        storage.setHasUnreadNotificationBadge(true)
+        storage.social.setHasUnreadNotificationBadge(true)
         val apiClient = HealthApiClient(storage, baseUrl = "http://127.0.0.1:0")
 
         // Initializes from persisted flag
@@ -240,7 +240,7 @@ class FriendActivityMonitorTest {
         initialMonitor.updatePendingFollowRequestsCount(2)
         initialMonitor.markNotificationsAsRead()
         assertFalse(initialMonitor.hasUnreadNotifications.value)
-        assertFalse(storage.getHasUnreadNotificationBadge())
+        assertFalse(storage.social.getHasUnreadNotificationBadge())
         assertEquals(2, initialMonitor.pendingFollowRequestsCount.value)
 
         // clearAll clears both unread state (memory & storage) and pendingFollowRequestsCount
@@ -248,7 +248,7 @@ class FriendActivityMonitorTest {
         assertTrue(initialMonitor.hasUnreadNotifications.value)
         initialMonitor.clearAll()
         assertFalse(initialMonitor.hasUnreadNotifications.value)
-        assertFalse(storage.getHasUnreadNotificationBadge())
+        assertFalse(storage.social.getHasUnreadNotificationBadge())
         assertEquals(0, initialMonitor.pendingFollowRequestsCount.value)
 
         // enqueueForImmediateDisplay sets unread badge
@@ -264,11 +264,11 @@ class FriendActivityMonitorTest {
         )
         initialMonitor.enqueueForImmediateDisplay(workoutEvent)
         assertTrue(initialMonitor.hasUnreadNotifications.value)
-        assertTrue(storage.getHasUnreadNotificationBadge())
+        assertTrue(storage.social.getHasUnreadNotificationBadge())
         initialMonitor.clearAll()
 
         // flushPendingPushes sets unread badge and pendingFollowRequestsCount for FOLLOW_REQUEST
-        storage.enqueuePendingFriendNotification(
+        storage.social.enqueuePendingFriendNotification(
             FriendNotificationEvent(
                 id = "ev_req_flush",
                 actorUserId = 21,
@@ -287,7 +287,7 @@ class FriendActivityMonitorTest {
         initialMonitor.clearAll()
 
         // Live push bus: ignores MEAL & muted WORKOUT, marks unread for WORKOUT / GENERAL / FOLLOW_REQUEST
-        storage.setFriendWorkoutTrackingEnabled(30, enabled = false)
+        storage.social.setFriendWorkoutTrackingEnabled(30, enabled = false)
         val collectorJob = launch(start = CoroutineStart.UNDISPATCHED) {
             initialMonitor.observeLivePushBus()
         }
@@ -333,7 +333,7 @@ class FriendActivityMonitorTest {
         )
         testScheduler.advanceUntilIdle()
         assertTrue(initialMonitor.hasUnreadNotifications.value)
-        assertTrue(storage.getHasUnreadNotificationBadge())
+        assertTrue(storage.social.getHasUnreadNotificationBadge())
 
         initialMonitor.markNotificationsAsRead()
         FriendNotificationBus.emitLive(

@@ -7,6 +7,7 @@ import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
+import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
 import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
 import com.yusufteker.healthtrack.core.model.WorkoutPlannerPreferences
@@ -17,6 +18,7 @@ import com.yusufteker.healthtrack.core.utils.getTodayIso
 
 enum class WorkoutPlannerMode {
     WIZARD,
+    GENERATING,
     DASHBOARD
 }
 
@@ -34,6 +36,8 @@ data class WorkoutPlannerState(
 
     // User telemetry from HealthDatabase
     val userWeightKg: Double = 75.0,
+    val userBiometrics: UserBiometrics = UserBiometrics(),
+    val generatingCompletedSteps: Int = 0,
     val todayIso: String = getTodayIso(),
 
     // Wizard Step 1: Program Format & Goal
@@ -48,7 +52,9 @@ data class WorkoutPlannerState(
 
     // Wizard Step 2 & 3: Environment & Equipment Inventory + Muscle Filter
     val inventory: EquipmentInventory = EquipmentInventory(),
+    val activeEquipmentTab: TrainingEnvironment = TrainingEnvironment.HOME,
     val equipmentMuscleFilter: MuscleCategory? = null,
+    val showOnlyFavoriteEquipment: Boolean = false,
     val newHomeWeightInput: String = "",
 
     // Active Program & Dashboard Navigation
@@ -56,6 +62,13 @@ data class WorkoutPlannerState(
     val selectedWeekNumber: Int = 1,
     val selectedDayIndex: Int = 0,
     val lastWeightsKg: Map<String, Double> = emptyMap(),
+    val favoriteEquipment: Set<WorkoutEquipment> = emptySet(),
+    val equipmentWeightsKg: Map<String, Double> = emptyMap(),
+
+    // Live Workout Session ("Antrenmana Başla") & Per-Row Logging
+    val isWorkoutSessionActive: Boolean = false,
+    val completedExerciseIds: Set<String> = emptySet(),
+    val loggedExerciseIdsToday: Set<String> = emptySet(),
 
     // Interactive Sheets / Modals on Dashboard
     val detailExerciseId: String? = null,
@@ -64,7 +77,8 @@ data class WorkoutPlannerState(
     val isAddExerciseSheetOpen: Boolean = false,
     val catalogMuscleFilter: MuscleCategory? = null,
     val catalogSearchQuery: String = "",
-    val catalogOnlyCompatible: Boolean = true
+    val catalogOnlyCompatible: Boolean = true,
+    val catalogOnlyFavorites: Boolean = false
 ) {
     val currentWeek
         get() = activeProgram?.weekFor(selectedWeekNumber)
@@ -84,7 +98,7 @@ data class WorkoutPlannerState(
             } else {
                 inventory.environment to inventory.combinedEquipment()
             }
-            return if (catalogOnlyCompatible) {
+            val baseList = if (catalogOnlyCompatible) {
                 ExerciseCatalog.compatibleWith(
                     availableEquipment = dayGear,
                     environment = dayEnv,
@@ -99,6 +113,12 @@ data class WorkoutPlannerState(
                         (q.isEmpty() || def.nameTr.lowercase().contains(q) ||
                             def.nameEn.lowercase().contains(q))
                 }
+            }
+            return if (catalogOnlyFavorites) {
+                if (favoriteEquipment.isEmpty()) emptyList()
+                else baseList.filter { def -> def.requiredEquipment.any { it in favoriteEquipment } }
+            } else {
+                baseList
             }
         }
 }
@@ -124,8 +144,11 @@ sealed interface WorkoutPlannerIntent {
     data class OnToggleHybridDayEnvironment(val dayIndex: Int) : WorkoutPlannerIntent
 
     // Wizard Step 3: Equipment & Home Weights
+    data class OnSelectEquipmentTab(val tab: TrainingEnvironment) : WorkoutPlannerIntent
     data class OnEquipmentMuscleFilterSelected(val muscle: MuscleCategory?) : WorkoutPlannerIntent
+    data class OnSetEquipmentFavoriteFilter(val onlyFavorites: Boolean) : WorkoutPlannerIntent
     data class OnToggleEquipment(val equipment: WorkoutEquipment) : WorkoutPlannerIntent
+    data class OnToggleFavoriteEquipment(val equipment: WorkoutEquipment) : WorkoutPlannerIntent
     data class OnApplyEquipmentPreset(val preset: Set<WorkoutEquipment>) : WorkoutPlannerIntent
     data class OnToggleHomeDumbbellWeight(val weightKg: Double) : WorkoutPlannerIntent
     data class OnNewHomeWeightInputChanged(val input: String) : WorkoutPlannerIntent
@@ -139,6 +162,11 @@ sealed interface WorkoutPlannerIntent {
     data class OnSelectDay(val dayIndex: Int) : WorkoutPlannerIntent
     data class OnToggleDayRest(val dayIndex: Int) : WorkoutPlannerIntent
     data object OnQuickLogSelectedDay : WorkoutPlannerIntent
+    data object OnStartWorkoutSession : WorkoutPlannerIntent
+    data object OnCancelWorkoutSession : WorkoutPlannerIntent
+    data class OnToggleExerciseCompleted(val plannedExerciseId: String) : WorkoutPlannerIntent
+    data object OnFinishAndLogWorkoutSession : WorkoutPlannerIntent
+    data class OnLogSingleExercise(val plannedExerciseId: String) : WorkoutPlannerIntent
 
     // Exercise Manipulation
     data class OnOpenExerciseDetail(val exerciseId: String?) : WorkoutPlannerIntent
@@ -159,6 +187,7 @@ sealed interface WorkoutPlannerIntent {
     data class OnCatalogMuscleFilterSelected(val muscle: MuscleCategory?) : WorkoutPlannerIntent
     data class OnCatalogSearchQueryChanged(val query: String) : WorkoutPlannerIntent
     data class OnCatalogOnlyCompatibleChanged(val onlyCompatible: Boolean) : WorkoutPlannerIntent
+    data class OnCatalogOnlyFavoritesChanged(val onlyFavorites: Boolean) : WorkoutPlannerIntent
     data class OnAddExerciseToSelectedDay(val exerciseId: String) : WorkoutPlannerIntent
 }
 

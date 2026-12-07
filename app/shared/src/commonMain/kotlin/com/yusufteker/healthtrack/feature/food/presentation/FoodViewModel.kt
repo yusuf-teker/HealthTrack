@@ -42,11 +42,16 @@ class FoodViewModel(
     private val dailyMealPlanEngine: DailyMealPlanEngine
 ) : ViewModel() {
 
+    private val profilePrefs = tokenStorage.profile
+    private val popupPrefs = tokenStorage.popups
+    private val deviceSyncPrefs = tokenStorage.deviceSync
+    private val nutritionPrefs = tokenStorage.nutrition
+
     private val _state = MutableStateFlow(
         FoodState(
-            fitnessGoal = tokenStorage.getUserFitnessGoal(),
-            isDailyMealSuggestionBannerVisible = tokenStorage.getDailyMealPlanDismissedDate() != getTodayIso(),
-            restModeConfig = tokenStorage.getRestModeConfig()
+            fitnessGoal = profilePrefs.getFitnessGoal(),
+            isDailyMealSuggestionBannerVisible = popupPrefs.getDailyMealPlanDismissedDate() != getTodayIso(),
+            restModeConfig = nutritionPrefs.getRestModeConfig()
         )
     )
     val state: StateFlow<FoodState> = _state.asStateFlow()
@@ -69,7 +74,7 @@ class FoodViewModel(
     private var cachedWeights: List<WeightEntry> = emptyList()
     private var cachedAllFoodLogs: List<FoodLog> = emptyList()
     private var cachedRecent3DaysFoodNames: Set<String> = emptySet()
-    private var cachedSleepRecords: List<DeviceSleepRecord> = tokenStorage.getSleepRecords()
+    private var cachedSleepRecords: List<DeviceSleepRecord> = deviceSyncPrefs.getSleepRecords()
     private var cachedYesterdayBurnedCalories: Int = 0
 
     private fun recomputeBioTelemetry(current: FoodState): FoodState {
@@ -166,7 +171,7 @@ class FoodViewModel(
     )
 
     private fun resolveDayWeightAndProtein(date: String): DayWeightInfo {
-        val fitnessGoal = tokenStorage.getUserFitnessGoal()
+        val fitnessGoal = profilePrefs.getFitnessGoal()
         val exactEntry = cachedWeights.firstOrNull { it.date == date }
         if (exactEntry != null) {
             val targetProtein = calculateProteinTarget(exactEntry.weightKg, fitnessGoal)
@@ -200,7 +205,7 @@ class FoodViewModel(
             )
         }
 
-        val profileWeight = tokenStorage.getUserWeight().takeIf { it > 0.0 }
+        val profileWeight = profilePrefs.getWeight().takeIf { it > 0.0 }
         val effectiveWeight = profileWeight ?: 70.0
         val targetProtein = calculateProteinTarget(effectiveWeight, fitnessGoal)
         return DayWeightInfo(
@@ -238,8 +243,8 @@ class FoodViewModel(
                             it.copy(
                                 isGuest = session.isGuest,
                                 aiQuota = if (session.isGuest) null else it.aiQuota,
-                                excludedIngredients = tokenStorage.getExcludedFoodIngredients(session.userId),
-                                favoriteIngredients = tokenStorage.getFavoriteFoodIngredients(session.userId)
+                                excludedIngredients = nutritionPrefs.getExcludedFoodIngredients(session.userId),
+                                favoriteIngredients = nutritionPrefs.getFavoriteFoodIngredients(session.userId)
                             )
                         }
                         cachedWeights = database.getWeights(session.userId)
@@ -256,18 +261,18 @@ class FoodViewModel(
                 }
         }
         viewModelScope.launch {
-            tokenStorage.sleepRecordsFlow.collect { records ->
+            deviceSyncPrefs.sleepRecordsFlow.collect { records ->
                 cachedSleepRecords = records
                 _state.update { recomputeBioTelemetry(it) }
             }
         }
         viewModelScope.launch {
-            tokenStorage.restModeFlow.collect { restConfig ->
+            nutritionPrefs.restModeFlow.collect { restConfig ->
                 _state.update { it.copy(restModeConfig = restConfig) }
             }
         }
         viewModelScope.launch {
-            tokenStorage.excludedFoodIngredientsFlow.collect { excluded ->
+            nutritionPrefs.excludedFoodIngredientsFlow.collect { excluded ->
                 if (_state.value.excludedIngredients != excluded) {
                     _state.update { it.copy(excludedIngredients = excluded) }
                     updateSmartMealsAndSynergy()
@@ -275,7 +280,7 @@ class FoodViewModel(
             }
         }
         viewModelScope.launch {
-            tokenStorage.favoriteFoodIngredientsFlow.collect { favorites ->
+            nutritionPrefs.favoriteFoodIngredientsFlow.collect { favorites ->
                 if (_state.value.favoriteIngredients != favorites) {
                     _state.update { it.copy(favoriteIngredients = favorites) }
                     updateSmartMealsAndSynergy()
@@ -302,7 +307,7 @@ class FoodViewModel(
     )
 
     private fun refreshAiQuota() {
-        val hasCustomKey = !tokenStorage.getCustomGeminiApiKey().isNullOrBlank()
+        val hasCustomKey = !profilePrefs.getCustomGeminiApiKey().isNullOrBlank()
         val isGuest = tokenStorage.isGuest()
         _state.update {
             it.copy(
@@ -323,10 +328,10 @@ class FoodViewModel(
         when (intent) {
             is FoodIntent.OnDateChanged -> {
                 val dayWeightInfo = resolveDayWeightAndProtein(intent.newDate)
-                val fitnessGoal = tokenStorage.getUserFitnessGoal()
+                val fitnessGoal = profilePrefs.getFitnessGoal()
                 val today = getTodayIso()
                 val isToday = intent.newDate == today
-                val isBannerVisible = isToday && tokenStorage.getDailyMealPlanDismissedDate() != today
+                val isBannerVisible = isToday && popupPrefs.getDailyMealPlanDismissedDate() != today
                 recomputeRecent3DaysFoodNames(intent.newDate)
                 val yesterdayItems = resolveYesterdayItemsFor(intent.newDate)
                 val yesterdayBySlot = computeYesterdayItemsBySlot(yesterdayItems)
@@ -405,16 +410,16 @@ class FoodViewModel(
                 } else if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
                     goal.parsedFitnessGoal
                 } else {
-                    tokenStorage.getUserFitnessGoal()
+                    profilePrefs.getFitnessGoal()
                 }
                 _state.update {
                     it.copy(
                         isEditGoalsDialogOpen = true,
                         fitnessGoal = currentFitnessGoal,
                         nutritionGoal = goal.copy(
-                            heightCm = goal.heightCm ?: tokenStorage.getUserHeight().takeIf { h -> h > 0.0 },
-                            age = goal.age ?: tokenStorage.getUserAge().takeIf { a -> a > 0 },
-                            gender = goal.gender ?: tokenStorage.getUserGender().takeIf { g -> g.isNotBlank() }
+                            heightCm = goal.heightCm ?: profilePrefs.getHeight().takeIf { h -> h > 0.0 },
+                            age = goal.age ?: profilePrefs.getAge().takeIf { a -> a > 0 },
+                            gender = goal.gender ?: profilePrefs.getGender().takeIf { g -> g.isNotBlank() }
                         )
                     )
                 }
@@ -557,7 +562,7 @@ class FoodViewModel(
             // ── Günün Öğün Önerisi (Daily AI Meal Plan) ──
             is FoodIntent.OnOpenDailyMealPlan -> {
                 val today = getTodayIso()
-                tokenStorage.setDailyMealPlanDismissedDate(today)
+                popupPrefs.setDailyMealPlanDismissedDate(today)
                 _state.update { it.copy(isDailyMealSuggestionBannerVisible = false, isDailyMealPlanSheetOpen = true) }
                 if (_state.value.dailyMealPlan == null || _state.value.dailyMealPlan?.dateIso != _state.value.selectedDate) {
                     generateDailyMealPlan(force = false)
@@ -566,7 +571,7 @@ class FoodViewModel(
             is FoodIntent.OnCloseDailyMealPlanSheet -> _state.update { it.copy(isDailyMealPlanSheetOpen = false) }
             is FoodIntent.OnDismissDailyMealPlanBanner -> {
                 val today = getTodayIso()
-                tokenStorage.setDailyMealPlanDismissedDate(today)
+                popupPrefs.setDailyMealPlanDismissedDate(today)
                 _state.update { it.copy(isDailyMealSuggestionBannerVisible = false) }
             }
             is FoodIntent.OnRegenerateDailyMealPlan -> generateDailyMealPlan(force = true)
@@ -578,7 +583,7 @@ class FoodViewModel(
             is FoodIntent.OnCloseRestModeSheet -> _state.update { it.copy(isRestModeSheetOpen = false) }
             is FoodIntent.OnActivateRestMode -> {
                 val today = getTodayIso()
-                val current = tokenStorage.getRestModeConfig(today)
+                val current = nutritionPrefs.getRestModeConfig(today)
                 val endIso = intent.durationDays?.let { days ->
                     shiftDateIso(today, (days - 1).coerceAtLeast(0))
                 }
@@ -590,11 +595,11 @@ class FoodViewModel(
                     muteReminders = intent.muteReminders,
                     historicalProtectedDates = current.historicalProtectedDates
                 )
-                tokenStorage.saveRestModeConfig(newConfig)
+                nutritionPrefs.saveRestModeConfig(newConfig)
                 _state.update { it.copy(restModeConfig = newConfig, isRestModeSheetOpen = false) }
             }
             is FoodIntent.OnDisableRestMode -> {
-                val disabled = tokenStorage.disableRestMode()
+                val disabled = nutritionPrefs.disableRestMode()
                 _state.update {
                     it.copy(
                         restModeConfig = disabled,
@@ -639,7 +644,7 @@ class FoodViewModel(
                 val dayWeightInfo = resolveDayWeightAndProtein(currentDate)
                 val effectiveWeight = dayWeightInfo.weightKg ?: 70.0
                 val goal = _state.value.nutritionGoal
-                val fitnessGoal = tokenStorage.getUserFitnessGoal()
+                val fitnessGoal = profilePrefs.getFitnessGoal()
 
                 val lang = LocalizationManager.currentLanguage
                 val plan = dailyMealPlanEngine.generateDailyPlan(
@@ -735,7 +740,7 @@ class FoodViewModel(
         allFoodsObservationJob?.cancel()
         allFoodsObservationJob = viewModelScope.launch {
             database.observeAllFoods(userId).collect { allLogs ->
-                val hiddenNames = tokenStorage.getHiddenFrequentFoodNames(userId)
+                val hiddenNames = nutritionPrefs.getHiddenFrequentFoodNames(userId)
                 // Order logs most-recently-logged first so repeated/recent foods always bubble to index 0
                 val sortedLogs = allLogs.sortedWith(
                     compareByDescending<FoodLog> { it.date }
@@ -793,7 +798,7 @@ class FoodViewModel(
         val userId = tokenStorage.getUserId()
         if (userId == 0) return
         val normalized = foodName.trim().lowercase()
-        tokenStorage.hideFrequentFoodName(userId, normalized)
+        nutritionPrefs.hideFrequentFoodName(userId, normalized)
         _state.update { current ->
             current.copy(
                 frequentFoods = current.frequentFoods.filterNot {
@@ -999,7 +1004,7 @@ class FoodViewModel(
                     val items = mergeDuplicateFoodItems(rawItems)
                     val totalCals = items.sumOf { it.calories }
                     val dayWeightInfo = resolveDayWeightAndProtein(date)
-                    val fitnessGoal = tokenStorage.getUserFitnessGoal()
+                    val fitnessGoal = profilePrefs.getFitnessGoal()
                     val routine = computeRoutineSuggestion(
                         selectedDate = date,
                         activeSlot = current.selectedMealSlot,
@@ -1036,10 +1041,10 @@ class FoodViewModel(
                 } else if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
                     goal.parsedFitnessGoal
                 } else {
-                    tokenStorage.getUserFitnessGoal()
+                    profilePrefs.getFitnessGoal()
                 }
-                if (tokenStorage.getUserFitnessGoal() != fitnessGoal) {
-                    tokenStorage.setUserFitnessGoal(fitnessGoal)
+                if (profilePrefs.getFitnessGoal() != fitnessGoal) {
+                    profilePrefs.setFitnessGoal(fitnessGoal)
                 }
                 _state.update { current ->
                     val dayWeightInfo = resolveDayWeightAndProtein(current.selectedDate)
@@ -1065,7 +1070,7 @@ class FoodViewModel(
             database.observeWeights(userId).collect { entries ->
                 cachedWeights = entries
                 val sorted = entries.sortedBy { it.date }
-                val profileWeight = tokenStorage.getUserWeight().takeIf { it > 0.0 }
+                val profileWeight = profilePrefs.getWeight().takeIf { it > 0.0 }
                 val latest = sorted.lastOrNull()?.weightKg ?: profileWeight
                 val recentEntries = sorted.takeLast(7)
                 val diff = if (recentEntries.size >= 2) {
@@ -1081,7 +1086,7 @@ class FoodViewModel(
 
                 _state.update { current ->
                     val dayWeightInfo = resolveDayWeightAndProtein(current.selectedDate)
-                    val fitnessGoal = tokenStorage.getUserFitnessGoal()
+                    val fitnessGoal = profilePrefs.getFitnessGoal()
                     recomputeBioTelemetry(
                         current.copy(
                             latestWeightKg = latest,
@@ -1838,13 +1843,13 @@ class FoodViewModel(
             val updated = goal.copy(
                 userId = userId,
                 fitnessGoal = fitnessGoal.id,
-                heightCm = goal.heightCm ?: tokenStorage.getUserHeight().takeIf { it > 0.0 },
-                age = goal.age ?: tokenStorage.getUserAge().takeIf { it > 0 },
-                gender = goal.gender ?: tokenStorage.getUserGender().takeIf { it.isNotBlank() },
+                heightCm = goal.heightCm ?: profilePrefs.getHeight().takeIf { it > 0.0 },
+                age = goal.age ?: profilePrefs.getAge().takeIf { it > 0 },
+                gender = goal.gender ?: profilePrefs.getGender().takeIf { it.isNotBlank() },
                 updatedAt = now,
                 syncStatus = SyncStatus.PENDING
             )
-            tokenStorage.setUserFitnessGoal(fitnessGoal)
+            profilePrefs.setFitnessGoal(fitnessGoal)
             database.upsertNutritionGoal(updated)
 
             val dayWeightInfo = resolveDayWeightAndProtein(_state.value.selectedDate)
@@ -2037,8 +2042,8 @@ class FoodViewModel(
             }
 
             if (userId != 0) {
-                tokenStorage.setExcludedFoodIngredients(newExcluded, userId)
-                tokenStorage.setFavoriteFoodIngredients(newFavorites, userId)
+                nutritionPrefs.setExcludedFoodIngredients(newExcluded, userId)
+                nutritionPrefs.setFavoriteFoodIngredients(newFavorites, userId)
             }
 
             current.copy(
@@ -2070,8 +2075,8 @@ class FoodViewModel(
             }
 
             if (userId != 0) {
-                tokenStorage.setFavoriteFoodIngredients(newFavorites, userId)
-                tokenStorage.setExcludedFoodIngredients(newExcluded, userId)
+                nutritionPrefs.setFavoriteFoodIngredients(newFavorites, userId)
+                nutritionPrefs.setExcludedFoodIngredients(newExcluded, userId)
             }
 
             current.copy(

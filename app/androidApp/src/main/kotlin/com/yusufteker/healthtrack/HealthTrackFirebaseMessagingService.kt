@@ -87,12 +87,12 @@ class HealthTrackFirebaseMessagingService : FirebaseMessagingService() {
 
             val storage = TokenStorage(com.russhwolf.settings.SharedPreferencesSettings(prefs))
             if (typeRaw != null && typeRaw.equals("WORKOUT", ignoreCase = true) && actorUserId > 0) {
-                if (!storage.isFriendWorkoutTrackingEnabled(actorUserId)) {
+                if (!storage.social.isFriendWorkoutTrackingEnabled(actorUserId)) {
                     Napier.d("Workout notification dropped for muted friend $actorUserId", tag = "FCM")
                     return
                 }
             }
-            storage.setHasUnreadNotificationBadge(true)
+            storage.social.setHasUnreadNotificationBadge(true)
 
             val isFriendActivity = typeRaw != null && (
                 typeRaw.equals("WORKOUT", ignoreCase = true) ||
@@ -121,7 +121,7 @@ class HealthTrackFirebaseMessagingService : FirebaseMessagingService() {
             if (!foreground && isFriendActivity) {
                 persistPendingNotification(context, event)
             }
-            val restConfig = storage.getRestModeConfig()
+            val restConfig = storage.nutrition.getRestModeConfig()
             val suppressForRestMode = restConfig.isActiveOn() &&
                 restConfig.muteReminders &&
                 typeRaw.equals("WORKOUT", ignoreCase = true)

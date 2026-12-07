@@ -58,7 +58,7 @@ object IosBackgroundHealthSyncBridge {
 
         val koin = KoinPlatformTools.defaultContext().getOrNull()
         val autoSyncEnabled = runCatching {
-            koin?.get<TokenStorage>()?.isAutoDeviceSyncEnabled()
+            koin?.get<TokenStorage>()?.deviceSync?.isAutoDeviceSyncEnabled()
         }.getOrNull() ?: true
 
         if (!autoSyncEnabled) {
@@ -156,7 +156,7 @@ object IosBackgroundHealthSyncBridge {
         val widgetSnapshotBuilder = runCatching { koin.get<WidgetSnapshotBuilder>() }.getOrNull()
             ?: return@withLock
 
-        if (!tokenStorage.hasActiveSession() || !tokenStorage.isAutoDeviceSyncEnabled()) {
+        if (!tokenStorage.hasActiveSession() || !tokenStorage.deviceSync.isAutoDeviceSyncEnabled()) {
             return@withLock
         }
 
@@ -185,16 +185,16 @@ object IosBackgroundHealthSyncBridge {
         }
 
         // 2. Also sync Huawei Cloud if connected
-        if (syncToCloud && tokenStorage.isHuaweiConnected()) {
+        if (syncToCloud && tokenStorage.deviceSync.isHuaweiConnected()) {
             runCatching {
                 apiClient.syncHuaweiHealth(days = 3).onSuccess { dto ->
-                    tokenStorage.setHuaweiConnected(dto.connected)
+                    tokenStorage.deviceSync.setHuaweiConnected(dto.connected)
                     if (dto.connected && !dto.needsReauth) {
                         deviceHealthSyncManager.mergeSnapshot(
                             dto.toDeviceHealthSnapshot(),
                             syncToCloud = true
                         )
-                        tokenStorage.setLastHuaweiSyncMs(currentTimeMillis())
+                        tokenStorage.deviceSync.setLastHuaweiSyncMs(currentTimeMillis())
                     }
                 }
             }

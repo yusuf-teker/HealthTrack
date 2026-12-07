@@ -173,7 +173,7 @@ class WidgetSnapshotBuilderTest {
 
         // Not logged in -> never show
         assertFalse(
-            tokenStorage.shouldShowDailyWidgetReminder(
+            tokenStorage.popups.shouldShowDailyWidgetReminder(
                 todayIso = "2026-11-13",
                 isWidgetInstalled = false
             )
@@ -189,16 +189,16 @@ class WidgetSnapshotBuilderTest {
 
         // First launch on 2026-11-13 with no widget -> true
         assertTrue(
-            tokenStorage.shouldShowDailyWidgetReminder(
+            tokenStorage.popups.shouldShowDailyWidgetReminder(
                 todayIso = "2026-11-13",
                 isWidgetInstalled = false
             )
         )
 
         // Once shown today -> false on same day
-        tokenStorage.setLastWidgetReminderDate("2026-11-13")
+        tokenStorage.popups.setLastWidgetReminderDate("2026-11-13")
         assertFalse(
-            tokenStorage.shouldShowDailyWidgetReminder(
+            tokenStorage.popups.shouldShowDailyWidgetReminder(
                 todayIso = "2026-11-13",
                 isWidgetInstalled = false
             )
@@ -206,7 +206,7 @@ class WidgetSnapshotBuilderTest {
 
         // Next day -> true again if still not added
         assertTrue(
-            tokenStorage.shouldShowDailyWidgetReminder(
+            tokenStorage.popups.shouldShowDailyWidgetReminder(
                 todayIso = "2026-11-14",
                 isWidgetInstalled = false
             )
@@ -214,16 +214,16 @@ class WidgetSnapshotBuilderTest {
 
         // If user already installed a widget -> false even on a new day
         assertFalse(
-            tokenStorage.shouldShowDailyWidgetReminder(
+            tokenStorage.popups.shouldShowDailyWidgetReminder(
                 todayIso = "2026-11-15",
                 isWidgetInstalled = true
             )
         )
 
         // If user opts out ("Bir daha gösterme") -> false
-        tokenStorage.setWidgetReminderEnabled(false)
+        tokenStorage.popups.setWidgetReminderEnabled(false)
         assertFalse(
-            tokenStorage.shouldShowDailyWidgetReminder(
+            tokenStorage.popups.shouldShowDailyWidgetReminder(
                 todayIso = "2026-11-16",
                 isWidgetInstalled = false
             )

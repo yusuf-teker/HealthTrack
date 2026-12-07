@@ -2,6 +2,7 @@ package com.yusufteker.healthtrack.feature.food.presentation.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -596,11 +597,25 @@ private fun FoodTableRowItem(
 ) {
     val isDark = LocalIsDarkTheme.current
 
+    val rowShape = RoundedCornerShape(14.dp)
+    val rowBg = if (isDark) HealthColors.SurfaceContainerHigh.copy(alpha = 0.72f) else HealthColors.SurfaceVariantLight
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDark) HealthColors.SurfaceContainerLowest else HealthColors.SurfaceVariantLight)
+            .clip(rowShape)
+            .background(rowBg)
+            .then(
+                if (isDark) {
+                    Modifier.border(
+                        width = 0.8.dp,
+                        color = Color.White.copy(alpha = 0.06f),
+                        shape = rowShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .then(
                 if (canEdit) {
                     Modifier.clickable(onClick = onEditClick)

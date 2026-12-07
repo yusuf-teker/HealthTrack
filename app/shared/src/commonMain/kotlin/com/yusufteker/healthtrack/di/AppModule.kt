@@ -2,9 +2,12 @@ package com.yusufteker.healthtrack.di
 
 import com.russhwolf.settings.Settings
 import com.yusufteker.healthtrack.core.database.HealthDatabase
-import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.di.coreModule
+import com.yusufteker.healthtrack.core.model.StoreBillingClient
+import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.sync.ChallengeRepository
+import com.yusufteker.healthtrack.core.sync.DailyMealPlanEngine
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
 import com.yusufteker.healthtrack.core.sync.FriendActivityMonitor
 import com.yusufteker.healthtrack.core.sync.GamificationManager
@@ -28,39 +31,94 @@ import org.koin.dsl.module
 import org.koin.mp.KoinPlatformTools
 
 val featureModule = module {
-    viewModel { AuthViewModel(get(), get(), get(), get(), get<Settings>()) }
-    viewModel { FoodViewModel(get(), get(), get(), get(), get()) }
-    viewModel { MealPlannerViewModel(get(), get()) }
-    viewModel { WorkoutPlannerViewModel(get(), get(), get()) }
-    viewModel { WorkoutViewModel(get(), get(), get(), get(), get()) }
-    viewModel { WeightViewModel(get(), get(), get(), get()) }
-    viewModel { AnalyticsViewModel(get(), get(), get<HealthReportAiGenerator>(), get<SyncEngine>()) }
     viewModel {
-        ProfileViewModel(
-            get<HealthDatabase>(),
-            get<TokenStorage>(),
-            get<SyncEngine>(),
-            get<Settings>(),
-            get<DeviceHealthSyncManager>(),
-            get<HealthApiClient>(),
-            get<GamificationManager>(),
-            get<FriendActivityMonitor>()
+        AuthViewModel(
+            apiClient = get<HealthApiClient>(),
+            tokenStorage = get<TokenStorage>(),
+            syncEngine = get<SyncEngine>(),
+            database = get<HealthDatabase>(),
+            settings = get<Settings>()
         )
     }
-    viewModel { PremiumViewModel(get(), get(), get()) }
+    viewModel {
+        FoodViewModel(
+            database = get<HealthDatabase>(),
+            apiClient = get<HealthApiClient>(),
+            tokenStorage = get<TokenStorage>(),
+            syncEngine = get<SyncEngine>(),
+            dailyMealPlanEngine = get<DailyMealPlanEngine>()
+        )
+    }
+    viewModel {
+        MealPlannerViewModel(
+            database = get<HealthDatabase>(),
+            tokenStorage = get<TokenStorage>()
+        )
+    }
+    viewModel {
+        WorkoutPlannerViewModel(
+            database = get<HealthDatabase>(),
+            tokenStorage = get<TokenStorage>(),
+            syncEngine = get<SyncEngine>()
+        )
+    }
+    viewModel {
+        WorkoutViewModel(
+            database = get<HealthDatabase>(),
+            apiClient = get<HealthApiClient>(),
+            tokenStorage = get<TokenStorage>(),
+            syncEngine = get<SyncEngine>(),
+            deviceHealthSyncManager = get<DeviceHealthSyncManager>()
+        )
+    }
+    viewModel {
+        WeightViewModel(
+            database = get<HealthDatabase>(),
+            tokenStorage = get<TokenStorage>(),
+            syncEngine = get<SyncEngine>(),
+            deviceHealthSyncManager = get<DeviceHealthSyncManager>()
+        )
+    }
+    viewModel {
+        AnalyticsViewModel(
+            database = get<HealthDatabase>(),
+            tokenStorage = get<TokenStorage>(),
+            reportGenerator = get<HealthReportAiGenerator>(),
+            syncEngine = get<SyncEngine>()
+        )
+    }
+    viewModel {
+        ProfileViewModel(
+            database = get<HealthDatabase>(),
+            tokenStorage = get<TokenStorage>(),
+            syncEngine = get<SyncEngine>(),
+            settings = get<Settings>(),
+            deviceHealthSyncManager = get<DeviceHealthSyncManager>(),
+            apiClient = get<HealthApiClient>(),
+            gamificationManager = get<GamificationManager>(),
+            friendActivityMonitor = get<FriendActivityMonitor>()
+        )
+    }
+    viewModel {
+        PremiumViewModel(
+            tokenStorage = get<TokenStorage>(),
+            apiClient = get<HealthApiClient>(),
+            storeBillingClient = get<StoreBillingClient>()
+        )
+    }
     viewModel {
         GamificationViewModel(
-            get<GamificationManager>(),
-            get<HealthApiClient>(),
-            get<TokenStorage>(),
-            get<FriendActivityMonitor>()
+            gamificationManager = get<GamificationManager>(),
+            apiClient = get<HealthApiClient>(),
+            tokenStorage = get<TokenStorage>(),
+            friendActivityMonitor = get<FriendActivityMonitor>()
         )
     }
     viewModel {
         ChallengeViewModel(
-            get(),
-            get<HealthApiClient>(),
-            get<TokenStorage>()
+            challengeRepository = get<ChallengeRepository>(),
+            apiClient = get<HealthApiClient>(),
+            tokenStorage = get<TokenStorage>()
         )
     }
 }

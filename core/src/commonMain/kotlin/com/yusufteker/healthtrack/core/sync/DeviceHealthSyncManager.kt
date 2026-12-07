@@ -67,10 +67,11 @@ class DeviceHealthSyncManager(
         // ─────────────────────────────────────────────────────────────
         // 1. MERGE SMART SCALE WEIGHTS & BODY COMPOSITION (FAT + MUSCLE)
         // ─────────────────────────────────────────────────────────────
+        val profilePrefs = tokenStorage.profile
         val allLocalWeights = database.getAllWeightsForSync(userId)
         val localWeightsByDate = allLocalWeights.groupBy { it.date }
-        val defaultTargetWeight = tokenStorage.getUserTargetWeight().takeIf { it > 0.0 } ?: 70.0
-        val isMale = !tokenStorage.getUserGender().equals("FEMALE", ignoreCase = true)
+        val defaultTargetWeight = profilePrefs.getTargetWeight().takeIf { it > 0.0 } ?: 70.0
+        val isMale = !profilePrefs.getGender().equals("FEMALE", ignoreCase = true)
 
         // Group incoming scale records by YYYY-MM-DD, pick the latest measurement per day, and carry body comp
         val validDeviceWeightsByDate = snapshot.weights
@@ -209,10 +210,10 @@ class DeviceHealthSyncManager(
         val resolvedLatestWeight = activeWeightsAfterMerge.lastOrNull()
         latestWeightEntry = resolvedLatestWeight
         if (resolvedLatestWeight != null && (importedWeights > 0 || updatedWeights > 0)) {
-            tokenStorage.setUserWeight(resolvedLatestWeight.weightKg)
+            profilePrefs.setWeight(resolvedLatestWeight.weightKg)
             val currentGoal = database.observeNutritionGoal(userId).firstOrNull()
             if (currentGoal != null) {
-                val fitnessGoal = tokenStorage.getUserFitnessGoal()
+                val fitnessGoal = profilePrefs.getFitnessGoal()
                 val newProtein = calculateProteinTarget(resolvedLatestWeight.weightKg, fitnessGoal)
                 if (abs(currentGoal.proteinG - newProtein) >= 0.5) {
                     database.upsertNutritionGoal(
@@ -227,7 +228,7 @@ class DeviceHealthSyncManager(
         }
 
         val effectiveUserWeightKg = resolvedLatestWeight?.weightKg
-            ?: tokenStorage.getUserWeight().takeIf { it > 0.0 }
+            ?: profilePrefs.getWeight().takeIf { it > 0.0 }
             ?: 75.0
 
         // ─────────────────────────────────────────────────────────────
@@ -377,7 +378,7 @@ class DeviceHealthSyncManager(
         }
 
         if (snapshot.sleepRecords.isNotEmpty()) {
-            tokenStorage.upsertSleepRecords(snapshot.sleepRecords, userId)
+            tokenStorage.deviceSync.upsertSleepRecords(snapshot.sleepRecords, userId)
         }
 
         val sortedTouchedDates = touchedWorkoutDates.sorted()
@@ -395,9 +396,9 @@ class DeviceHealthSyncManager(
             platformName = snapshot.platformName
         )
 
-        tokenStorage.setHasConnectedDevice(true)
-        tokenStorage.setLastDeviceSyncMs(now)
-        tokenStorage.setLastDeviceSyncSummary(summary.toUserMessage())
+        tokenStorage.deviceSync.setHasConnectedDevice(true)
+        tokenStorage.deviceSync.setLastDeviceSyncMs(now)
+        tokenStorage.deviceSync.setLastDeviceSyncSummary(summary.toUserMessage())
 
         Napier.i(
             "DEVICE_SYNC: ${summary.toUserMessage()} (weights: +$importedWeights/~$updatedWeights/=$skippedWeights, workouts: +$importedWorkouts/~$updatedWorkouts/=$skippedWorkouts)",

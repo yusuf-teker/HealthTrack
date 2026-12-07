@@ -29,11 +29,14 @@ class AnalyticsViewModel(
     private val syncEngine: SyncEngine? = null
 ) : ViewModel() {
 
+    private val profilePrefs = tokenStorage.profile
+    private val deviceSyncPrefs = tokenStorage.deviceSync
+
     private val _state = MutableStateFlow(
         AnalyticsState(
             userName = tokenStorage.getName().ifBlank { tokenStorage.getUsername() },
-            whatsAppPhone = tokenStorage.getWhatsAppNumber(),
-            autoWeeklyWhatsApp = tokenStorage.isAutoWeeklyWhatsAppEnabled()
+            whatsAppPhone = profilePrefs.getWhatsAppNumber(),
+            autoWeeklyWhatsApp = profilePrefs.isAutoWeeklyWhatsAppEnabled()
         )
     )
     val state: StateFlow<AnalyticsState> = _state.asStateFlow()
@@ -49,11 +52,11 @@ class AnalyticsViewModel(
     private var cachedWaters: List<WaterEntry> = emptyList()
     private var cachedGoal: NutritionGoal = NutritionGoal(id = "default", userId = 0)
     private var cachedReports: List<HealthAiReport> = emptyList()
-    private var cachedSleepRecords: List<DeviceSleepRecord> = tokenStorage.getSleepRecords()
+    private var cachedSleepRecords: List<DeviceSleepRecord> = deviceSyncPrefs.getSleepRecords()
 
     init {
         viewModelScope.launch {
-            tokenStorage.sleepRecordsFlow.collect { records ->
+            deviceSyncPrefs.sleepRecordsFlow.collect { records ->
                 cachedSleepRecords = records
                 refreshCurrentSelectionPreview()
             }
@@ -66,8 +69,8 @@ class AnalyticsViewModel(
                         _state.update {
                             it.copy(
                                 userName = session.name.ifBlank { session.username },
-                                whatsAppPhone = tokenStorage.getWhatsAppNumber(),
-                                autoWeeklyWhatsApp = tokenStorage.isAutoWeeklyWhatsAppEnabled()
+                                whatsAppPhone = profilePrefs.getWhatsAppNumber(),
+                                autoWeeklyWhatsApp = profilePrefs.isAutoWeeklyWhatsAppEnabled()
                             )
                         }
                         observeAllTelemetry(session.userId)
@@ -206,7 +209,7 @@ class AnalyticsViewModel(
                 _state.update { it.copy(whatsAppPhone = intent.phone) }
             }
             is AnalyticsIntent.OnAutoWeeklyWhatsAppToggled -> {
-                tokenStorage.setAutoWeeklyWhatsAppEnabled(intent.enabled)
+                profilePrefs.setAutoWeeklyWhatsAppEnabled(intent.enabled)
                 _state.update {
                     it.copy(
                         autoWeeklyWhatsApp = intent.enabled,
@@ -226,7 +229,7 @@ class AnalyticsViewModel(
             }
             AnalyticsIntent.OnSaveWhatsAppSettingsClicked -> {
                 val phone = _state.value.whatsAppPhone.trim()
-                tokenStorage.setWhatsAppNumber(phone)
+                profilePrefs.setWhatsAppNumber(phone)
                 _state.update {
                     it.copy(
                         infoMessage = if (phone.isNotBlank()) {
@@ -303,8 +306,8 @@ class AnalyticsViewModel(
 
     private fun refreshCurrentSelectionPreview() {
         val s = _state.value
-        val fitnessGoal = tokenStorage.getUserFitnessGoal()
-        val fallbackWeight = tokenStorage.getUserWeight().takeIf { it > 0.0 } ?: 72.0
+        val fitnessGoal = profilePrefs.getFitnessGoal()
+        val fallbackWeight = profilePrefs.getWeight().takeIf { it > 0.0 } ?: 72.0
         val targetCalories = cachedGoal.calories.coerceAtLeast(1200)
         val targetCarbsG = cachedGoal.carbsG.roundToInt().coerceAtLeast(60)
         val targetFatG = cachedGoal.fatG.roundToInt().coerceAtLeast(30)
@@ -626,9 +629,9 @@ class AnalyticsViewModel(
     private fun generateReportForSelection() {
         val s = _state.value
         val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: 1
-        val fitnessGoal = tokenStorage.getUserFitnessGoal()
-        val userWeight = tokenStorage.getUserWeight().takeIf { it > 0.0 } ?: 72.0
-        val targetWeight = tokenStorage.getUserTargetWeight().takeIf { it > 0.0 } ?: 70.0
+        val fitnessGoal = profilePrefs.getFitnessGoal()
+        val userWeight = profilePrefs.getWeight().takeIf { it > 0.0 } ?: 72.0
+        val targetWeight = profilePrefs.getTargetWeight().takeIf { it > 0.0 } ?: 70.0
 
         viewModelScope.launch {
             _state.update { it.copy(isGenerating = true, errorMessage = null, infoMessage = null) }
@@ -694,10 +697,10 @@ class AnalyticsViewModel(
 
     /**
      * Automatically generates the completed week's report at the end of the week if
-     * [TokenStorage.isAutoWeeklyWhatsAppEnabled] is true and a report doesn't exist yet.
+     * auto weekly WhatsApp reports are enabled and a report doesn't exist yet.
      */
     private suspend fun checkAndGenerateAutoWeeklyReportIfNeeded(userId: Int) {
-        if (!tokenStorage.isAutoWeeklyWhatsAppEnabled()) return
+        if (!profilePrefs.isAutoWeeklyWhatsAppEnabled()) return
         val today = getTodayIso()
         val (currentMonday, _) = getWeekBoundsIso(today)
         val prevWeekMonday = shiftDateIso(currentMonday, -7)
@@ -720,11 +723,11 @@ class AnalyticsViewModel(
             cachedWorkouts.any { !it.isDeleted && it.date in prevWeekMonday..prevWeekSunday }
 
         if (!hasActivityInPrevWeek) return
-        if (tokenStorage.getLastAutoWeeklyReportMonday() == prevWeekMonday) return
+        if (profilePrefs.getLastAutoWeeklyReportMonday() == prevWeekMonday) return
 
-        val fitnessGoal = tokenStorage.getUserFitnessGoal()
-        val userWeight = tokenStorage.getUserWeight().takeIf { it > 0.0 } ?: 72.0
-        val targetWeight = tokenStorage.getUserTargetWeight().takeIf { it > 0.0 } ?: 70.0
+        val fitnessGoal = profilePrefs.getFitnessGoal()
+        val userWeight = profilePrefs.getWeight().takeIf { it > 0.0 } ?: 72.0
+        val targetWeight = profilePrefs.getTargetWeight().takeIf { it > 0.0 } ?: 70.0
 
         val lang = LocalizationManager.currentLanguage
         val autoReport = reportGenerator.generateWeeklyReport(
@@ -742,7 +745,7 @@ class AnalyticsViewModel(
             language = lang
         )
 
-        tokenStorage.setLastAutoWeeklyReportMonday(prevWeekMonday)
+        profilePrefs.setLastAutoWeeklyReportMonday(prevWeekMonday)
         database.upsertAiReport(autoReport)
         _state.update {
             it.copy(

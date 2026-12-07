@@ -66,7 +66,7 @@ class WidgetSnapshotBuilder(
         val fitnessGoal = if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
             goal.parsedFitnessGoal
         } else {
-            tokenStorage.getUserFitnessGoal()
+            tokenStorage.profile.getFitnessGoal()
         }
 
         val todayItems = foods.flatMap { it.items }
@@ -77,9 +77,9 @@ class WidgetSnapshotBuilder(
 
         val activeWeights = weights.filter { !it.isDeleted && it.weightKg > 0.0 }
         val latestWeight = activeWeights.maxByOrNull { it.date }?.weightKg
-            ?: tokenStorage.getUserWeight().takeIf { it > 0.0 }
+            ?: tokenStorage.profile.getWeight().takeIf { it > 0.0 }
         val targetWeight = activeWeights.maxByOrNull { it.date }?.targetWeightKg
-            ?: tokenStorage.getUserTargetWeight().takeIf { it > 0.0 }
+            ?: tokenStorage.profile.getTargetWeight().takeIf { it > 0.0 }
 
         val effectiveWeightForProtein = latestWeight ?: 70.0
         val proteinTargetG = calculateProteinTarget(effectiveWeightForProtein, fitnessGoal).roundToInt().coerceAtLeast(40)
@@ -103,9 +103,9 @@ class WidgetSnapshotBuilder(
             fitnessGoal = fitnessGoal,
             latestWeightKg = latestWeight,
             todayIso = todayIso,
-            hasConnectedDevice = tokenStorage.hasConnectedDevice(),
-            friendsCount = tokenStorage.getFriendsCount(userId),
-            protectedRestDates = tokenStorage.getRestModeConfig(todayIso).allProtectedDatesUpTo(todayIso)
+            hasConnectedDevice = tokenStorage.deviceSync.hasConnectedDevice(),
+            friendsCount = tokenStorage.social.getFriendsCount(userId),
+            protectedRestDates = tokenStorage.nutrition.getRestModeConfig(todayIso).allProtectedDatesUpTo(todayIso)
         )
 
         return WidgetTelemetrySnapshot(

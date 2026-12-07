@@ -14,6 +14,7 @@ import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
+import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
 import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
 import com.yusufteker.healthtrack.core.model.WorkoutLog
@@ -64,6 +65,14 @@ object WorkoutProgramGenerator {
         }
     }
 
+    fun resolveActiveDayIndices(daysPerWeek: Int, inventory: EquipmentInventory): List<Int> {
+        if (inventory.environment == TrainingEnvironment.HYBRID && inventory.restDayIndices.isNotEmpty()) {
+            val customActive = (0..6).filterNot { it in inventory.restDayIndices }
+            if (customActive.isNotEmpty()) return customActive
+        }
+        return trainingDayIndicesForCount(daysPerWeek).sorted()
+    }
+
     fun generateSmartProgram(
         userId: Int,
         goal: FitnessGoal,
@@ -74,13 +83,15 @@ object WorkoutProgramGenerator {
         inventory: EquipmentInventory,
         preferredSplit: WorkoutSplitType? = null,
         lastWeightsKg: Map<String, Double> = emptyMap(),
-        programName: String? = null
+        programName: String? = null,
+        biometrics: UserBiometrics = UserBiometrics()
     ): WorkoutProgram {
-        val safeDays = daysPerWeek.coerceIn(2, 6)
+        val activeIndices = resolveActiveDayIndices(daysPerWeek, inventory)
+        val effectiveDays = activeIndices.size.coerceIn(1, 7)
+        val splitDays = effectiveDays.coerceIn(2, 6)
         val split = preferredSplit?.takeIf { it != WorkoutSplitType.CUSTOM }
-            ?: resolveSplit(safeDays, inventory.environment)
-        val activeIndices = trainingDayIndicesForCount(safeDays).sorted()
-        val templates = templatesForSplit(split, safeDays, goal)
+            ?: resolveSplit(splitDays, inventory.environment)
+        val templates = templatesForSplit(split, splitDays, goal, biometrics)
 
         val exerciseCountPerDay = when {
             sessionMinutes <= 30 -> 4
@@ -108,7 +119,8 @@ object WorkoutProgramGenerator {
                     targetCount = exerciseCountPerDay,
                     goal = goal,
                     environment = dayEnv,
-                    availableEquipment = dayGear
+                    availableEquipment = dayGear,
+                    biometrics = biometrics
                 )
                 val plannedExercises = picked.map { def ->
                     buildInitialPlannedExercise(
@@ -117,7 +129,8 @@ object WorkoutProgramGenerator {
                         level = level,
                         dayEnv = dayEnv,
                         inventory = inventory,
-                        lastWeightsKg = lastWeightsKg
+                        lastWeightsKg = lastWeightsKg,
+                        biometrics = biometrics
                     )
                 }
                 PlannedWorkoutDay(
@@ -181,7 +194,7 @@ object WorkoutProgramGenerator {
             splitType = split,
             goal = goal,
             level = level,
-            daysPerWeek = safeDays,
+            daysPerWeek = effectiveDays,
             sessionMinutes = sessionMinutes,
             inventory = inventory,
             weeks = weeks,
@@ -203,8 +216,8 @@ object WorkoutProgramGenerator {
         lastWeightsKg: Map<String, Double> = emptyMap(),
         programName: String? = null
     ): WorkoutProgram {
-        val safeDays = daysPerWeek.coerceIn(2, 6)
-        val activeIndices = trainingDayIndicesForCount(safeDays)
+        val activeIndices = resolveActiveDayIndices(daysPerWeek, inventory).toSet()
+        val effectiveDays = activeIndices.size.coerceIn(1, 7)
         val baseDays = (0..6).map { dayIdx ->
             val (dayEnv, _) = inventory.equipmentForDay(dayIdx)
             val isActive = dayIdx in activeIndices
@@ -237,7 +250,7 @@ object WorkoutProgramGenerator {
             splitType = WorkoutSplitType.CUSTOM,
             goal = goal,
             level = level,
-            daysPerWeek = safeDays,
+            daysPerWeek = effectiveDays,
             sessionMinutes = sessionMinutes,
             inventory = inventory,
             weeks = weeks,
@@ -255,11 +268,12 @@ object WorkoutProgramGenerator {
         day: PlannedWorkoutDay,
         programName: String,
         weekNumber: Int,
-        language: AppLanguage = LocalizationManager.currentLanguage
+        language: AppLanguage = LocalizationManager.currentLanguage,
+        biometrics: UserBiometrics? = null
     ): WorkoutLog {
         val now = currentTimeMillis()
         val durationMin = day.estimatedDurationMinutes().coerceAtLeast(15)
-        val calories = day.estimatedCalories(userWeightKg)
+        val calories = day.estimatedCalories(userWeightKg, biometrics = biometrics)
         val previewItems = day.exercises.take(4).mapNotNull { ex ->
             val def = ExerciseCatalog.byId(ex.exerciseId) ?: return@mapNotNull null
             val weightText = ex.formattedWeight(language)?.let { " ($it)" } ?: ""
@@ -298,12 +312,42 @@ object WorkoutProgramGenerator {
         )
     }
 
+    fun buildWorkoutLogForExercises(
+        userId: Int,
+        dateIso: String,
+        userWeightKg: Double,
+        day: PlannedWorkoutDay,
+        selectedExercises: List<PlannedExercise>,
+        programName: String,
+        weekNumber: Int,
+        language: AppLanguage = LocalizationManager.currentLanguage,
+        biometrics: UserBiometrics? = null
+    ): WorkoutLog {
+        val subsetDay = day.copy(
+            isRestDay = false,
+            exercises = selectedExercises
+        )
+        return buildWorkoutLogForDay(
+            userId = userId,
+            dateIso = dateIso,
+            userWeightKg = userWeightKg,
+            day = subsetDay,
+            programName = programName,
+            weekNumber = weekNumber,
+            language = language,
+            biometrics = biometrics
+        )
+    }
+
     private fun templatesForSplit(
         split: WorkoutSplitType,
         daysPerWeek: Int,
-        goal: FitnessGoal
+        goal: FitnessGoal,
+        biometrics: UserBiometrics = UserBiometrics()
     ): List<DayFocusTemplate> {
-        val includeCardio = goal == FitnessGoal.LOSE_WEIGHT
+        val includeCardio = goal == FitnessGoal.LOSE_WEIGHT ||
+            goal == FitnessGoal.BODY_RECOMP ||
+            biometrics.isHighBodyFat
         return when (split) {
             WorkoutSplitType.FULL_BODY, WorkoutSplitType.HOME_SCULPT -> {
                 val base = listOf(
@@ -483,10 +527,13 @@ object WorkoutProgramGenerator {
         targetCount: Int,
         goal: FitnessGoal,
         environment: TrainingEnvironment,
-        availableEquipment: Set<WorkoutEquipment>
+        availableEquipment: Set<WorkoutEquipment>,
+        biometrics: UserBiometrics = UserBiometrics()
     ): List<ExerciseDefinition> {
         val chosen = mutableListOf<ExerciseDefinition>()
         val usedIds = mutableSetOf<String>()
+        val highImpactIds = setOf("burpees", "jumping_jacks", "jump_rope", "mountain_climbers")
+        val lowImpactCardioIds = setOf("elliptical_trainer", "rowing_machine", "incline_treadmill_walk", "stationary_bike")
 
         fun scoreExercise(def: ExerciseDefinition): Int {
             var score = 0
@@ -494,7 +541,20 @@ object WorkoutProgramGenerator {
             if (WorkoutEquipment.BODYWEIGHT !in def.requiredEquipment) score += 20
             if (environment == TrainingEnvironment.GYM && def.supportedEnvironments.contains(TrainingEnvironment.GYM)) score += 10
             if (goal == FitnessGoal.LOSE_WEIGHT && def.metValue >= 5.5) score += 8
-            if (goal == FitnessGoal.BUILD_MUSCLE && def.weightMode != ExerciseWeightMode.BODYWEIGHT) score += 6
+            if (goal == FitnessGoal.BODY_RECOMP && def.metValue >= 5.5) score += 5
+            if ((goal == FitnessGoal.BUILD_MUSCLE || goal == FitnessGoal.BODY_RECOMP) && def.weightMode != ExerciseWeightMode.BODYWEIGHT) score += 6
+            // Biometric personalization: joint protection (age 45+ or elevated body fat/BMI)
+            if (biometrics.needsJointProtection) {
+                if (def.id in highImpactIds) score -= 25
+                if (def.id in lowImpactCardioIds) score += 12
+            }
+            // Biometric personalization: body composition bias
+            if (biometrics.isLowMuscleRatio && def.weightMode != ExerciseWeightMode.BODYWEIGHT && def.weightMode != ExerciseWeightMode.DURATION_ONLY) {
+                score += 8
+            }
+            if (biometrics.isHighBodyFat && def.metValue >= 5.5) {
+                score += 5
+            }
             // Prefer compound movements (have secondary muscles) first
             score += def.secondaryMuscles.size * 3
             return score
@@ -544,7 +604,8 @@ object WorkoutProgramGenerator {
         level: WorkoutExperienceLevel,
         dayEnv: TrainingEnvironment,
         inventory: EquipmentInventory,
-        lastWeightsKg: Map<String, Double>
+        lastWeightsKg: Map<String, Double>,
+        biometrics: UserBiometrics = UserBiometrics()
     ): PlannedExercise {
         val sets = (def.defaultSets + level.setsBonus).coerceIn(1, 5)
         val reps = when {
@@ -553,9 +614,24 @@ object WorkoutProgramGenerator {
             goal == FitnessGoal.BUILD_MUSCLE -> def.defaultReps
             else -> def.defaultReps
         }
+        val bodyWeightScale = (biometrics.safeWeightKg / 75.0).coerceIn(0.65, 1.35)
+        val genderScale = if (biometrics.isFemale) 0.72 else 1.0
+        val ageScale = when {
+            biometrics.safeAge >= 55 -> 0.85
+            biometrics.safeAge >= 45 -> 0.92
+            else -> 1.0
+        }
+        val biometricWeightFactor = (bodyWeightScale * genderScale * ageScale).coerceIn(0.45, 1.35)
+
+        val equipmentSavedWeight = def.requiredEquipment
+            .firstOrNull { it.supportsWeightKg }
+            ?.let { inventory.equipmentWeightsKg[it.id] }
         val rawWeight = lastWeightsKg[def.id]
+            ?: equipmentSavedWeight
             ?: def.defaultStartingWeightKg?.let { base ->
-                roundToStep(base * level.weightMultiplier, stepFor(def))
+                val scaled = base * level.weightMultiplier * biometricWeightFactor
+                val step = stepFor(def)
+                roundToStep(scaled, step).coerceAtLeast(step)
             }
 
         val finalWeight = if (rawWeight != null && dayEnv == TrainingEnvironment.HOME &&
@@ -566,10 +642,15 @@ object WorkoutProgramGenerator {
             rawWeight
         }
 
-        val rest = if (goal == FitnessGoal.LOSE_WEIGHT) {
+        val baseRest = if (goal == FitnessGoal.LOSE_WEIGHT) {
             (def.defaultRestSeconds - 15).coerceAtLeast(30)
         } else {
             def.defaultRestSeconds
+        }
+        val rest = if (biometrics.safeAge >= 45 && def.weightMode != ExerciseWeightMode.DURATION_ONLY) {
+            (baseRest + 10).coerceAtMost(120)
+        } else {
+            baseRest
         }
 
         return PlannedExercise(
@@ -605,7 +686,7 @@ object WorkoutProgramGenerator {
 
         if (weekNumber == 2) {
             // Volume bump (+1..2 reps)
-            val repAdd = if (goal == FitnessGoal.BUILD_MUSCLE) 1 else 2
+            val repAdd = if (goal == FitnessGoal.BUILD_MUSCLE || goal == FitnessGoal.BODY_RECOMP) 1 else 2
             return planned.copy(
                 id = Uuid.random().toString(),
                 reps = (planned.reps + repAdd).coerceAtMost(25)
@@ -641,7 +722,7 @@ object WorkoutProgramGenerator {
                 return planned.copy(
                     id = Uuid.random().toString(),
                     weightKg = progressedWeight,
-                    sets = if (weekNumber == 4 && goal == FitnessGoal.BUILD_MUSCLE) (planned.sets + 1).coerceAtMost(5) else planned.sets
+                    sets = if (weekNumber == 4 && (goal == FitnessGoal.BUILD_MUSCLE || goal == FitnessGoal.BODY_RECOMP)) (planned.sets + 1).coerceAtMost(5) else planned.sets
                 )
             }
         }

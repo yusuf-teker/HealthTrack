@@ -493,7 +493,7 @@ class WeeklyMealPlannerEngineTest {
             isPremium = false
         )
 
-        val mondayQuota = storage.getMealPlannerWeeklyQuota(userId = 101, todayIso = "2026-12-07")
+        val mondayQuota = storage.nutrition.getMealPlannerWeeklyQuota(userId = 101, todayIso = "2026-12-07")
         assertFalse(mondayQuota.isPremium)
         assertEquals("2026-12-07", mondayQuota.weekStartMondayIso)
         assertEquals("2026-12-14", mondayQuota.nextResetDateIso)
@@ -502,19 +502,19 @@ class WeeklyMealPlannerEngineTest {
         assertTrue(mondayQuota.canCreateNewPlan)
         assertTrue(mondayQuota.canSwapMeal)
 
-        val afterPlan = storage.recordMealPlannerPlanGeneration(userId = 101, todayIso = "2026-12-09")
+        val afterPlan = storage.nutrition.recordMealPlannerPlanGeneration(userId = 101, todayIso = "2026-12-09")
         assertEquals(0, afterPlan.plansRemaining)
         assertEquals(1, afterPlan.swapsRemaining)
         assertFalse(afterPlan.canCreateNewPlan)
         assertTrue(afterPlan.canSwapMeal)
 
-        val afterSwap = storage.recordMealPlannerSwap(userId = 101, todayIso = "2026-12-11")
+        val afterSwap = storage.nutrition.recordMealPlannerSwap(userId = 101, todayIso = "2026-12-11")
         assertEquals(0, afterSwap.plansRemaining)
         assertEquals(0, afterSwap.swapsRemaining)
         assertFalse(afterSwap.canCreateNewPlan)
         assertFalse(afterSwap.canSwapMeal)
 
-        val nextMondayQuota = storage.getMealPlannerWeeklyQuota(userId = 101, todayIso = "2026-12-14")
+        val nextMondayQuota = storage.nutrition.getMealPlannerWeeklyQuota(userId = 101, todayIso = "2026-12-14")
         assertEquals("2026-12-14", nextMondayQuota.weekStartMondayIso)
         assertEquals("2026-12-21", nextMondayQuota.nextResetDateIso)
         assertEquals(1, nextMondayQuota.plansRemaining)
@@ -535,7 +535,7 @@ class WeeklyMealPlannerEngineTest {
             isPremium = false
         )
 
-        val sameWeekQuota = storage.getMealPlannerWeeklyQuota(
+        val sameWeekQuota = storage.nutrition.getMealPlannerWeeklyQuota(
             userId = 202,
             todayIso = "2026-12-10",
             existingPlanWeekStartIso = "2026-12-08"
@@ -544,7 +544,7 @@ class WeeklyMealPlannerEngineTest {
         assertEquals(0, sameWeekQuota.plansRemaining)
         assertTrue(sameWeekQuota.canSwapMeal)
 
-        val prevWeekQuota = storage.getMealPlannerWeeklyQuota(
+        val prevWeekQuota = storage.nutrition.getMealPlannerWeeklyQuota(
             userId = 202,
             todayIso = "2026-12-10",
             existingPlanWeekStartIso = "2026-12-05"
@@ -567,11 +567,11 @@ class WeeklyMealPlannerEngineTest {
         )
 
         repeat(3) {
-            storage.recordMealPlannerPlanGeneration(userId = 303, todayIso = "2026-12-07")
-            storage.recordMealPlannerSwap(userId = 303, todayIso = "2026-12-07")
+            storage.nutrition.recordMealPlannerPlanGeneration(userId = 303, todayIso = "2026-12-07")
+            storage.nutrition.recordMealPlannerSwap(userId = 303, todayIso = "2026-12-07")
         }
 
-        val quota = storage.getMealPlannerWeeklyQuota(userId = 303, todayIso = "2026-12-07")
+        val quota = storage.nutrition.getMealPlannerWeeklyQuota(userId = 303, todayIso = "2026-12-07")
         assertTrue(quota.isPremium)
         assertTrue(quota.canCreateNewPlan)
         assertTrue(quota.canSwapMeal)
@@ -581,8 +581,8 @@ class WeeklyMealPlannerEngineTest {
     fun guestUpgradePreservesWeeklyMealPlannerQuotaUsage() {
         val storage = TokenStorage(MapSettings())
         storage.startGuestSession("Misafir")
-        storage.recordMealPlannerPlanGeneration(userId = UserSession.GUEST_USER_ID)
-        storage.recordMealPlannerSwap(userId = UserSession.GUEST_USER_ID)
+        storage.nutrition.recordMealPlannerPlanGeneration(userId = UserSession.GUEST_USER_ID)
+        storage.nutrition.recordMealPlannerSwap(userId = UserSession.GUEST_USER_ID)
 
         storage.saveSession(
             userId = 404,
@@ -594,7 +594,7 @@ class WeeklyMealPlannerEngineTest {
             preserveGuestPreferences = true
         )
 
-        val upgradedQuota = storage.getMealPlannerWeeklyQuota(userId = 404)
+        val upgradedQuota = storage.nutrition.getMealPlannerWeeklyQuota(userId = 404)
         assertFalse(upgradedQuota.canCreateNewPlan)
         assertFalse(upgradedQuota.canSwapMeal)
         assertEquals(0, upgradedQuota.plansRemaining)

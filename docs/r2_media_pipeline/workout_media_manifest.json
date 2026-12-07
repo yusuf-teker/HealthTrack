@@ -309,15 +309,27 @@
     },
     {
       "id": "elliptical_rower",
-      "labelEn": "Elliptical / Rower / Bike",
+      "labelEn": "Elliptical Bike",
       "imagePath": "equipment/eq_elliptical_rower.webp",
       "targetMuscles": [
         "cardio",
-        "full_body",
         "legs",
-        "back"
+        "full_body"
       ],
-      "prompt": "Sleek futuristic matte black commercial elliptical cross-trainer and indoor rowing machine duo on a dark slate floor against a matte obsidian-black studio backdrop, subtle warm-amber and teal rim lighting, zero text, zero logos."
+      "prompt": "Sleek futuristic matte black commercial elliptical cross-trainer on a dark slate floor against a matte obsidian-black studio backdrop, subtle warm-amber and teal rim lighting, zero text, zero logos."
+    },
+    {
+      "id": "rowing_machine",
+      "labelEn": "Rowing Machine",
+      "imagePath": "equipment/eq_rowing_machine.webp",
+      "targetMuscles": [
+        "full_body",
+        "cardio",
+        "back",
+        "legs",
+        "core"
+      ],
+      "prompt": "Sleek matte black and brushed aluminum indoor rowing ergometer machine viewed from a clean 3/4 side angle on a pure white studio background with soft contact shadow, minimalist fitness hardware product photography, zero text, zero logos."
     }
   ],
   "exercises": [

@@ -35,14 +35,19 @@ class WeightViewModel(
     private val deviceHealthSyncManager: DeviceHealthSyncManager
 ) : ViewModel() {
 
+    private val profilePrefs = tokenStorage.profile
+    private val reminderPrefs = tokenStorage.reminders
+    private val popupPrefs = tokenStorage.popups
+    private val deviceSyncPrefs = tokenStorage.deviceSync
+
     private val _state = MutableStateFlow(
         WeightState(
-            userHeightCm = tokenStorage.getUserHeight().takeIf { h -> h > 50.0 } ?: 175.0,
-            userAge = tokenStorage.getUserAge().takeIf { a -> a > 0 } ?: 26,
-            userIsMale = !tokenStorage.getUserGender().equals("FEMALE", ignoreCase = true),
-            reminderFrequency = tokenStorage.getWeightReminderFrequency(),
-            reminderHour = tokenStorage.getWeightReminderHour(),
-            reminderMinute = tokenStorage.getWeightReminderMinute()
+            userHeightCm = profilePrefs.getHeight().takeIf { h -> h > 50.0 } ?: 175.0,
+            userAge = profilePrefs.getAge().takeIf { a -> a > 0 } ?: 26,
+            userIsMale = !profilePrefs.getGender().equals("FEMALE", ignoreCase = true),
+            reminderFrequency = reminderPrefs.getWeightReminderFrequency(),
+            reminderHour = reminderPrefs.getWeightReminderHour(),
+            reminderMinute = reminderPrefs.getWeightReminderMinute()
         )
     )
     val state: StateFlow<WeightState> = _state.asStateFlow()
@@ -55,8 +60,8 @@ class WeightViewModel(
     init {
         viewModelScope.launch {
             combine(
-                tokenStorage.hasConnectedDeviceFlow,
-                tokenStorage.weightScaleTipDismissedFlow
+                deviceSyncPrefs.hasConnectedDeviceFlow,
+                popupPrefs.weightScaleTipDismissedFlow
             ) { connected, dismissed ->
                 !connected && !dismissed
             }.collect { showTip ->
@@ -97,9 +102,9 @@ class WeightViewModel(
             is WeightIntent.OnSetBleScaleSheetOpen -> _state.update {
                 it.copy(
                     isBleScaleSheetOpen = intent.isOpen,
-                    userHeightCm = tokenStorage.getUserHeight().takeIf { h -> h > 50.0 } ?: 175.0,
-                    userAge = tokenStorage.getUserAge().takeIf { a -> a > 0 } ?: 26,
-                    userIsMale = !tokenStorage.getUserGender().equals("FEMALE", ignoreCase = true)
+                    userHeightCm = profilePrefs.getHeight().takeIf { h -> h > 50.0 } ?: 175.0,
+                    userAge = profilePrefs.getAge().takeIf { a -> a > 0 } ?: 26,
+                    userIsMale = !profilePrefs.getGender().equals("FEMALE", ignoreCase = true)
                 )
             }
             is WeightIntent.OnSaveBleScaleReading -> saveBleScaleReading(intent.reading)
@@ -139,9 +144,9 @@ class WeightViewModel(
                 onIntent(WeightIntent.OnReminderSettingsChanged(intent.frequency, state.value.reminderHour, state.value.reminderMinute))
             }
             is WeightIntent.OnReminderSettingsChanged -> {
-                tokenStorage.setWeightReminderFrequency(intent.frequency)
-                tokenStorage.setWeightReminderHour(intent.hour)
-                tokenStorage.setWeightReminderMinute(intent.minute)
+                reminderPrefs.setWeightReminderFrequency(intent.frequency)
+                reminderPrefs.setWeightReminderHour(intent.hour)
+                reminderPrefs.setWeightReminderMinute(intent.minute)
                 _state.update {
                     it.copy(
                         reminderFrequency = intent.frequency,
@@ -165,7 +170,7 @@ class WeightViewModel(
             }
             is WeightIntent.OnSetReminderDialogOpen -> _state.update { it.copy(isReminderDialogOpen = intent.isOpen) }
             is WeightIntent.OnDismissScaleConnectTip -> {
-                tokenStorage.setWeightScaleTipDismissed(true)
+                popupPrefs.setWeightScaleTipDismissed(true)
                 _state.update { it.copy(showScaleConnectTip = false) }
             }
             is WeightIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
@@ -177,9 +182,9 @@ class WeightViewModel(
         weightObservationJob?.cancel()
         weightObservationJob = viewModelScope.launch {
             database.observeWeights(userId).collect { entries ->
-                val userHeightCm = tokenStorage.getUserHeight().takeIf { it > 50.0 } ?: 175.0
-                val userAge = tokenStorage.getUserAge().takeIf { it > 0 } ?: 26
-                val isMale = !tokenStorage.getUserGender().equals("FEMALE", ignoreCase = true)
+                val userHeightCm = profilePrefs.getHeight().takeIf { it > 50.0 } ?: 175.0
+                val userAge = profilePrefs.getAge().takeIf { it > 0 } ?: 26
+                val isMale = !profilePrefs.getGender().equals("FEMALE", ignoreCase = true)
 
                 val sorted = entries.sortedBy { it.date }.map { entry ->
                     if (entry.bodyFatPercent == null || entry.musclePercent == null || entry.muscleMassKg == null) {
@@ -212,11 +217,11 @@ class WeightViewModel(
                     }
                 }
 
-                val userWeight = tokenStorage.getUserWeight().takeIf { it > 0.0 }
+                val userWeight = profilePrefs.getWeight().takeIf { it > 0.0 }
                 val initial = sorted.firstOrNull()?.weightKg ?: userWeight
                 val current = sorted.lastOrNull()?.weightKg ?: userWeight
                 val change = if (initial != null && current != null && sorted.isNotEmpty()) current - initial else null
-                val savedTarget = tokenStorage.getUserTargetWeight().takeIf { it > 0.0 } ?: 70.0
+                val savedTarget = profilePrefs.getTargetWeight().takeIf { it > 0.0 } ?: 70.0
                 val target = sorted.lastOrNull { it.targetWeightKg != null }?.targetWeightKg ?: savedTarget
 
                 val fatEntries = sorted.filter { it.bodyFatPercent != null }
@@ -248,9 +253,9 @@ class WeightViewModel(
                     )
                 }
 
-                // Keep tokenStorage user weight in sync with latest recorded entry
+                // Keep profile weight in sync with latest recorded entry
                 if (current != null && current > 0.0) {
-                    tokenStorage.setUserWeight(current)
+                    profilePrefs.setWeight(current)
                 }
 
                 _state.update { s ->
@@ -387,7 +392,7 @@ class WeightViewModel(
             )
 
             database.upsertWeight(entry)
-            tokenStorage.setUserWeight(weight)
+            profilePrefs.setWeight(weight)
             com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy.markDomainEngaged(
                 tokenStorage = tokenStorage,
                 type = com.yusufteker.healthtrack.core.model.HealthReminderType.WEIGHT,
@@ -435,7 +440,7 @@ class WeightViewModel(
             )
 
             val summary = deviceHealthSyncManager.mergeSnapshot(snapshot)
-            tokenStorage.setWeightScaleTipDismissed(true)
+            popupPrefs.setWeightScaleTipDismissed(true)
             val fatSuffix = reading.bodyFatPercent?.let { " • %$it ${trEn("Yağ", "Fat", lang)}" }.orEmpty()
             val muscleSuffix = reading.musclePercent?.let { " • %$it ${trEn("Kas", "Muscle", lang)}" }.orEmpty()
             val msg = if (summary.totalChanges > 0) {
@@ -468,7 +473,7 @@ class WeightViewModel(
             }
             return
         }
-        tokenStorage.setUserTargetWeight(newTarget)
+        profilePrefs.setTargetWeight(newTarget)
         val updatedMsg = trEn("Hedef kilo güncellendi: $newTarget kg", "Target weight updated: $newTarget kg", lang)
         _state.update {
             it.copy(
@@ -499,7 +504,7 @@ class WeightViewModel(
             val remaining = database.getWeights(userId).sortedBy { it.date }
             val latest = remaining.lastOrNull()?.weightKg
             if (latest != null && latest > 0.0) {
-                tokenStorage.setUserWeight(latest)
+                profilePrefs.setWeight(latest)
             }
             launch { syncEngine.sync() }
         }

@@ -6,6 +6,7 @@ import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
+import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
 import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
 import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
@@ -17,8 +18,8 @@ import kotlin.test.assertTrue
 class WorkoutProgramGeneratorTest {
 
     @Test
-    fun all26EquipmentAnd92ExercisesHaveCategoriesBreathingAndPaths() {
-        assertEquals(26, WorkoutEquipment.entries.size)
+    fun all27EquipmentAnd92ExercisesHaveCategoriesBreathingAndPaths() {
+        assertEquals(27, WorkoutEquipment.entries.size)
         WorkoutEquipment.entries.forEach { eq ->
             assertTrue(eq.targetMuscles.isNotEmpty(), "Equipment ${eq.id} must have targetMuscles")
             assertTrue(eq.imagePath.startsWith("equipment/eq_"), "Equipment ${eq.id} invalid path: ${eq.imagePath}")
@@ -65,7 +66,7 @@ class WorkoutProgramGeneratorTest {
     fun ibbGymPresetGeneratesRichGymPrograms() {
         val inventory = EquipmentInventory(
             environment = TrainingEnvironment.GYM,
-            gymEquipment = WorkoutEquipment.ibbGymEquipment
+            gymEquipment = WorkoutEquipment.fullGymEquipment
         )
         val program = WorkoutProgramGenerator.generateSmartProgram(
             userId = 1,
@@ -159,6 +160,37 @@ class WorkoutProgramGeneratorTest {
     }
 
     @Test
+    fun hybridCustomRestDaysAreRespectedExactly() {
+        val inventory = EquipmentInventory(
+            environment = TrainingEnvironment.HYBRID,
+            homeEquipment = setOf(WorkoutEquipment.BODYWEIGHT, WorkoutEquipment.DUMBBELL),
+            gymEquipment = WorkoutEquipment.fullGymEquipment,
+            dayEnvironments = mapOf(
+                1 to TrainingEnvironment.GYM,
+                3 to TrainingEnvironment.HOME,
+                5 to TrainingEnvironment.GYM
+            ),
+            restDayIndices = setOf(0, 2, 4, 6)
+        )
+        val program = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 1,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = inventory
+        )
+
+        val week1 = program.weeks.first()
+        assertEquals(listOf(1, 3, 5), week1.days.filterNot { it.isRestDay }.map { it.dayIndex })
+        assertEquals(listOf(0, 2, 4, 6), week1.days.filter { it.isRestDay }.map { it.dayIndex })
+        assertEquals(TrainingEnvironment.GYM, program.dayFor(1, 1)!!.environment)
+        assertEquals(TrainingEnvironment.HOME, program.dayFor(1, 3)!!.environment)
+        assertEquals(TrainingEnvironment.GYM, program.dayFor(1, 5)!!.environment)
+    }
+
+    @Test
     fun monthlyProgramAppliesProgressiveOverloadAcrossFourWeeks() {
         val inventory = EquipmentInventory(
             environment = TrainingEnvironment.GYM,
@@ -213,5 +245,91 @@ class WorkoutProgramGeneratorTest {
         assertTrue(log.durationMinutes >= 15)
         assertTrue(log.caloriesBurned >= 45)
         assertTrue(log.rawText.isNotBlank())
+    }
+
+    @Test
+    fun homeEllipticalAndRowingMachineAreSupportedInHomeEnvironment() {
+        val homeEllipticalExercises = ExerciseCatalog.compatibleWith(
+            availableEquipment = setOf(WorkoutEquipment.BODYWEIGHT, WorkoutEquipment.ELLIPTICAL_ROWER),
+            environment = TrainingEnvironment.HOME,
+            muscleFilter = MuscleCategory.CARDIO
+        )
+        assertTrue(homeEllipticalExercises.any { it.id == "elliptical_trainer" })
+
+        val homeRowingExercises = ExerciseCatalog.compatibleWith(
+            availableEquipment = setOf(WorkoutEquipment.BODYWEIGHT, WorkoutEquipment.ROWING_MACHINE),
+            environment = TrainingEnvironment.HOME,
+            muscleFilter = MuscleCategory.FULL_BODY
+        )
+        assertTrue(homeRowingExercises.any { it.id == "rowing_machine" })
+
+        val recompProgram = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 2,
+            goal = FitnessGoal.BODY_RECOMP,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = EquipmentInventory(
+                environment = TrainingEnvironment.HOME,
+                homeEquipment = setOf(
+                    WorkoutEquipment.BODYWEIGHT,
+                    WorkoutEquipment.DUMBBELL,
+                    WorkoutEquipment.ROWING_MACHINE,
+                    WorkoutEquipment.ELLIPTICAL_ROWER
+                )
+            )
+        )
+        assertEquals(FitnessGoal.BODY_RECOMP, recompProgram.goal)
+        assertTrue(recompProgram.weeks.first().days.any { !it.isRestDay && it.exercises.isNotEmpty() })
+    }
+
+    @Test
+    fun biometricPersonalizationAdjustsStartingWeightsAndCalorieBurn() {
+        val gymInventory = EquipmentInventory(
+            environment = TrainingEnvironment.GYM,
+            gymEquipment = WorkoutEquipment.fullGymEquipment
+        )
+        val lightFemale = UserBiometrics(weightKg = 56.0, heightCm = 164.0, age = 29, gender = "FEMALE", bodyFatPercent = 24.0)
+        val heavyMale = UserBiometrics(weightKg = 96.0, heightCm = 184.0, age = 29, gender = "MALE", bodyFatPercent = 16.0)
+
+        val femaleProgram = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 1,
+            goal = FitnessGoal.BODY_RECOMP,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = gymInventory,
+            biometrics = lightFemale
+        )
+        val maleProgram = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 2,
+            goal = FitnessGoal.BODY_RECOMP,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = gymInventory,
+            biometrics = heavyMale
+        )
+
+        val femaleAvgLoad = femaleProgram.weeks.first().days.flatMap { it.exercises }.mapNotNull { it.weightKg }.average()
+        val maleAvgLoad = maleProgram.weeks.first().days.flatMap { it.exercises }.mapNotNull { it.weightKg }.average()
+        assertTrue(maleAvgLoad > femaleAvgLoad, "96kg male avg load ($maleAvgLoad) should exceed 56kg female avg load ($femaleAvgLoad)")
+
+        // Same day & body weight: heavier lifted weights and leaner body composition burn more calories
+        val sampleDay = maleProgram.weeks.first().days.first { !it.isRestDay }
+        val lighterDay = sampleDay.copy(
+            exercises = sampleDay.exercises.map { ex -> ex.copy(weightKg = ex.weightKg?.times(0.5)) }
+        )
+        val leanBio = UserBiometrics(weightKg = 85.0, bodyFatPercent = 14.0, age = 30)
+        val higherFatBio = UserBiometrics(weightKg = 85.0, bodyFatPercent = 32.0, age = 30)
+
+        val heavyBurn = sampleDay.estimatedCalories(85.0, biometrics = leanBio)
+        val lightBurn = lighterDay.estimatedCalories(85.0, biometrics = leanBio)
+        val highFatBurn = sampleDay.estimatedCalories(85.0, biometrics = higherFatBio)
+        assertTrue(heavyBurn > lightBurn, "Heavier load ($heavyBurn kcal) should burn more than lighter load ($lightBurn kcal)")
+        assertTrue(heavyBurn > highFatBurn, "Leaner 85kg athlete ($heavyBurn kcal) should burn more than 32% fat 85kg ($highFatBurn kcal)")
     }
 }

@@ -37,9 +37,9 @@ class Phase1CoreFixesTest {
             refreshToken = "ref1"
         )
         assertTrue(storage.isLoggedIn())
-        storage.setUserWeight(81.5)
-        storage.setWhatsAppNumber("05551112233")
-        storage.setCustomGeminiApiKey("AIza-secret-1")
+        storage.profile.setWeight(81.5)
+        storage.profile.setWhatsAppNumber("05551112233")
+        storage.profile.setCustomGeminiApiKey("AIza-secret-1")
 
         // Switching account directly without logout must clear previous user's scoped prefs
         storage.saveSession(
@@ -49,19 +49,19 @@ class Phase1CoreFixesTest {
             accessToken = "tok2",
             refreshToken = "ref2"
         )
-        assertEquals(0.0, storage.getUserWeight())
-        assertEquals("", storage.getWhatsAppNumber())
-        assertNull(storage.getCustomGeminiApiKey())
+        assertEquals(0.0, storage.profile.getWeight())
+        assertEquals("", storage.profile.getWhatsAppNumber())
+        assertNull(storage.profile.getCustomGeminiApiKey())
 
         // Clearing session must log out and clear user-scoped prefs
-        storage.setUserWeight(65.0)
-        storage.setCustomGeminiApiKey("AIza-secret-2")
+        storage.profile.setWeight(65.0)
+        storage.profile.setCustomGeminiApiKey("AIza-secret-2")
         storage.clearSession()
 
         assertFalse(storage.isLoggedIn())
         assertEquals(0, storage.getUserId())
-        assertEquals(0.0, storage.getUserWeight())
-        assertNull(storage.getCustomGeminiApiKey())
+        assertEquals(0.0, storage.profile.getWeight())
+        assertNull(storage.profile.getCustomGeminiApiKey())
     }
 
     @Test

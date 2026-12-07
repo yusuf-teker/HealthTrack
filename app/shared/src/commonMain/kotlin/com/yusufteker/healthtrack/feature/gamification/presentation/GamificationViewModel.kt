@@ -51,7 +51,7 @@ class GamificationViewModel(
                         selectedFriendHealthProfile = null,
                         isLoadingFriendProfile = false,
                         friendProfileError = null,
-                        mutedWorkoutFriendIds = tokenStorage.getMutedWorkoutFriendIds(session.userId)
+                        mutedWorkoutFriendIds = tokenStorage.social.getMutedWorkoutFriendIds(session.userId)
                     )
                 }
                 summaryJob?.cancel()
@@ -194,7 +194,7 @@ class GamificationViewModel(
                 } else {
                     dto
                 }
-                tokenStorage.setFriendsCount(effectiveDto.friendsCount)
+                tokenStorage.social.setFriendsCount(effectiveDto.friendsCount)
                 _state.update {
                     it.copy(
                         leaderboard = effectiveDto,
@@ -267,14 +267,14 @@ class GamificationViewModel(
                 val following = followingDeferred.await().getOrNull()
                 val mutedList = mutedDeferred.await().getOrNull()
 
-                mutedList?.let { tokenStorage.syncMutedWorkoutFriendIds(it) }
+                mutedList?.let { tokenStorage.social.syncMutedWorkoutFriendIds(it) }
                 requests?.let { friendActivityMonitor?.updatePendingFollowRequestsCount(it.size) }
                 if (followers != null || following != null) {
                     val uniqueFriends = (
                         (followers ?: _state.value.followers).map { it.id } +
                             (following ?: _state.value.following).map { it.id }
                         ).toSet().size
-                    tokenStorage.setFriendsCount(uniqueFriends)
+                    tokenStorage.social.setFriendsCount(uniqueFriends)
                 }
 
                 _state.update { current ->
@@ -282,7 +282,7 @@ class GamificationViewModel(
                         followRequests = requests ?: current.followRequests,
                         followers = followers ?: current.followers,
                         following = following ?: current.following,
-                        mutedWorkoutFriendIds = tokenStorage.getMutedWorkoutFriendIds(),
+                        mutedWorkoutFriendIds = tokenStorage.social.getMutedWorkoutFriendIds(),
                         isLoadingFollowRequests = false,
                         isLoadingSocialLists = false
                     )
@@ -296,7 +296,7 @@ class GamificationViewModel(
         val currentMuted = _state.value.mutedWorkoutFriendIds
         val isCurrentlyMuted = currentMuted.contains(friendUserId)
         val willBeEnabled = isCurrentlyMuted
-        tokenStorage.setFriendWorkoutTrackingEnabled(friendUserId, willBeEnabled)
+        tokenStorage.social.setFriendWorkoutTrackingEnabled(friendUserId, willBeEnabled)
         val updatedMuted = if (willBeEnabled) currentMuted - friendUserId else currentMuted + friendUserId
         val message = if (willBeEnabled) {
             trEn("Arkadaşının spor takibi ve bildirimleri açıldı.", "Workout tracking & alerts enabled for this friend.")

@@ -267,7 +267,7 @@ class BioTelemetryScoreEngineTest {
             refreshToken = "ref"
         )
 
-        tokenStorage.upsertSleepRecords(
+        tokenStorage.deviceSync.upsertSleepRecords(
             listOf(
                 DeviceSleepRecord(date = "2026-12-03", totalSleepMinutes = 400, sourceName = "Apple Watch"),
                 DeviceSleepRecord(date = "2026-12-04", totalSleepMinutes = 450, hrvMs = 58.0, sourceName = "Apple Watch")
@@ -275,9 +275,9 @@ class BioTelemetryScoreEngineTest {
             userId = 7
         )
 
-        val stored = tokenStorage.sleepRecordsFlow.value
+        val stored = tokenStorage.deviceSync.sleepRecordsFlow.value
         assertEquals(2, stored.size)
         assertEquals("2026-12-04", stored.first().date)
-        assertNotNull(tokenStorage.getSleepRecordForDate("2026-12-04", userId = 7))
+        assertNotNull(tokenStorage.deviceSync.getSleepRecordForDate("2026-12-04", userId = 7))
     }
 }

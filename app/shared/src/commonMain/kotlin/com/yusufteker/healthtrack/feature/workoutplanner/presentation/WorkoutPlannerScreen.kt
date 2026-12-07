@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,9 +48,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutPlanGeneratingStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutProgramDashboard
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardEnvironmentStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardEquipmentStep
@@ -102,11 +105,40 @@ fun WorkoutPlannerScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold
                         )
-                        IconButton(onClick = { onIntent(WorkoutPlannerIntent.OnCloseClicked) }) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = str("Kapat", "Close")
-                            )
+                        if (state.mode == WorkoutPlannerMode.DASHBOARD) {
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onIntent(WorkoutPlannerIntent.OnOpenNewProgramWizard) },
+                                color = HealthColors.Primary.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = HealthColors.Primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = str("Yeni", "New"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = HealthColors.Primary
+                                    )
+                                }
+                            }
+                        } else {
+                            IconButton(onClick = { onIntent(WorkoutPlannerIntent.OnCloseClicked) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = str("Kapat", "Close")
+                                )
+                            }
                         }
                     }
 
@@ -128,8 +160,9 @@ fun WorkoutPlannerScreen(
         },
         bottomBar = {
             if (state.mode == WorkoutPlannerMode.WIZARD) {
+                val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 AnimatedVisibility(
-                    visible = !WindowInsets.isImeVisible,
+                    visible = !isImeVisible,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -209,6 +242,18 @@ fun WorkoutPlannerScreen(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = HealthColors.Primary)
                     }
+                }
+                state.mode == WorkoutPlannerMode.GENERATING -> {
+                    WorkoutPlanGeneratingStep(
+                        completedSteps = state.generatingCompletedSteps,
+                        biometrics = state.userBiometrics,
+                        fitnessGoal = state.fitnessGoal,
+                        experienceLevel = state.experienceLevel,
+                        duration = state.duration,
+                        daysPerWeek = state.daysPerWeek,
+                        sessionMinutes = state.sessionMinutes,
+                        inventory = state.inventory
+                    )
                 }
                 state.mode == WorkoutPlannerMode.WIZARD -> {
                     when (state.wizardStep) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -40,7 +41,10 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -119,127 +123,42 @@ fun WorkoutProgramDashboard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Program Header & Quick Actions
-        item(key = "header") {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                elevation = 6.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+        // Compact Monthly Week 1..4 Selector (only shown for 4-week plans)
+        if (program.duration == WorkoutProgramDuration.MONTHLY && program.weeks.size > 1) {
+            item(key = "monthly_weeks") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = program.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${program.goal.localizedTitle(language)} • ${program.level.localizedLabel(language)} • ${program.inventory.environment.localizedLabel(language)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        program.weeks.forEach { w ->
+                            val selected = w.weekNumber == state.selectedWeekNumber
                             Surface(
                                 modifier = Modifier
+                                    .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onIntent(WorkoutPlannerIntent.OnOpenEditEquipment) },
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    .clickable { onIntent(WorkoutPlannerIntent.OnSelectWeek(w.weekNumber)) },
+                                color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Build,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = str("Aletler", "Gear"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onIntent(WorkoutPlannerIntent.OnOpenNewProgramWizard) },
-                                color = HealthColors.Primary.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = HealthColors.Primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = str("Yeni", "New"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = HealthColors.Primary
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Monthly Week 1..4 Selector
-                    if (program.duration == WorkoutProgramDuration.MONTHLY && program.weeks.size > 1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                program.weeks.forEach { w ->
-                                    val selected = w.weekNumber == state.selectedWeekNumber
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { onIntent(WorkoutPlannerIntent.OnSelectWeek(w.weekNumber)) },
-                                        color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(
-                                            text = str("H${w.weekNumber}", "W${w.weekNumber}"),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.padding(vertical = 7.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            currentWeek?.let {
                                 Text(
-                                    text = it.localizedFocusLabel(language),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = HealthColors.Primary
+                                    text = str("H${w.weekNumber}", "W${w.weekNumber}"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 7.dp)
                                 )
                             }
                         }
+                    }
+                    currentWeek?.let {
+                        Text(
+                            text = it.localizedFocusLabel(language),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HealthColors.Primary
+                        )
                     }
                 }
             }
@@ -272,9 +191,9 @@ fun WorkoutProgramDashboard(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = shortDays.getOrElse(day.dayIndex) { "D" },
@@ -284,18 +203,17 @@ fun WorkoutProgramDashboard(
                                 )
                                 Text(
                                     text = when {
-                                        loggedToday -> "✅"
-                                        day.isRestDay -> "🛌"
-                                        day.environment == TrainingEnvironment.HOME -> "🏠"
-                                        else -> "🏋️"
+                                        loggedToday -> "✓"
+                                        day.isRestDay -> "—"
+                                        else -> "${day.exercises.size}"
                                     },
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = if (day.isRestDay) "-" else "${day.exercises.size}",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = when {
+                                        loggedToday -> Color(0xFF10B981)
+                                        selected -> HealthColors.Primary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 )
                             }
                         }
@@ -308,7 +226,10 @@ fun WorkoutProgramDashboard(
         if (currentDay != null) {
             item(key = "day_hero_${currentDay.dayIndex}") {
                 val estMinutes = currentDay.estimatedDurationMinutes()
-                val estCalories = currentDay.estimatedCalories(state.userWeightKg)
+                val estCalories = currentDay.estimatedCalories(
+                    userWeightKg = state.userWeightKg,
+                    biometrics = state.userBiometrics
+                )
 
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -385,28 +306,72 @@ fun WorkoutProgramDashboard(
                         }
 
                         if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
-                            Button(
-                                onClick = { onIntent(WorkoutPlannerIntent.OnQuickLogSelectedDay) },
-                                modifier = Modifier.fillMaxWidth().bounceClick(),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (state.isTodayLoggedInSelectedDay) Color(0xFF10B981) else HealthColors.Primary
+                            val doneCount = currentDay.exercises.count { it.id in state.completedExerciseIds }
+                            val totalCount = currentDay.exercises.size
+                            val checkedExercises = currentDay.exercises.filter { it.id in state.completedExerciseIds }
+                            val checkedCalories = if (checkedExercises.isNotEmpty()) {
+                                currentDay.copy(exercises = checkedExercises).estimatedCalories(
+                                    userWeightKg = state.userWeightKg,
+                                    biometrics = state.userBiometrics
                                 )
-                            ) {
-                                Icon(
-                                    imageVector = if (state.isTodayLoggedInSelectedDay) Icons.Default.CheckCircle else Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (state.isTodayLoggedInSelectedDay) {
-                                        str("Bugün Kaydedildi • Tekrar Ekle", "Logged Today • Log Again")
-                                    } else {
-                                        str("Tek Tıkla Antrenmanı Kaydet (~$estCalories kcal)", "One-Tap Log Workout (~$estCalories kcal)")
-                                    },
-                                    fontWeight = FontWeight.Bold
-                                )
+                            } else {
+                                0
+                            }
+
+                            if (doneCount > 0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onIntent(WorkoutPlannerIntent.OnCancelWorkoutSession) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(0.65f)
+                                    ) {
+                                        Text(str("Temizle", "Clear"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = { onIntent(WorkoutPlannerIntent.OnFinishAndLogWorkoutSession) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                        modifier = Modifier.weight(1.55f).bounceClick()
+                                    ) {
+                                        Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = str(
+                                                "Seçilenleri Kaydet ($doneCount/$totalCount • ~$checkedCalories kcal)",
+                                                "Log Selected ($doneCount/$totalCount • ~$checkedCalories kcal)"
+                                            ),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            } else {
+                                Button(
+                                    onClick = { onIntent(WorkoutPlannerIntent.OnQuickLogSelectedDay) },
+                                    modifier = Modifier.fillMaxWidth().bounceClick(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Bolt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = str(
+                                            "Tüm Günü Kaydet (~$estCalories kcal)",
+                                            "Log Full Day (~$estCalories kcal)"
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -452,6 +417,11 @@ fun WorkoutProgramDashboard(
                         PlannedExerciseCard(
                             planned = planned,
                             definition = def,
+                            isSessionActive = state.isWorkoutSessionActive,
+                            isSessionChecked = planned.id in state.completedExerciseIds,
+                            isLoggedToday = planned.id in state.loggedExerciseIdsToday,
+                            onToggleSessionCheck = { onIntent(WorkoutPlannerIntent.OnToggleExerciseCompleted(planned.id)) },
+                            onLogSingle = { onIntent(WorkoutPlannerIntent.OnLogSingleExercise(planned.id)) },
                             onOpenAnimation = { onIntent(WorkoutPlannerIntent.OnOpenExerciseDetail(def.id)) },
                             onEdit = { onIntent(WorkoutPlannerIntent.OnOpenEditPlannedExercise(planned.id)) },
                             onSwap = { onIntent(WorkoutPlannerIntent.OnOpenSwapExercise(planned.id)) },
@@ -567,6 +537,11 @@ fun WorkoutProgramDashboard(
 private fun PlannedExerciseCard(
     planned: PlannedExercise,
     definition: ExerciseDefinition,
+    isSessionActive: Boolean,
+    isSessionChecked: Boolean,
+    isLoggedToday: Boolean,
+    onToggleSessionCheck: () -> Unit,
+    onLogSingle: () -> Unit,
     onOpenAnimation: () -> Unit,
     onEdit: () -> Unit,
     onSwap: () -> Unit,
@@ -577,30 +552,30 @@ private fun PlannedExerciseCard(
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         elevation = 4.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .heightIn(min = 128.dp)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Animated 2-frame sprite thumbnail (tap to inspect large animation & form)
             ExerciseAnimationBox(
                 exercise = definition,
-                modifier = Modifier
-                    .size(84.dp)
-                    .clickable(onClick = onOpenAnimation),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.size(104.dp),
+                shape = RoundedCornerShape(16.dp),
                 showPhaseBadge = true,
-                showPlayPauseControl = false
+                showPlayPauseControl = false,
+                onClick = onOpenAnimation
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -693,24 +668,75 @@ private fun PlannedExerciseCard(
             }
 
             Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.End
             ) {
-                IconButton(onClick = onSwap, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.SwapHoriz,
-                        contentDescription = str("Değiştir", "Swap"),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onToggleSessionCheck),
+                    shape = RoundedCornerShape(10.dp),
+                    color = when {
+                        isSessionChecked -> Color(0xFF10B981)
+                        isLoggedToday -> Color(0xFF10B981).copy(alpha = 0.16f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            isSessionChecked || isLoggedToday -> Color(0xFF10B981)
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        }
                     )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isSessionChecked || isLoggedToday) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = when {
+                                isSessionChecked -> Color.White
+                                isLoggedToday -> Color(0xFF10B981)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = when {
+                                isSessionChecked -> str("Yapıldı", "Done")
+                                isLoggedToday -> str("Eklendi", "Logged")
+                                else -> str("Seç", "Select")
+                            },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                isSessionChecked -> Color.White
+                                isLoggedToday -> Color(0xFF10B981)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
                 }
-                IconButton(onClick = onRemove, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = str("Kaldır", "Remove"),
-                        tint = Color(0xFFEF4444).copy(alpha = 0.8f),
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    IconButton(onClick = onSwap, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.SwapHoriz,
+                            contentDescription = str("Değiştir", "Swap"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                    IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = str("Kaldır", "Remove"),
+                            tint = Color(0xFFEF4444).copy(alpha = 0.8f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1109,14 +1135,17 @@ private fun SwapExerciseSheetContent(
                         elevation = 2.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 96.dp)
+                                .padding(12.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ExerciseAnimationBox(
                                 exercise = def,
-                                modifier = Modifier.size(64.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.size(78.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 showPhaseBadge = false
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -1180,9 +1209,28 @@ private fun CategorizedExercisePickerSheetContent(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             FilterChip(
-                selected = state.catalogMuscleFilter == null,
-                onClick = { onIntent(WorkoutPlannerIntent.OnCatalogMuscleFilterSelected(null)) },
+                selected = state.catalogMuscleFilter == null && !state.catalogOnlyFavorites,
+                onClick = {
+                    onIntent(WorkoutPlannerIntent.OnCatalogOnlyFavoritesChanged(false))
+                    onIntent(WorkoutPlannerIntent.OnCatalogMuscleFilterSelected(null))
+                },
                 label = { Text(str("Tümü", "All")) }
+            )
+            FilterChip(
+                selected = state.catalogOnlyFavorites,
+                onClick = {
+                    onIntent(WorkoutPlannerIntent.OnCatalogOnlyFavoritesChanged(!state.catalogOnlyFavorites))
+                },
+                label = {
+                    Text(
+                        text = str("⭐ Favori Aletlerim (${state.favoriteEquipment.size})", "⭐ Favorite Gear (${state.favoriteEquipment.size})"),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFFF59E0B).copy(alpha = 0.22f),
+                    selectedLabelColor = Color(0xFFF59E0B)
+                )
             )
             MuscleCategory.entries.forEach { m ->
                 val active = state.catalogMuscleFilter == m
@@ -1227,14 +1275,17 @@ private fun CategorizedExercisePickerSheetContent(
                     elevation = 2.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 96.dp)
+                            .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ExerciseAnimationBox(
                             exercise = def,
-                            modifier = Modifier.size(60.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.size(78.dp),
+                            shape = RoundedCornerShape(14.dp),
                             showPhaseBadge = false
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -1245,8 +1296,11 @@ private fun CategorizedExercisePickerSheetContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val savedWeightKg = state.lastWeightsKg[def.id]
+                                ?: def.requiredEquipment.firstOrNull { it.supportsWeightKg }?.let { state.equipmentWeightsKg[it.id] }
+                            val weightSuffix = savedWeightKg?.let { " • ${if (it % 1.0 == 0.0) it.toInt() else it} kg" } ?: ""
                             Text(
-                                text = "${def.primaryMuscle.localizedLabel(language)} • ${def.defaultSets}×${def.defaultReps}",
+                                text = "${def.primaryMuscle.localizedLabel(language)} • ${def.defaultSets}×${def.defaultReps}$weightSuffix",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = accent,
                                 fontWeight = FontWeight.SemiBold

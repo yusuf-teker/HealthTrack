@@ -202,43 +202,64 @@ fun EditGoalsDialog(
                     )
                 }
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    GoalPresetChip(
-                        title = FitnessGoal.LOSE_WEIGHT.localizedTitle(lang),
-                        sub = "1.2x (${(currentWeight * 1.2).toInt()}g)",
-                        isSelected = selectedFitnessGoal == FitnessGoal.LOSE_WEIGHT,
-                        onClick = {
-                            selectedFitnessGoal = FitnessGoal.LOSE_WEIGHT
-                            applyPreset(FitnessGoal.LOSE_WEIGHT)
-                            fiberText = "30"
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    GoalPresetChip(
-                        title = FitnessGoal.MAINTAIN.localizedTitle(lang),
-                        sub = "1.0x (${(currentWeight * 1.0).toInt()}g)",
-                        isSelected = selectedFitnessGoal == FitnessGoal.MAINTAIN,
-                        onClick = {
-                            selectedFitnessGoal = FitnessGoal.MAINTAIN
-                            applyPreset(FitnessGoal.MAINTAIN)
-                            fiberText = "30"
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    GoalPresetChip(
-                        title = FitnessGoal.BUILD_MUSCLE.localizedTitle(lang),
-                        sub = "1.4x (${(currentWeight * 1.4).toInt()}g)",
-                        isSelected = selectedFitnessGoal == FitnessGoal.BUILD_MUSCLE,
-                        onClick = {
-                            selectedFitnessGoal = FitnessGoal.BUILD_MUSCLE
-                            applyPreset(FitnessGoal.BUILD_MUSCLE)
-                            fiberText = "35"
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GoalPresetChip(
+                            title = FitnessGoal.LOSE_WEIGHT.localizedTitle(lang),
+                            sub = "1.2x (${(currentWeight * 1.2).toInt()}g)",
+                            isSelected = selectedFitnessGoal == FitnessGoal.LOSE_WEIGHT,
+                            onClick = {
+                                selectedFitnessGoal = FitnessGoal.LOSE_WEIGHT
+                                applyPreset(FitnessGoal.LOSE_WEIGHT)
+                                fiberText = "30"
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GoalPresetChip(
+                            title = FitnessGoal.BODY_RECOMP.localizedTitle(lang),
+                            sub = "1.6x (${(currentWeight * 1.6).toInt()}g)",
+                            isSelected = selectedFitnessGoal == FitnessGoal.BODY_RECOMP,
+                            onClick = {
+                                selectedFitnessGoal = FitnessGoal.BODY_RECOMP
+                                applyPreset(FitnessGoal.BODY_RECOMP)
+                                fiberText = "35"
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GoalPresetChip(
+                            title = FitnessGoal.MAINTAIN.localizedTitle(lang),
+                            sub = "1.0x (${(currentWeight * 1.0).toInt()}g)",
+                            isSelected = selectedFitnessGoal == FitnessGoal.MAINTAIN,
+                            onClick = {
+                                selectedFitnessGoal = FitnessGoal.MAINTAIN
+                                applyPreset(FitnessGoal.MAINTAIN)
+                                fiberText = "30"
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GoalPresetChip(
+                            title = FitnessGoal.BUILD_MUSCLE.localizedTitle(lang),
+                            sub = "1.4x (${(currentWeight * 1.4).toInt()}g)",
+                            isSelected = selectedFitnessGoal == FitnessGoal.BUILD_MUSCLE,
+                            onClick = {
+                                selectedFitnessGoal = FitnessGoal.BUILD_MUSCLE
+                                applyPreset(FitnessGoal.BUILD_MUSCLE)
+                                fiberText = "35"
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 // Senkronize Hedef & Kilo Bilgi Kartı

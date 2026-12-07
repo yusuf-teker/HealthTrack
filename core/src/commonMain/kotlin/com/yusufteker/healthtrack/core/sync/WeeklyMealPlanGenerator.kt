@@ -370,13 +370,14 @@ object WeeklyMealPlanGenerator {
         val scaledProtein = recipe.proteinG * bestMult
         val proteinDeficit = (targetProtein - scaledProtein).coerceAtLeast(0.0)
         val proteinPenaltyWeight = when (fitnessGoal) {
+            FitnessGoal.BODY_RECOMP -> 1.15
             FitnessGoal.BUILD_MUSCLE -> 1.1
             FitnessGoal.LOSE_WEIGHT -> 0.9
             FitnessGoal.MAINTAIN -> 0.55
         }
         score -= (proteinDeficit * proteinPenaltyWeight).coerceAtMost(24.0)
 
-        if (fitnessGoal == FitnessGoal.LOSE_WEIGHT && recipe.fiberG >= 6.0) {
+        if ((fitnessGoal == FitnessGoal.LOSE_WEIGHT || fitnessGoal == FitnessGoal.BODY_RECOMP) && recipe.fiberG >= 6.0) {
             score += 6.0
         }
 

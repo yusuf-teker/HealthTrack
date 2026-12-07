@@ -6,6 +6,7 @@ import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
 import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.preferences.ReminderPreferences
 
 /**
  * Pure, platform-agnostic business logic for checking reminder triggers and formatting
@@ -24,14 +25,26 @@ object HealthReminderLogic {
         todayIso: String,
         database: HealthDatabase,
         tokenStorage: TokenStorage
+    ): Boolean = shouldSendWeightReminder(
+        userId = userId,
+        todayIso = todayIso,
+        database = database,
+        reminderPrefs = tokenStorage.reminders
+    )
+
+    fun shouldSendWeightReminder(
+        userId: Int,
+        todayIso: String,
+        database: HealthDatabase,
+        reminderPrefs: ReminderPreferences
     ): Boolean {
         if (userId == 0) return false
 
-        val freq = tokenStorage.getWeightReminderFrequency()
+        val freq = reminderPrefs.getWeightReminderFrequency()
         if (freq == WeightReminderFrequency.OFF) return false
 
         // Do not notify twice on the same day
-        if (tokenStorage.getLastWeightReminderDate() == todayIso) return false
+        if (reminderPrefs.getLastWeightReminderDate() == todayIso) return false
 
         val weights = database.getWeights(userId)
         // If already logged weight today, no need to remind
@@ -100,12 +113,24 @@ object HealthReminderLogic {
         todayIso: String,
         database: HealthDatabase,
         tokenStorage: TokenStorage
+    ): Boolean = shouldSendFoodReminder(
+        userId = userId,
+        todayIso = todayIso,
+        database = database,
+        reminderPrefs = tokenStorage.reminders
+    )
+
+    fun shouldSendFoodReminder(
+        userId: Int,
+        todayIso: String,
+        database: HealthDatabase,
+        reminderPrefs: ReminderPreferences
     ): Boolean {
         if (userId == 0) return false
-        if (!tokenStorage.isFoodReminderEnabled()) return false
+        if (!reminderPrefs.isFoodReminderEnabled()) return false
 
         // Do not notify twice on the same day
-        if (tokenStorage.getLastFoodReminderDate() == todayIso) return false
+        if (reminderPrefs.getLastFoodReminderDate() == todayIso) return false
 
         val foods = database.getFoods(userId, todayIso)
         return foods.isEmpty()

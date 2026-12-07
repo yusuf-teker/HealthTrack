@@ -45,7 +45,7 @@ class HealthTrackApplication : Application() {
             runCatching { koin.get<HealthDatabase>() }
             BackgroundHealthSyncScheduler.init(this@HealthTrackApplication)
             val autoSyncEnabled = runCatching {
-                koin.get<TokenStorage>().isAutoDeviceSyncEnabled()
+                koin.get<TokenStorage>().deviceSync.isAutoDeviceSyncEnabled()
             }.getOrDefault(true)
             BackgroundHealthSyncScheduler.syncSchedule(this@HealthTrackApplication, autoSyncEnabled)
             // Defer non-critical notification channel & GMS/HMS push token refresh until after first frame

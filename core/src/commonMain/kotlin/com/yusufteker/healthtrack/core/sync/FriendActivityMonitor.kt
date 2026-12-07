@@ -35,7 +35,8 @@ class FriendActivityMonitor(
     val currentBanner: StateFlow<FriendNotificationEvent?> = _currentBanner.asStateFlow()
     private val _pendingFollowRequestsCount = MutableStateFlow(0)
     val pendingFollowRequestsCount: StateFlow<Int> = _pendingFollowRequestsCount.asStateFlow()
-    private val _hasUnreadNotifications = MutableStateFlow(tokenStorage.getHasUnreadNotificationBadge())
+    private val socialPrefs = tokenStorage.social
+    private val _hasUnreadNotifications = MutableStateFlow(socialPrefs.getHasUnreadNotificationBadge())
     val hasUnreadNotifications: StateFlow<Boolean> = _hasUnreadNotifications.asStateFlow()
     private val checkMutex = Mutex()
     private var lastCheckMs: Long = 0L
@@ -55,7 +56,7 @@ class FriendActivityMonitor(
     suspend fun observeLivePushBus() {
         FriendNotificationBus.liveEvents.collect { event ->
             if (event.type == FriendActivityType.MEAL) return@collect
-            if (event.type == FriendActivityType.WORKOUT && !tokenStorage.isFriendWorkoutTrackingEnabled(event.actorUserId)) {
+            if (event.type == FriendActivityType.WORKOUT && !socialPrefs.isFriendWorkoutTrackingEnabled(event.actorUserId)) {
                 return@collect
             }
             markHasUnreadNotification()
@@ -68,7 +69,7 @@ class FriendActivityMonitor(
                 enqueueForImmediateDisplay(event)
             } else {
                 // Save so it shows up as a top popup as soon as the user signs in / opens the app
-                tokenStorage.enqueuePendingFriendNotification(event)
+                socialPrefs.enqueuePendingFriendNotification(event)
             }
         }
     }
@@ -79,12 +80,12 @@ class FriendActivityMonitor(
      */
     fun flushPendingPushes(): List<FriendNotificationEvent> {
         syncUnreadBadgeFromStorage()
-        val storedPushes = tokenStorage.getPendingFriendNotifications()
+        val storedPushes = socialPrefs.getPendingFriendNotifications()
         if (storedPushes.isEmpty()) return emptyList()
-        tokenStorage.clearPendingFriendNotifications()
+        socialPrefs.clearPendingFriendNotifications()
         val eligible = storedPushes
             .filter(::isSupportedNotification)
-            .filter { it.type != FriendActivityType.WORKOUT || tokenStorage.isFriendWorkoutTrackingEnabled(it.actorUserId) }
+            .filter { it.type != FriendActivityType.WORKOUT || socialPrefs.isFriendWorkoutTrackingEnabled(it.actorUserId) }
         if (eligible.isNotEmpty()) {
             markHasUnreadNotification()
             val nowMs = currentTimeMillis()
@@ -128,13 +129,13 @@ class FriendActivityMonitor(
 
         // Sync muted workout friend ids from backend
         apiClient.getMutedWorkoutFriendIds().onSuccess { mutedList ->
-            tokenStorage.syncMutedWorkoutFriendIds(mutedList, userId)
+            socialPrefs.syncMutedWorkoutFriendIds(mutedList, userId)
         }
 
         val generatedEvents = mutableListOf<FriendNotificationEvent>()
 
         // 2. Check new incoming follow requests
-        val seenRequestIds = tokenStorage.getSeenFollowRequestIds(userId)
+        val seenRequestIds = socialPrefs.getSeenFollowRequestIds(userId)
         val requestsResult = apiClient.getFollowRequests()
         requestsResult.onSuccess { requests ->
             _pendingFollowRequestsCount.value = requests.size
@@ -143,7 +144,7 @@ class FriendActivityMonitor(
             newlyArrived.forEach { req ->
                 generatedEvents.add(buildFollowRequestNotification(req, nowMs))
             }
-            tokenStorage.saveSeenFollowRequestIds(userId, seenRequestIds + currentIds)
+            socialPrefs.saveSeenFollowRequestIds(userId, seenRequestIds + currentIds)
         }.onFailure { err ->
             if (err is CancellationException) throw err
             Napier.d("Follow request poll skipped: ${err.message}", tag = "FRIEND_NOTIFY")
@@ -157,11 +158,11 @@ class FriendActivityMonitor(
             dateIso = todayIso
         )
         leaderboardResult.onSuccess { dto ->
-            tokenStorage.setFriendsCount(dto.friendsCount, userId)
-            val previousBaseline = tokenStorage.getFriendActivityBaseline(userId, todayIso)
+            socialPrefs.setFriendsCount(dto.friendsCount, userId)
+            val previousBaseline = socialPrefs.getFriendActivityBaseline(userId, todayIso)
             val currentFriends = dto.entries.filter { !it.isCurrentUser && it.userId != userId }
 
-            val mutedIds = tokenStorage.getMutedWorkoutFriendIds(userId)
+            val mutedIds = socialPrefs.getMutedWorkoutFriendIds(userId)
             val detected = detectFriendActivityChanges(
                 previous = previousBaseline.orEmpty(),
                 current = currentFriends,
@@ -181,7 +182,7 @@ class FriendActivityMonitor(
                     streakDays = entry.streakDays
                 )
             }
-            tokenStorage.saveFriendActivityBaseline(userId, todayIso, updatedBaseline)
+            socialPrefs.saveFriendActivityBaseline(userId, todayIso, updatedBaseline)
         }.onFailure { err ->
             if (err is CancellationException) throw err
             Napier.d("Friend leaderboard poll skipped: ${err.message}", tag = "FRIEND_NOTIFY")
@@ -235,16 +236,16 @@ class FriendActivityMonitor(
 
     fun markHasUnreadNotification() {
         _hasUnreadNotifications.value = true
-        tokenStorage.setHasUnreadNotificationBadge(true)
+        socialPrefs.setHasUnreadNotificationBadge(true)
     }
 
     fun markNotificationsAsRead() {
         _hasUnreadNotifications.value = false
-        tokenStorage.setHasUnreadNotificationBadge(false)
+        socialPrefs.setHasUnreadNotificationBadge(false)
     }
 
     fun syncUnreadBadgeFromStorage() {
-        if (tokenStorage.getHasUnreadNotificationBadge()) {
+        if (socialPrefs.getHasUnreadNotificationBadge()) {
             _hasUnreadNotifications.value = true
         }
     }
@@ -254,7 +255,7 @@ class FriendActivityMonitor(
         _currentBanner.value = null
         _pendingFollowRequestsCount.value = 0
         _hasUnreadNotifications.value = false
-        tokenStorage.setHasUnreadNotificationBadge(false)
+        socialPrefs.setHasUnreadNotificationBadge(false)
         recentPushWorkoutActorMs.clear()
         recentBannerKeys.clear()
         lastCheckMs = 0L

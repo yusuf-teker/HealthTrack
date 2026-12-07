@@ -42,7 +42,7 @@ class WeeklySummaryAndAntiSpamTest {
             accessToken = "tok",
             refreshToken = "ref"
         )
-        tokenStorage.setUserFitnessGoal(FitnessGoal.MAINTAIN)
+        tokenStorage.profile.setFitnessGoal(FitnessGoal.MAINTAIN)
         database.upsertNutritionGoal(NutritionGoal(id = "g7", userId = 7, calories = 2000))
 
         // Today is Wednesday 2026-11-25 -> Previous week is Mon 2026-11-16 .. Sun 2026-11-22
@@ -133,7 +133,7 @@ class WeeklySummaryAndAntiSpamTest {
 
         // First check for 2026-11-16 week -> allowed
         assertTrue(
-            tokenStorage.shouldShowWeeklySummaryPopup(
+            tokenStorage.popups.shouldShowWeeklySummaryPopup(
                 userId = 12,
                 prevWeekMondayIso = "2026-11-16",
                 hasEnoughData = true
@@ -141,7 +141,7 @@ class WeeklySummaryAndAntiSpamTest {
         )
         // Not enough data -> blocked
         assertFalse(
-            tokenStorage.shouldShowWeeklySummaryPopup(
+            tokenStorage.popups.shouldShowWeeklySummaryPopup(
                 userId = 12,
                 prevWeekMondayIso = "2026-11-16",
                 hasEnoughData = false
@@ -149,9 +149,9 @@ class WeeklySummaryAndAntiSpamTest {
         )
 
         // Mark seen -> blocked on subsequent opens for the same week
-        tokenStorage.markWeeklySummarySeen("2026-11-16", userId = 12)
+        tokenStorage.popups.markWeeklySummarySeen("2026-11-16", userId = 12)
         assertFalse(
-            tokenStorage.shouldShowWeeklySummaryPopup(
+            tokenStorage.popups.shouldShowWeeklySummaryPopup(
                 userId = 12,
                 prevWeekMondayIso = "2026-11-16",
                 hasEnoughData = true
@@ -160,7 +160,7 @@ class WeeklySummaryAndAntiSpamTest {
 
         // Next completed week -> allowed once again
         assertTrue(
-            tokenStorage.shouldShowWeeklySummaryPopup(
+            tokenStorage.popups.shouldShowWeeklySummaryPopup(
                 userId = 12,
                 prevWeekMondayIso = "2026-11-23",
                 hasEnoughData = true
@@ -168,18 +168,18 @@ class WeeklySummaryAndAntiSpamTest {
         )
 
         // Disabled via "Don't show again" -> suppressed even for a new week, re-enabled -> allowed again
-        tokenStorage.setWeeklySummaryPopupEnabled(false)
-        assertFalse(tokenStorage.isWeeklySummaryPopupEnabled())
+        tokenStorage.popups.setWeeklySummaryPopupEnabled(false)
+        assertFalse(tokenStorage.popups.isWeeklySummaryPopupEnabled())
         assertFalse(
-            tokenStorage.shouldShowWeeklySummaryPopup(
+            tokenStorage.popups.shouldShowWeeklySummaryPopup(
                 userId = 12,
                 prevWeekMondayIso = "2026-11-23",
                 hasEnoughData = true
             )
         )
-        tokenStorage.setWeeklySummaryPopupEnabled(true)
+        tokenStorage.popups.setWeeklySummaryPopupEnabled(true)
         assertTrue(
-            tokenStorage.shouldShowWeeklySummaryPopup(
+            tokenStorage.popups.shouldShowWeeklySummaryPopup(
                 userId = 12,
                 prevWeekMondayIso = "2026-11-23",
                 hasEnoughData = true
@@ -290,7 +290,7 @@ class WeeklySummaryAndAntiSpamTest {
         // Send 2 consecutive food reminders on Nov 20 and Nov 21 -> ignored count becomes 2
         SmartNotificationAntiSpamPolicy.recordSent(tokenStorage, HealthReminderType.FOOD, "2026-11-20", baseMs)
         SmartNotificationAntiSpamPolicy.recordSent(tokenStorage, HealthReminderType.FOOD, "2026-11-21", baseMs + 86_400_000L)
-        assertEquals(2, tokenStorage.getIgnoredFoodNotificationCount())
+        assertEquals(2, tokenStorage.reminders.getIgnoredFoodNotificationCount())
 
         // On Nov 22 (1 day later): blocked because 2 ignores require >= 2 days backoff
         val blockedNextDay = SmartNotificationAntiSpamPolicy.evaluateFromStorage(
@@ -319,7 +319,7 @@ class WeeklySummaryAndAntiSpamTest {
         SmartNotificationAntiSpamPolicy.recordSent(tokenStorage, HealthReminderType.FOOD, "2026-11-23", baseMs + 3 * 86_400_000L)
         SmartNotificationAntiSpamPolicy.recordSent(tokenStorage, HealthReminderType.FOOD, "2026-11-26", baseMs + 6 * 86_400_000L)
         SmartNotificationAntiSpamPolicy.recordSent(tokenStorage, HealthReminderType.FOOD, "2026-11-29", baseMs + 9 * 86_400_000L)
-        assertEquals(5, tokenStorage.getIgnoredFoodNotificationCount())
+        assertEquals(5, tokenStorage.reminders.getIgnoredFoodNotificationCount())
         assertEquals(7, SmartNotificationAntiSpamPolicy.requiredBackoffDays(5))
 
         // User logs food -> ignored count resets to 0 immediately
@@ -328,7 +328,7 @@ class WeeklySummaryAndAntiSpamTest {
             type = HealthReminderType.FOOD,
             nowMs = baseMs + 10 * 86_400_000L
         )
-        assertEquals(0, tokenStorage.getIgnoredFoodNotificationCount())
+        assertEquals(0, tokenStorage.reminders.getIgnoredFoodNotificationCount())
     }
 
     @Test
@@ -336,7 +336,7 @@ class WeeklySummaryAndAntiSpamTest {
         val tokenStorage = TokenStorage(MapSettings())
         val baseMs = 1_700_000_000_000L
 
-        tokenStorage.saveRestModeConfig(
+        tokenStorage.nutrition.saveRestModeConfig(
             RestModeConfig(
                 isEnabled = true,
                 reason = RestModeReason.VACATION,
@@ -367,7 +367,7 @@ class WeeklySummaryAndAntiSpamTest {
             nowMs = baseMs
         )
         assertTrue(allowedAfterVacation.allowed)
-        val expiredConfig = tokenStorage.getRestModeConfig("2026-12-07")
+        val expiredConfig = tokenStorage.nutrition.getRestModeConfig("2026-12-07")
         assertFalse(expiredConfig.isEnabled)
         assertTrue(expiredConfig.historicalProtectedDates.containsAll(listOf("2026-12-04", "2026-12-05", "2026-12-06")))
     }

@@ -27,11 +27,11 @@ class DailyRecapBuilderTest {
             refreshToken = "ref"
         )
 
-        assertTrue(tokenStorage.shouldShowDailyRecapPopup(userId, "2026-11-29"))
-        tokenStorage.markDailyRecapSeen("2026-11-29", userId)
+        assertTrue(tokenStorage.popups.shouldShowDailyRecapPopup(userId, "2026-11-29"))
+        tokenStorage.popups.markDailyRecapSeen("2026-11-29", userId)
 
-        assertFalse(tokenStorage.shouldShowDailyRecapPopup(userId, "2026-11-29"))
-        assertTrue(tokenStorage.shouldShowDailyRecapPopup(userId, "2026-11-30"))
+        assertFalse(tokenStorage.popups.shouldShowDailyRecapPopup(userId, "2026-11-29"))
+        assertTrue(tokenStorage.popups.shouldShowDailyRecapPopup(userId, "2026-11-30"))
     }
 
     @Test
@@ -146,25 +146,25 @@ class DailyRecapBuilderTest {
         )
 
         // Disable Daily Recap popup -> suppressed even on a brand new calendar day
-        tokenStorage.setDailyRecapPopupEnabled(false)
-        assertFalse(tokenStorage.isDailyRecapPopupEnabled())
-        assertFalse(tokenStorage.shouldShowDailyRecapPopup(userId, "2026-12-01"))
+        tokenStorage.popups.setDailyRecapPopupEnabled(false)
+        assertFalse(tokenStorage.popups.isDailyRecapPopupEnabled())
+        assertFalse(tokenStorage.popups.shouldShowDailyRecapPopup(userId, "2026-12-01"))
 
         // Re-enable -> shown again
-        tokenStorage.setDailyRecapPopupEnabled(true)
-        assertTrue(tokenStorage.isDailyRecapPopupEnabled())
-        assertTrue(tokenStorage.shouldShowDailyRecapPopup(userId, "2026-12-01"))
+        tokenStorage.popups.setDailyRecapPopupEnabled(true)
+        assertTrue(tokenStorage.popups.isDailyRecapPopupEnabled())
+        assertTrue(tokenStorage.popups.shouldShowDailyRecapPopup(userId, "2026-12-01"))
 
         // Reactive tip dismissal flows update immediately
-        assertFalse(tokenStorage.workoutDeviceTipDismissedFlow.value)
-        assertFalse(tokenStorage.weightScaleTipDismissedFlow.value)
-        tokenStorage.setWorkoutDeviceTipDismissed(true)
-        tokenStorage.setWeightScaleTipDismissed(true)
-        assertTrue(tokenStorage.workoutDeviceTipDismissedFlow.value)
-        assertTrue(tokenStorage.weightScaleTipDismissedFlow.value)
-        tokenStorage.setWorkoutDeviceTipDismissed(false)
-        tokenStorage.setWeightScaleTipDismissed(false)
-        assertFalse(tokenStorage.workoutDeviceTipDismissedFlow.value)
-        assertFalse(tokenStorage.weightScaleTipDismissedFlow.value)
+        assertFalse(tokenStorage.popups.workoutDeviceTipDismissedFlow.value)
+        assertFalse(tokenStorage.popups.weightScaleTipDismissedFlow.value)
+        tokenStorage.popups.setWorkoutDeviceTipDismissed(true)
+        tokenStorage.popups.setWeightScaleTipDismissed(true)
+        assertTrue(tokenStorage.popups.workoutDeviceTipDismissedFlow.value)
+        assertTrue(tokenStorage.popups.weightScaleTipDismissedFlow.value)
+        tokenStorage.popups.setWorkoutDeviceTipDismissed(false)
+        tokenStorage.popups.setWeightScaleTipDismissed(false)
+        assertFalse(tokenStorage.popups.workoutDeviceTipDismissedFlow.value)
+        assertFalse(tokenStorage.popups.weightScaleTipDismissedFlow.value)
     }
 }
