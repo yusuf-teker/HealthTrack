@@ -32,6 +32,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Göğse İniş",
             peakPoseLabelEn = "Chest Touch",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("chest_press_machine", "incline_dumbbell_press", "push_up")
         ),
         ExerciseDefinition(
@@ -57,6 +59,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Sıkışma",
             peakPoseLabelEn = "Top Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("incline_barbell_press", "dumbbell_floor_press", "chest_press_machine")
         ),
         ExerciseDefinition(
@@ -82,6 +86,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam İtiş",
             peakPoseLabelEn = "Full Press",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("bench_press", "pec_deck_fly", "incline_dumbbell_press")
         ),
         ExerciseDefinition(
@@ -107,6 +113,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Ön Birleşim",
             peakPoseLabelEn = "Peak Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("pec_deck_fly", "dumbbell_flat_fly", "chest_press_machine")
         ),
         ExerciseDefinition(
@@ -132,6 +140,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alt İniş",
             peakPoseLabelEn = "Chest Low",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("incline_push_up", "diamond_push_up", "dumbbell_floor_press")
         ),
         ExerciseDefinition(
@@ -157,6 +167,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Yukarı İtiş",
             peakPoseLabelEn = "Top Press",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("incline_dumbbell_press", "push_up", "chest_press_machine")
         ),
         ExerciseDefinition(
@@ -182,6 +194,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam Sıkışma",
             peakPoseLabelEn = "Center Lock",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("cable_fly", "dumbbell_flat_fly", "chest_press_machine")
         ),
         ExerciseDefinition(
@@ -207,6 +221,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Göğüs",
             peakPoseLabelEn = "Upper Chest",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("incline_dumbbell_press", "bench_press", "chest_press_machine")
         ),
         ExerciseDefinition(
@@ -232,6 +248,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Geniş Esneme",
             peakPoseLabelEn = "Wide Stretch",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("pec_deck_fly", "cable_fly", "dumbbell_floor_press")
         ),
         ExerciseDefinition(
@@ -257,6 +275,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alt Esneme",
             peakPoseLabelEn = "Deep Stretch",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("parallel_bar_tricep_dips", "push_up", "chest_press_machine")
         ),
         ExerciseDefinition(
@@ -282,6 +302,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alt İniş",
             peakPoseLabelEn = "Bottom Press",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2300,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("push_up", "dumbbell_floor_press")
         ),
 
@@ -309,6 +331,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Göğse Çekiş",
             peakPoseLabelEn = "Chest Pull",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("close_grip_lat_pulldown", "pull_up", "seated_cable_row")
         ),
         ExerciseDefinition(
@@ -334,6 +358,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sırt Sıkışması",
             peakPoseLabelEn = "Row Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("one_arm_dumbbell_row", "barbell_row", "lat_pulldown")
         ),
         ExerciseDefinition(
@@ -359,6 +385,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Karna Çekiş",
             peakPoseLabelEn = "Torso Pull",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2700,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("seated_cable_row", "one_arm_dumbbell_row", "lat_pulldown")
         ),
         ExerciseDefinition(
@@ -384,6 +412,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Kalçaya Çekiş",
             peakPoseLabelEn = "Hip Row",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("seated_cable_row", "band_pull_apart", "barbell_row")
         ),
         ExerciseDefinition(
@@ -409,6 +439,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Çene Bar Üstü",
             peakPoseLabelEn = "Top Pull",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("lat_pulldown", "assisted_pull_up", "one_arm_dumbbell_row")
         ),
         ExerciseDefinition(
@@ -434,6 +466,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam Açılış",
             peakPoseLabelEn = "Wide Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2200,
+            exhaleDurationMs = 1600,
             alternativeIds = listOf("reverse_pec_deck", "one_arm_dumbbell_row", "superman_hold")
         ),
         ExerciseDefinition(
@@ -459,6 +493,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Kaldırış",
             peakPoseLabelEn = "Arch Lift",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 2500,
             alternativeIds = listOf("back_hyperextension", "band_pull_apart", "glute_bridge")
         ),
         ExerciseDefinition(
@@ -484,6 +520,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Göğse V-Çekiş",
             peakPoseLabelEn = "Chest Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("lat_pulldown", "seated_cable_row", "pull_up")
         ),
         ExerciseDefinition(
@@ -509,6 +547,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Kalça Yanı",
             peakPoseLabelEn = "Thigh Lock",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("lat_pulldown", "band_pull_apart", "seated_cable_row")
         ),
         ExerciseDefinition(
@@ -534,6 +574,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Düz Hat",
             peakPoseLabelEn = "Neutral Top",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("superman_hold", "romanian_deadlift_db", "glute_bridge")
         ),
         ExerciseDefinition(
@@ -559,6 +601,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Dik Kilitleme",
             peakPoseLabelEn = "Full Lockout",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 3000,
+            exhaleDurationMs = 2200,
             alternativeIds = listOf("romanian_deadlift_db", "barbell_row", "back_hyperextension")
         ),
         ExerciseDefinition(
@@ -584,6 +628,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Bar",
             peakPoseLabelEn = "Top Pull",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("lat_pulldown", "pull_up", "close_grip_lat_pulldown")
         ),
 
@@ -611,6 +657,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Baş Üstü",
             peakPoseLabelEn = "Overhead Press",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("shoulder_press_machine", "arnold_press", "pike_push_up")
         ),
         ExerciseDefinition(
@@ -636,6 +684,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst İtiş",
             peakPoseLabelEn = "Top Press",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("overhead_dumbbell_press", "barbell_overhead_press", "pike_push_up")
         ),
         ExerciseDefinition(
@@ -661,6 +711,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "T Pozisyonu",
             peakPoseLabelEn = "Shoulder Level",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("cable_lateral_raise", "band_lateral_raise", "overhead_dumbbell_press")
         ),
         ExerciseDefinition(
@@ -686,6 +738,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Yüze Çekiş",
             peakPoseLabelEn = "Face Pull",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("reverse_pec_deck", "band_pull_apart", "dumbbell_lateral_raise")
         ),
         ExerciseDefinition(
@@ -711,6 +765,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Baş İnişi",
             peakPoseLabelEn = "Head Lower",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("overhead_dumbbell_press", "push_up")
         ),
         ExerciseDefinition(
@@ -736,6 +792,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Yana Açış",
             peakPoseLabelEn = "Side Raise",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2300,
+            exhaleDurationMs = 1600,
             alternativeIds = listOf("dumbbell_lateral_raise", "pike_push_up")
         ),
         ExerciseDefinition(
@@ -761,6 +819,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Arka Sıkışma",
             peakPoseLabelEn = "Rear Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("cable_face_pull", "band_pull_apart")
         ),
         ExerciseDefinition(
@@ -786,6 +846,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Baş Üstü",
             peakPoseLabelEn = "Overhead Lock",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("overhead_dumbbell_press", "shoulder_press_machine")
         ),
         ExerciseDefinition(
@@ -811,6 +873,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Omuz Hizası",
             peakPoseLabelEn = "Shoulder Top",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("dumbbell_lateral_raise", "band_lateral_raise")
         ),
         ExerciseDefinition(
@@ -836,6 +900,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Press",
             peakPoseLabelEn = "Overhead Top",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2700,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("overhead_dumbbell_press", "shoulder_press_machine")
         ),
 
@@ -863,6 +929,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Sıkışma",
             peakPoseLabelEn = "Top Curl",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("hammer_curl", "ez_bar_standing_curl", "cable_bicep_curl")
         ),
         ExerciseDefinition(
@@ -888,6 +956,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Omuz Yakını",
             peakPoseLabelEn = "Peak Curl",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("dumbbell_bicep_curl", "cable_bicep_curl", "band_bicep_curl")
         ),
         ExerciseDefinition(
@@ -913,6 +983,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Büküm",
             peakPoseLabelEn = "Top Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("ez_bar_preacher_curl", "dumbbell_bicep_curl", "hammer_curl")
         ),
         ExerciseDefinition(
@@ -938,6 +1010,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Çekiş",
             peakPoseLabelEn = "Top Flex",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2300,
+            exhaleDurationMs = 1600,
             alternativeIds = listOf("dumbbell_bicep_curl", "hammer_curl")
         ),
         ExerciseDefinition(
@@ -963,6 +1037,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Sıkışma",
             peakPoseLabelEn = "Top Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("ez_bar_standing_curl", "cable_bicep_curl", "concentration_curl")
         ),
         ExerciseDefinition(
@@ -988,6 +1064,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Sıkışma",
             peakPoseLabelEn = "Top Flex",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("ez_bar_preacher_curl", "dumbbell_bicep_curl", "cable_bicep_curl")
         ),
         ExerciseDefinition(
@@ -1013,6 +1091,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Büküm",
             peakPoseLabelEn = "Top Curl",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("dumbbell_bicep_curl", "ez_bar_preacher_curl")
         ),
         ExerciseDefinition(
@@ -1038,6 +1118,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam Sıkışma",
             peakPoseLabelEn = "Peak Flex",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("dumbbell_bicep_curl", "ez_bar_preacher_curl")
         ),
 
@@ -1065,6 +1147,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alt Kilitleme",
             peakPoseLabelEn = "Full Lockout",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("overhead_cable_tricep_ext", "overhead_dumbbell_tricep_ext", "bench_dips")
         ),
         ExerciseDefinition(
@@ -1090,6 +1174,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Baş Üstü Uzama",
             peakPoseLabelEn = "Top Lockout",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("tricep_rope_pushdown", "overhead_cable_tricep_ext", "bench_dips")
         ),
         ExerciseDefinition(
@@ -1115,6 +1201,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "90° İniş",
             peakPoseLabelEn = "90° Dip",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("parallel_bar_tricep_dips", "diamond_push_up", "tricep_rope_pushdown")
         ),
         ExerciseDefinition(
@@ -1140,6 +1228,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alt İniş",
             peakPoseLabelEn = "Low Press",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("bench_dips", "push_up", "tricep_rope_pushdown")
         ),
         ExerciseDefinition(
@@ -1165,6 +1255,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alın Hizası",
             peakPoseLabelEn = "Forehead Dip",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("overhead_dumbbell_tricep_ext", "tricep_rope_pushdown")
         ),
         ExerciseDefinition(
@@ -1190,6 +1282,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam İtiş",
             peakPoseLabelEn = "Full Lockout",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("tricep_rope_pushdown", "overhead_dumbbell_tricep_ext")
         ),
         ExerciseDefinition(
@@ -1215,6 +1309,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "90° Alt Poz",
             peakPoseLabelEn = "90° Bottom",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("chest_dips", "bench_dips", "tricep_rope_pushdown")
         ),
         ExerciseDefinition(
@@ -1240,6 +1336,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam Arka Uzama",
             peakPoseLabelEn = "Full Lockout",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2300,
+            exhaleDurationMs = 1600,
             alternativeIds = listOf("overhead_dumbbell_tricep_ext", "bench_dips")
         ),
 
@@ -1267,6 +1365,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Paralel Squat",
             peakPoseLabelEn = "Squat Depth",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 3000,
+            exhaleDurationMs = 2200,
             alternativeIds = listOf("leg_press", "smith_squat", "goblet_squat")
         ),
         ExerciseDefinition(
@@ -1292,6 +1392,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Derin Büküm",
             peakPoseLabelEn = "Deep Flex",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("barbell_back_squat", "smith_squat", "goblet_squat")
         ),
         ExerciseDefinition(
@@ -1317,6 +1419,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam Uzama",
             peakPoseLabelEn = "Top Lock",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("goblet_squat", "bulgarian_split_squat", "leg_press")
         ),
         ExerciseDefinition(
@@ -1342,6 +1446,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam Büküm",
             peakPoseLabelEn = "Hamstring Curl",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("romanian_deadlift_db", "glute_bridge")
         ),
         ExerciseDefinition(
@@ -1367,6 +1473,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Paralel İniş",
             peakPoseLabelEn = "Bottom Squat",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("barbell_back_squat", "leg_press", "goblet_squat")
         ),
         ExerciseDefinition(
@@ -1392,6 +1500,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Derin Squat",
             peakPoseLabelEn = "Deep Squat",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("sumo_dumbbell_squat", "bodyweight_squat", "leg_press")
         ),
         ExerciseDefinition(
@@ -1417,6 +1527,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alt Lunge",
             peakPoseLabelEn = "Bottom Lunge",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("dumbbell_walking_lunge", "goblet_squat", "bodyweight_reverse_lunge")
         ),
         ExerciseDefinition(
@@ -1442,6 +1554,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Paralel Çömelme",
             peakPoseLabelEn = "Bottom Squat",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("goblet_squat", "bodyweight_reverse_lunge", "wall_sit")
         ),
         ExerciseDefinition(
@@ -1467,6 +1581,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tepe Sıkışma",
             peakPoseLabelEn = "Peak Tip-Toe",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2200,
+            exhaleDurationMs = 1600,
             alternativeIds = listOf("leg_press", "dumbbell_step_up")
         ),
         ExerciseDefinition(
@@ -1492,6 +1608,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "İç Sıkışma",
             peakPoseLabelEn = "Inner Lock",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("sumo_dumbbell_squat", "hip_abductor_machine")
         ),
         ExerciseDefinition(
@@ -1517,6 +1635,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "90° Lunge",
             peakPoseLabelEn = "90° Lunge",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("bulgarian_split_squat", "bodyweight_reverse_lunge", "goblet_squat")
         ),
         ExerciseDefinition(
@@ -1542,6 +1662,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Duruş",
             peakPoseLabelEn = "Top Stand",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("dumbbell_walking_lunge", "bulgarian_split_squat")
         ),
         ExerciseDefinition(
@@ -1567,6 +1689,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Alt Lunge",
             peakPoseLabelEn = "Bottom Lunge",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("bodyweight_squat", "dumbbell_walking_lunge")
         ),
         ExerciseDefinition(
@@ -1592,6 +1716,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sabit Gerilim",
             peakPoseLabelEn = "Locked Hold",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 3000,
+            exhaleDurationMs = 3000,
             alternativeIds = listOf("bodyweight_squat", "leg_extension")
         ),
 
@@ -1619,6 +1745,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Arka Bacak Germe",
             peakPoseLabelEn = "Mid-Shin Stretch",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 3000,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("barbell_hip_thrust", "glute_bridge", "leg_curl")
         ),
         ExerciseDefinition(
@@ -1644,6 +1772,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Köprü",
             peakPoseLabelEn = "Glute Lockout",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("glute_bridge", "romanian_deadlift_db", "hip_abductor_machine")
         ),
         ExerciseDefinition(
@@ -1669,6 +1799,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Sıkışma",
             peakPoseLabelEn = "Bridge Top",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("single_leg_glute_bridge", "romanian_deadlift_db", "barbell_hip_thrust")
         ),
         ExerciseDefinition(
@@ -1694,6 +1826,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Göğüs Savuruş",
             peakPoseLabelEn = "Chest Float",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 1800,
+            exhaleDurationMs = 1400,
             alternativeIds = listOf("romanian_deadlift_db", "glute_bridge", "kettlebell_goblet_thruster")
         ),
         ExerciseDefinition(
@@ -1719,6 +1853,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Geniş Kalça",
             peakPoseLabelEn = "Wide Squeeze",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("cable_glute_kickback", "hip_adductor_machine", "glute_bridge")
         ),
         ExerciseDefinition(
@@ -1744,6 +1880,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Geri Kilitleme",
             peakPoseLabelEn = "Glute Lock",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1700,
             alternativeIds = listOf("hip_abductor_machine", "glute_bridge", "barbell_hip_thrust")
         ),
         ExerciseDefinition(
@@ -1769,6 +1907,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Derin Sumo",
             peakPoseLabelEn = "Deep Sumo",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("goblet_squat", "romanian_deadlift_db", "hip_adductor_machine")
         ),
         ExerciseDefinition(
@@ -1794,6 +1934,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tek Bacak Köprü",
             peakPoseLabelEn = "Top Bridge",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("glute_bridge", "romanian_deadlift_db")
         ),
 
@@ -1821,6 +1963,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sıkı Plank",
             peakPoseLabelEn = "Locked Plank",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 3000,
+            exhaleDurationMs = 3000,
             alternativeIds = listOf("side_plank", "dead_bug", "mountain_climbers")
         ),
         ExerciseDefinition(
@@ -1846,6 +1990,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sağ Rotasyon",
             peakPoseLabelEn = "Right Twist",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 2000,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("russian_twist", "plank", "mountain_climbers")
         ),
         ExerciseDefinition(
@@ -1871,6 +2017,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Bacak Yukarı",
             peakPoseLabelEn = "Legs Raised",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("captains_chair_knee_raise", "bicycle_crunch", "cable_woodchop")
         ),
         ExerciseDefinition(
@@ -1896,6 +2044,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Çapraz Rotasyon",
             peakPoseLabelEn = "Low Chop",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2200,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("russian_twist", "ab_machine_crunch", "bicycle_crunch")
         ),
         ExerciseDefinition(
@@ -1921,6 +2071,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sol Diz Önde",
             peakPoseLabelEn = "Left Knee Drive",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 1800,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("plank", "bicycle_crunch", "burpees")
         ),
         ExerciseDefinition(
@@ -1946,6 +2098,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Tam Sıkışma",
             peakPoseLabelEn = "Full Crunch",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("decline_bench_crunch", "captains_chair_knee_raise", "cable_woodchop")
         ),
         ExerciseDefinition(
@@ -1971,6 +2125,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Üst Sıkışma",
             peakPoseLabelEn = "Top Crunch",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2500,
+            exhaleDurationMs = 1900,
             alternativeIds = listOf("ab_machine_crunch", "bicycle_crunch")
         ),
         ExerciseDefinition(
@@ -1996,6 +2152,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Göğse Çekiş",
             peakPoseLabelEn = "Knees High",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("hanging_leg_raise", "ab_machine_crunch", "bicycle_crunch")
         ),
         ExerciseDefinition(
@@ -2021,6 +2179,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sabit Side Plank",
             peakPoseLabelEn = "Locked Side",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 3000,
+            exhaleDurationMs = 3000,
             alternativeIds = listOf("plank", "russian_twist", "cable_woodchop")
         ),
         ExerciseDefinition(
@@ -2046,6 +2206,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sağ Dönüş",
             peakPoseLabelEn = "Right Twist",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 2000,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("bicycle_crunch", "cable_woodchop", "side_plank")
         ),
         ExerciseDefinition(
@@ -2071,6 +2233,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Çapraz Uzama",
             peakPoseLabelEn = "Full Reach",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2800,
+            exhaleDurationMs = 2400,
             alternativeIds = listOf("plank", "bicycle_crunch")
         ),
 
@@ -2098,6 +2262,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Dikey Sıçrama",
             peakPoseLabelEn = "Overhead Jump",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2000,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("jumping_jacks", "mountain_climbers", "kettlebell_goblet_thruster")
         ),
         ExerciseDefinition(
@@ -2123,6 +2289,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Açık Sıçrama",
             peakPoseLabelEn = "Star Jump",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 1800,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("jump_rope", "mountain_climbers", "burpees")
         ),
         ExerciseDefinition(
@@ -2148,6 +2316,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sağ Adım",
             peakPoseLabelEn = "Right Stride",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 2600,
+            exhaleDurationMs = 2600,
             alternativeIds = listOf("elliptical_trainer", "stationary_bike", "jumping_jacks")
         ),
         ExerciseDefinition(
@@ -2173,6 +2343,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Baş Üstü İtiş",
             peakPoseLabelEn = "Overhead Press",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("dumbbell_thruster", "kettlebell_swing", "burpees")
         ),
         ExerciseDefinition(
@@ -2198,6 +2370,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sağ İtiş",
             peakPoseLabelEn = "Right Drive",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 2400,
             alternativeIds = listOf("stationary_bike", "rowing_machine", "incline_treadmill_walk")
         ),
         ExerciseDefinition(
@@ -2223,6 +2397,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Geri Çekiş",
             peakPoseLabelEn = "Finish Pull",
             breathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1600,
             alternativeIds = listOf("elliptical_trainer", "stationary_bike", "incline_treadmill_walk")
         ),
         ExerciseDefinition(
@@ -2248,6 +2424,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Sağ Pedal",
             peakPoseLabelEn = "Right Stroke",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 2400,
             alternativeIds = listOf("elliptical_trainer", "incline_treadmill_walk")
         ),
         ExerciseDefinition(
@@ -2273,6 +2451,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Hafif Sıçrayış",
             peakPoseLabelEn = "Air Hop",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 2000,
+            exhaleDurationMs = 2000,
             alternativeIds = listOf("jumping_jacks", "mountain_climbers", "burpees")
         ),
         ExerciseDefinition(
@@ -2298,6 +2478,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Stabil Yürüyüş",
             peakPoseLabelEn = "Steady Walk",
             breathingPattern = BreathingPattern.STEADY_RHYTHMIC,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 2400,
             alternativeIds = listOf("kettlebell_swing", "goblet_squat")
         ),
         ExerciseDefinition(
@@ -2323,6 +2505,8 @@ object ExerciseCatalog {
             peakPoseLabelTr = "Baş Üstü İtiş",
             peakPoseLabelEn = "Overhead Press",
             breathingPattern = BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+            inhaleDurationMs = 2400,
+            exhaleDurationMs = 1800,
             alternativeIds = listOf("kettlebell_goblet_thruster", "goblet_squat", "overhead_dumbbell_press")
         )
     )

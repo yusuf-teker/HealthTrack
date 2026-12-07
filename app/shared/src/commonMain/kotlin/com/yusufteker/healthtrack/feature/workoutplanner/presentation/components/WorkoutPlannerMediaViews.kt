@@ -1,7 +1,6 @@
 package com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -64,56 +63,81 @@ import com.yusufteker.healthtrack.theme.str
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private val InhaleCyan = Color(0xFF38BDF8)
-private val ExhaleEmerald = Color(0xFF10B981)
+private val BreathAccentColor = Color(0xFF38BDF8)
 
 data class RepBreathState(
     val cycleProgress: Float,
     val frameIndex: Int,
     val frameCount: Int,
     val breathFill: Float,
-    val isInhaling: Boolean
+    val isInhaling: Boolean,
+    val activePhaseDurationMs: Int = 2400
 )
 
 fun computeRepBreathState(
     cycleProgress: Float,
     pattern: BreathingPattern,
+    inhaleDurationMs: Int = 2500,
+    exhaleDurationMs: Int = 1900,
     isThreeFrame: Boolean = true
 ): RepBreathState {
     val p = cycleProgress.coerceIn(0f, 1f)
+    val safeInhale = inhaleDurationMs.coerceAtLeast(800)
+    val safeExhale = exhaleDurationMs.coerceAtLeast(800)
+    val totalMs = (safeInhale + safeExhale).toFloat()
+
+    val firstPhaseFraction = when (pattern) {
+        BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN,
+        BreathingPattern.STEADY_RHYTHMIC -> safeInhale / totalMs
+        BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN -> safeExhale / totalMs
+    }.coerceIn(0.2f, 0.8f)
+
+    val inFirstPhase = p <= firstPhaseFraction
+    val phaseProgress = if (inFirstPhase) {
+        (p / firstPhaseFraction).coerceIn(0f, 1f)
+    } else {
+        ((p - firstPhaseFraction) / (1f - firstPhaseFraction)).coerceIn(0f, 1f)
+    }
+
     val frameCount = if (isThreeFrame) 3 else 2
     val frameIndex = if (isThreeFrame) {
-        when {
-            p < 0.17f -> 0
-            p < 0.34f -> 1
-            p < 0.66f -> 2
-            p < 0.83f -> 1
-            else -> 0
+        if (inFirstPhase) {
+            when {
+                phaseProgress < 0.34f -> 0
+                phaseProgress < 0.68f -> 1
+                else -> 2
+            }
+        } else {
+            when {
+                phaseProgress < 0.32f -> 2
+                phaseProgress < 0.66f -> 1
+                else -> 0
+            }
         }
     } else {
-        if (p < 0.5f) 0 else 1
+        if (inFirstPhase) 0 else 1
     }
 
     val (isInhaling, breathFill) = when (pattern) {
         BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN -> {
-            if (p <= 0.5f) {
-                true to (p * 2f).coerceIn(0f, 1f)
+            if (inFirstPhase) {
+                true to phaseProgress
             } else {
-                false to ((1f - p) * 2f).coerceIn(0f, 1f)
+                false to (1f - phaseProgress)
             }
         }
         BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN -> {
-            if (p <= 0.5f) {
-                false to (1f - (p * 2f)).coerceIn(0f, 1f)
+            if (inFirstPhase) {
+                false to (1f - phaseProgress)
             } else {
-                true to ((p - 0.5f) * 2f).coerceIn(0f, 1f)
+                true to phaseProgress
             }
         }
         BreathingPattern.STEADY_RHYTHMIC -> {
-            if (p <= 0.5f) {
-                true to (0.18f + (p * 2f) * 0.82f).coerceIn(0f, 1f)
+            if (inFirstPhase) {
+                true to (0.18f + phaseProgress * 0.82f)
             } else {
-                false to (0.18f + ((1f - p) * 2f) * 0.82f).coerceIn(0f, 1f)
+                false to (0.18f + (1f - phaseProgress) * 0.82f)
             }
         }
     }
@@ -122,8 +146,9 @@ fun computeRepBreathState(
         cycleProgress = p,
         frameIndex = frameIndex,
         frameCount = frameCount,
-        breathFill = breathFill,
-        isInhaling = isInhaling
+        breathFill = breathFill.coerceIn(0f, 1f),
+        isInhaling = isInhaling,
+        activePhaseDurationMs = if (isInhaling) safeInhale else safeExhale
     )
 }
 
@@ -229,10 +254,10 @@ fun ExerciseAnimationBox(
     var isPlaying by remember(exercise.id) { mutableStateOf(initiallyPlaying) }
     var cycleProgress by remember(exercise.id) { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(isPlaying, exercise.id) {
+    LaunchedEffect(isPlaying, exercise.id, exercise.repCycleDurationMs) {
         if (!isPlaying) return@LaunchedEffect
         val tickMs = 36L
-        val step = tickMs.toFloat() / 3200f // ~3.2s per full rep cycle (down & up)
+        val step = tickMs.toFloat() / exercise.repCycleDurationMs.toFloat()
         while (true) {
             delay(tickMs)
             cycleProgress = (cycleProgress + step) % 1f
@@ -252,6 +277,8 @@ fun ExerciseAnimationBox(
     val repState = computeRepBreathState(
         cycleProgress = cycleProgress,
         pattern = exercise.breathingPattern,
+        inhaleDurationMs = exercise.inhaleDurationMs,
+        exhaleDurationMs = exercise.exhaleDurationMs,
         isThreeFrame = isThreeFrame
     )
 
@@ -291,7 +318,7 @@ fun ExerciseAnimationBox(
             val totalFrames = repState.frameCount
             Crossfade(
                 targetState = repState.frameIndex,
-                animationSpec = tween(durationMillis = 160),
+                animationSpec = tween(durationMillis = 240),
                 modifier = Modifier.fillMaxSize()
             ) { idx ->
                 Box(
@@ -404,7 +431,6 @@ fun ExerciseAnimationBox(
                     }
                 }
                 if (showCompactBreathingBar) {
-                    val barColor = if (repState.isInhaling) InhaleCyan else ExhaleEmerald
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -415,7 +441,7 @@ fun ExerciseAnimationBox(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(repState.breathFill.coerceIn(0.04f, 1f))
-                                .background(barColor)
+                                .background(BreathAccentColor)
                         )
                     }
                 }
@@ -426,7 +452,7 @@ fun ExerciseAnimationBox(
 
 /**
  * Full synchronized breathing indicator bar paired beneath the expanded animation player.
- * Shows dynamic Inhale (rising cyan bar) vs Exhale (emptying emerald bar) synced to rep direction.
+ * Uses a single calm accent color with dynamic fill/drain synced to each exercise's inhale & exhale tempo.
  */
 @Composable
 fun ExerciseBreathingCoachBar(
@@ -435,11 +461,11 @@ fun ExerciseBreathingCoachBar(
     modifier: Modifier = Modifier
 ) {
     val language = appLang()
-    val barColor by animateColorAsState(
-        targetValue = if (repState.isInhaling) InhaleCyan else ExhaleEmerald,
-        animationSpec = tween(180)
-    )
+    val barColor = BreathAccentColor
     val percent = (repState.breathFill * 100f).roundToInt().coerceIn(0, 100)
+    val tenths = (repState.activePhaseDurationMs / 100f).roundToInt()
+    val secNumber = if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
+    val durationText = str("$secNumber sn", "${secNumber}s")
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -478,7 +504,7 @@ fun ExerciseBreathingCoachBar(
                     )
                 }
                 Text(
-                    text = "$percent%",
+                    text = "$durationText · $percent%",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = barColor

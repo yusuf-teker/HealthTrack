@@ -39,6 +39,15 @@ class WorkoutProgramGeneratorTest {
             assertTrue(ex.startPoseLabelTr.isNotBlank() && ex.midPoseLabelTr.isNotBlank() && ex.peakPoseLabelTr.isNotBlank())
             assertTrue(ex.startPoseLabelEn.isNotBlank() && ex.midPoseLabelEn.isNotBlank() && ex.peakPoseLabelEn.isNotBlank())
             assertTrue(ex.metValue > 2.0)
+            assertTrue(
+                ex.inhaleDurationMs in 1400..3500,
+                "Exercise ${ex.id} inhaleDurationMs out of range: ${ex.inhaleDurationMs}"
+            )
+            assertTrue(
+                ex.exhaleDurationMs in 1200..3500,
+                "Exercise ${ex.id} exhaleDurationMs out of range: ${ex.exhaleDurationMs}"
+            )
+            assertEquals(ex.inhaleDurationMs + ex.exhaleDurationMs, ex.repCycleDurationMs)
         }
 
         MuscleCategory.entries.forEach { muscle ->

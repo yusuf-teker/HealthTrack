@@ -823,9 +823,14 @@ data class ExerciseDefinition(
     val peakPoseLabelTr: String,
     val peakPoseLabelEn: String,
     val breathingPattern: BreathingPattern = BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN,
+    val inhaleDurationMs: Int = 2500,
+    val exhaleDurationMs: Int = 1900,
     val alternativeIds: List<String> = emptyList(),
     val spritePath: String = "exercises/ex_$id.webp"
 ) {
+    val repCycleDurationMs: Int
+        get() = (inhaleDurationMs + exhaleDurationMs).coerceAtLeast(1600)
+
     val allMuscles: Set<MuscleCategory>
         get() = secondaryMuscles + primaryMuscle
 

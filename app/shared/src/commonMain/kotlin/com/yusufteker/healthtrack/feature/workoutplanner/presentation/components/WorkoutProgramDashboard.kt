@@ -755,6 +755,8 @@ private fun ExerciseDetailSheetContent(
             computeRepBreathState(
                 cycleProgress = 0f,
                 pattern = definition.breathingPattern,
+                inhaleDurationMs = definition.inhaleDurationMs,
+                exhaleDurationMs = definition.exhaleDurationMs,
                 isThreeFrame = true
             )
         )
