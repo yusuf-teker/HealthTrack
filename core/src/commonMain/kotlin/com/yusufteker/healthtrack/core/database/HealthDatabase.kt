@@ -67,6 +67,8 @@ class HealthDatabase(
     private val _dailyMealPlansFlow = MutableStateFlow<List<DailyMealPlan>>(emptyList())
     private val _weeklyMealPlansFlow = MutableStateFlow<List<WeeklyMealPlan>>(emptyList())
     private val _mealPlannerPrefsFlow = MutableStateFlow<Map<Int, MealPlannerPreferences>>(emptyMap())
+    private val _workoutProgramsFlow = MutableStateFlow<List<WorkoutProgram>>(emptyList())
+    private val _workoutPlannerPrefsFlow = MutableStateFlow<Map<Int, WorkoutPlannerPreferences>>(emptyMap())
 
     init {
         if (useRowStore) {
@@ -86,6 +88,9 @@ class HealthDatabase(
                 _weeklyMealPlansFlow.value = decodeBucketList(BUCKET_WEEKLY_MEAL_PLANS, allBuckets[BUCKET_WEEKLY_MEAL_PLANS].orEmpty())
                 _mealPlannerPrefsFlow.value = decodeBucketList<MealPlannerPreferences>(BUCKET_MEAL_PLANNER_PREFS, allBuckets[BUCKET_MEAL_PLANNER_PREFS].orEmpty())
                     .associateBy { it.userId }
+                _workoutProgramsFlow.value = decodeBucketList(BUCKET_WORKOUT_PROGRAMS, allBuckets[BUCKET_WORKOUT_PROGRAMS].orEmpty())
+                _workoutPlannerPrefsFlow.value = decodeBucketList<WorkoutPlannerPreferences>(BUCKET_WORKOUT_PLANNER_PREFS, allBuckets[BUCKET_WORKOUT_PLANNER_PREFS].orEmpty())
+                    .associateBy { it.userId }
             } else {
                 _foodsFlow.value = loadBucketList(BUCKET_FOODS)
                 _goalsFlow.value = loadBucketList<NutritionGoal>(BUCKET_GOALS).associateBy { it.userId }
@@ -100,6 +105,9 @@ class HealthDatabase(
                 _weeklyMealPlansFlow.value = loadBucketList(BUCKET_WEEKLY_MEAL_PLANS)
                 _mealPlannerPrefsFlow.value = loadBucketList<MealPlannerPreferences>(BUCKET_MEAL_PLANNER_PREFS)
                     .associateBy { it.userId }
+                _workoutProgramsFlow.value = loadBucketList(BUCKET_WORKOUT_PROGRAMS)
+                _workoutPlannerPrefsFlow.value = loadBucketList<WorkoutPlannerPreferences>(BUCKET_WORKOUT_PLANNER_PREFS)
+                    .associateBy { it.userId }
             }
         } else {
             _foodsFlow.value = loadList(KEY_FOODS)
@@ -113,6 +121,8 @@ class HealthDatabase(
             _dailyMealPlansFlow.value = loadList(KEY_DAILY_MEAL_PLANS)
             _weeklyMealPlansFlow.value = loadList(KEY_WEEKLY_MEAL_PLANS)
             _mealPlannerPrefsFlow.value = loadMap(KEY_MEAL_PLANNER_PREFS)
+            _workoutProgramsFlow.value = loadList(KEY_WORKOUT_PROGRAMS)
+            _workoutPlannerPrefsFlow.value = loadMap(KEY_WORKOUT_PLANNER_PREFS)
         }
     }
 
@@ -1252,6 +1262,87 @@ class HealthDatabase(
     }
 
     // ─────────────────────────────────────────────────────────────
+    // SMART WORKOUT PROGRAM PLANNER (OFFLINE-FIRST)
+    // ─────────────────────────────────────────────────────────────
+
+    fun observeActiveWorkoutProgram(userId: Int): Flow<WorkoutProgram?> =
+        _workoutProgramsFlow.map { list ->
+            list.filter { it.userId == userId }
+                .maxByOrNull { maxOf(it.updatedAt, it.createdAt) }
+        }
+
+    fun getActiveWorkoutProgramSync(userId: Int): WorkoutProgram? =
+        _workoutProgramsFlow.value
+            .filter { it.userId == userId }
+            .maxByOrNull { maxOf(it.updatedAt, it.createdAt) }
+
+    suspend fun saveWorkoutProgram(program: WorkoutProgram) = dbMutex.withLock {
+        val current = _workoutProgramsFlow.value.toMutableList()
+        val now = currentTimeMillis()
+        val stamped = program.copy(
+            createdAt = if (program.createdAt > 0L) program.createdAt else now,
+            updatedAt = now
+        )
+        val idx = current.indexOfFirst { it.id == stamped.id }
+        if (idx >= 0) {
+            current[idx] = stamped
+        } else {
+            current.add(stamped)
+        }
+        val userPrograms = current.filter { it.userId == stamped.userId }
+            .sortedByDescending { maxOf(it.updatedAt, it.createdAt) }
+        val toEvict = if (userPrograms.size > 4) userPrograms.drop(4).map { it.id } else emptyList()
+        if (toEvict.isNotEmpty()) {
+            current.removeAll { it.id in toEvict }
+        }
+        _workoutProgramsFlow.value = current
+        persistChanges(
+            legacyKey = KEY_WORKOUT_PROGRAMS,
+            fullList = current,
+            rowsToUpsert = listOf(stamped.toRow()),
+            deleteBucket = BUCKET_WORKOUT_PROGRAMS,
+            idsToDelete = toEvict
+        )
+    }
+
+    suspend fun deleteWorkoutProgram(programId: String) = dbMutex.withLock {
+        val current = _workoutProgramsFlow.value.toMutableList()
+        if (current.removeAll { it.id == programId }) {
+            _workoutProgramsFlow.value = current
+            persistChanges(
+                legacyKey = KEY_WORKOUT_PROGRAMS,
+                fullList = current,
+                rowsToUpsert = emptyList(),
+                deleteBucket = BUCKET_WORKOUT_PROGRAMS,
+                idsToDelete = listOf(programId)
+            )
+        }
+    }
+
+    fun observeWorkoutPlannerPreferences(userId: Int): Flow<WorkoutPlannerPreferences?> =
+        _workoutPlannerPrefsFlow.map { it[userId] }
+
+    fun getWorkoutPlannerPreferencesSync(userId: Int): WorkoutPlannerPreferences? =
+        _workoutPlannerPrefsFlow.value[userId]
+
+    suspend fun saveWorkoutPlannerPreferences(prefs: WorkoutPlannerPreferences) = dbMutex.withLock {
+        val stamped = prefs.copy(updatedAt = currentTimeMillis())
+        val updated = _workoutPlannerPrefsFlow.value.toMutableMap().apply {
+            put(stamped.userId, stamped)
+        }
+        _workoutPlannerPrefsFlow.value = updated
+        if (useRowStore) {
+            try {
+                recordStore.upsertRecord(stamped.toRow())
+            } catch (e: Exception) {
+                Napier.e("SQLite saveWorkoutPlannerPreferences failed: ${e.message}", e, tag = "HEALTH_DB")
+            }
+        } else {
+            saveMap(KEY_WORKOUT_PLANNER_PREFS, updated)
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
     // GUEST MODE MIGRATION & USER DATA CLEANUP
     // ─────────────────────────────────────────────────────────────
 
@@ -1603,6 +1694,20 @@ class HealthDatabase(
             if (useRowStore) recordStore.deleteRecord(BUCKET_MEAL_PLANNER_PREFS, userId.toString())
             else saveMap(KEY_MEAL_PLANNER_PREFS, remaining)
         }
+
+        val workoutProgramDeleteIds = _workoutProgramsFlow.value.filter { it.userId == userId }.map { it.id }
+        if (workoutProgramDeleteIds.isNotEmpty()) {
+            val remaining = _workoutProgramsFlow.value.filterNot { it.userId == userId }
+            _workoutProgramsFlow.value = remaining
+            persistChanges(KEY_WORKOUT_PROGRAMS, remaining, emptyList(), BUCKET_WORKOUT_PROGRAMS, workoutProgramDeleteIds)
+        }
+
+        if (_workoutPlannerPrefsFlow.value.containsKey(userId)) {
+            val remaining = _workoutPlannerPrefsFlow.value.toMutableMap().apply { remove(userId) }
+            _workoutPlannerPrefsFlow.value = remaining
+            if (useRowStore) recordStore.deleteRecord(BUCKET_WORKOUT_PLANNER_PREFS, userId.toString())
+            else saveMap(KEY_WORKOUT_PLANNER_PREFS, remaining)
+        }
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -1750,6 +1855,22 @@ class HealthDatabase(
         payloadJson = json.encodeToString(this)
     )
 
+    private fun WorkoutProgram.toRow() = HealthRecordRow(
+        bucket = BUCKET_WORKOUT_PROGRAMS,
+        recordId = id,
+        userId = userId,
+        updatedAt = updatedAt,
+        payloadJson = json.encodeToString(this)
+    )
+
+    private fun WorkoutPlannerPreferences.toRow() = HealthRecordRow(
+        bucket = BUCKET_WORKOUT_PLANNER_PREFS,
+        recordId = userId.toString(),
+        userId = userId,
+        updatedAt = updatedAt,
+        payloadJson = json.encodeToString(this)
+    )
+
     private inline fun <reified T> loadList(key: String): List<T> {
         val serialized = settings.getStringOrNull(key) ?: return emptyList()
         return try {
@@ -1802,6 +1923,8 @@ class HealthDatabase(
         private const val BUCKET_DAILY_MEAL_PLANS = "daily_meal_plans"
         private const val BUCKET_WEEKLY_MEAL_PLANS = "weekly_meal_plans"
         private const val BUCKET_MEAL_PLANNER_PREFS = "meal_planner_prefs"
+        private const val BUCKET_WORKOUT_PROGRAMS = "workout_programs"
+        private const val BUCKET_WORKOUT_PLANNER_PREFS = "workout_planner_prefs"
 
         private const val KEY_FOODS = "ht_db_foods"
         private const val KEY_GOALS = "ht_db_goals"
@@ -1814,5 +1937,7 @@ class HealthDatabase(
         private const val KEY_DAILY_MEAL_PLANS = "ht_db_daily_meal_plans"
         private const val KEY_WEEKLY_MEAL_PLANS = "ht_db_weekly_meal_plans"
         private const val KEY_MEAL_PLANNER_PREFS = "ht_db_meal_planner_prefs"
+        private const val KEY_WORKOUT_PROGRAMS = "ht_db_workout_programs"
+        private const val KEY_WORKOUT_PLANNER_PREFS = "ht_db_workout_planner_prefs"
     }
 }

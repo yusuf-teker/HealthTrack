@@ -2,6 +2,8 @@ package com.yusufteker.healthtrack.feature.mealplanner.presentation
 
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.KitchenAppliance
+import com.yusufteker.healthtrack.core.model.MealPlannerQuotaAction
+import com.yusufteker.healthtrack.core.model.MealPlannerWeeklyQuota
 import com.yusufteker.healthtrack.core.model.MealRecipe
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.SwipeFoodCategory
@@ -90,7 +92,11 @@ data class MealPlannerState(
     val seasonalReturnMode: MealPlannerMode = MealPlannerMode.WEEKLY_PLAN,
 
     // Weekly Grocery List View
-    val groceryItems: List<WeeklyGroceryItem> = emptyList()
+    val groceryItems: List<WeeklyGroceryItem> = emptyList(),
+
+    // Weekly Free Quota & Pro Prompt
+    val weeklyQuota: MealPlannerWeeklyQuota = MealPlannerWeeklyQuota(),
+    val proQuotaPromptAction: MealPlannerQuotaAction? = null
 ) {
     val totalWeeklyMeals: Int get() = selectedSlots.size * 7
     val isSwipeDeckFinished: Boolean get() = swipeIndex >= swipeCategories.size
@@ -153,9 +159,15 @@ sealed interface MealPlannerIntent {
     data class OnAddCustomGroceryItem(val item: String) : MealPlannerIntent
     data class OnRemoveCustomGroceryItem(val item: String) : MealPlannerIntent
     data class OnSendGroceryToPlanora(val launcher: ExternalAppLauncher) : MealPlannerIntent
+
+    // Weekly Quota & Pro Prompt
+    data object OnOpenQuotaInfo : MealPlannerIntent
+    data object OnDismissProQuotaPrompt : MealPlannerIntent
+    data object OnUpgradeToProFromQuotaPrompt : MealPlannerIntent
 }
 
 sealed interface MealPlannerEffect {
     data object ClosePlanner : MealPlannerEffect
     data class ShowToast(val message: String) : MealPlannerEffect
+    data class OpenPremium(val offerType: String? = "meal_planner_quota") : MealPlannerEffect
 }

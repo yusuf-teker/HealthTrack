@@ -1,0 +1,698 @@
+package com.yusufteker.healthtrack.feature.workoutplanner.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.yusufteker.healthtrack.core.database.HealthDatabase
+import com.yusufteker.healthtrack.core.i18n.LocalizationManager
+import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.model.ExerciseCatalog
+import com.yusufteker.healthtrack.core.model.ExerciseWeightMode
+import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.PlannedExercise
+import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.TrainingEnvironment
+import com.yusufteker.healthtrack.core.model.WorkoutEquipment
+import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
+import com.yusufteker.healthtrack.core.model.WorkoutPlannerPreferences
+import com.yusufteker.healthtrack.core.model.WorkoutProgram
+import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
+import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy
+import com.yusufteker.healthtrack.core.sync.SyncEngine
+import com.yusufteker.healthtrack.core.sync.WorkoutProgramGenerator
+import com.yusufteker.healthtrack.core.utils.currentTimeMillis
+import com.yusufteker.healthtrack.core.utils.getTodayIso
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlin.math.abs
+import kotlin.math.round
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+@OptIn(ExperimentalUuidApi::class)
+class WorkoutPlannerViewModel(
+    private val database: HealthDatabase,
+    private val tokenStorage: TokenStorage,
+    private val syncEngine: SyncEngine
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(WorkoutPlannerState())
+    val state: StateFlow<WorkoutPlannerState> = _state.asStateFlow()
+
+    private val _effects = Channel<WorkoutPlannerEffect>(Channel.BUFFERED)
+    val effects = _effects.receiveAsFlow()
+
+    init {
+        loadInitialData()
+    }
+
+    private fun currentUserId(): Int = tokenStorage.getUserId().takeIf { it != 0 } ?: -1
+
+    private fun loadInitialData() {
+        viewModelScope.launch {
+            val userId = currentUserId()
+            val goal = database.observeNutritionGoal(userId).firstOrNull()
+            val weights = database.observeWeights(userId).firstOrNull().orEmpty()
+            val latestWeight = weights.filterNot { it.isDeleted }
+                .maxByOrNull { it.date }?.weightKg
+                ?: tokenStorage.getUserWeight().takeIf { it > 0.0 }
+                ?: 75.0
+
+            val savedPrefs = database.getWorkoutPlannerPreferencesSync(userId)
+            val existingProgram = database.getActiveWorkoutProgramSync(userId)
+            val todayIso = getTodayIso()
+            val todayDayIndex = runCatching { LocalDate.parse(todayIso).dayOfWeek.ordinal }.getOrDefault(0)
+
+            val resolvedGoal = goal?.parsedFitnessGoal ?: existingProgram?.goal ?: FitnessGoal.BUILD_MUSCLE
+            val resolvedInventory = existingProgram?.inventory ?: savedPrefs?.inventory ?: _state.value.inventory
+            val mergedLastWeights = buildMap {
+                savedPrefs?.exerciseLastWeightsKg?.let(::putAll)
+                existingProgram?.exerciseLastWeightsKg?.let(::putAll)
+            }
+
+            _state.update { current ->
+                current.copy(
+                    isLoading = false,
+                    mode = if (existingProgram != null) WorkoutPlannerMode.DASHBOARD else WorkoutPlannerMode.WIZARD,
+                    wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                    userWeightKg = latestWeight,
+                    todayIso = todayIso,
+                    fitnessGoal = resolvedGoal,
+                    experienceLevel = existingProgram?.level ?: savedPrefs?.defaultLevel ?: WorkoutExperienceLevel.INTERMEDIATE,
+                    duration = existingProgram?.duration ?: savedPrefs?.defaultDuration ?: WorkoutProgramDuration.WEEKLY,
+                    daysPerWeek = existingProgram?.daysPerWeek ?: savedPrefs?.defaultDaysPerWeek ?: 4,
+                    sessionMinutes = existingProgram?.sessionMinutes ?: savedPrefs?.defaultSessionMinutes ?: 45,
+                    inventory = resolvedInventory,
+                    activeProgram = existingProgram,
+                    selectedWeekNumber = existingProgram?.activeWeekNumber ?: 1,
+                    selectedDayIndex = todayDayIndex,
+                    lastWeightsKg = mergedLastWeights
+                )
+            }
+        }
+    }
+
+    fun onIntent(intent: WorkoutPlannerIntent) {
+        when (intent) {
+            WorkoutPlannerIntent.OnCloseClicked -> _effects.trySend(WorkoutPlannerEffect.ClosePlanner)
+            WorkoutPlannerIntent.OnBackPressed -> handleBackPress()
+
+            is WorkoutPlannerIntent.OnSelectWizardStep -> _state.update {
+                it.copy(wizardStep = intent.step)
+            }
+            WorkoutPlannerIntent.OnNextWizardStep -> {
+                val step = _state.value.wizardStep
+                when (step) {
+                    WorkoutWizardStep.MODE_AND_GOAL -> _state.update {
+                        it.copy(wizardStep = WorkoutWizardStep.ENVIRONMENT_AND_DAYS)
+                    }
+                    WorkoutWizardStep.ENVIRONMENT_AND_DAYS -> _state.update {
+                        it.copy(wizardStep = WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS)
+                    }
+                    WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS -> generateOrSaveWizard()
+                }
+            }
+            is WorkoutPlannerIntent.OnCreationModeSelected -> _state.update {
+                it.copy(creationMode = intent.mode)
+            }
+            is WorkoutPlannerIntent.OnDurationSelected -> _state.update {
+                it.copy(duration = intent.duration)
+            }
+            is WorkoutPlannerIntent.OnGoalSelected -> _state.update {
+                it.copy(fitnessGoal = intent.goal)
+            }
+            is WorkoutPlannerIntent.OnLevelSelected -> _state.update {
+                it.copy(experienceLevel = intent.level)
+            }
+            is WorkoutPlannerIntent.OnSplitSelected -> _state.update {
+                it.copy(preferredSplit = intent.split)
+            }
+            is WorkoutPlannerIntent.OnDaysPerWeekChanged -> _state.update {
+                it.copy(daysPerWeek = intent.days.coerceIn(2, 6))
+            }
+            is WorkoutPlannerIntent.OnSessionMinutesChanged -> _state.update {
+                it.copy(sessionMinutes = intent.minutes.coerceIn(20, 90))
+            }
+            is WorkoutPlannerIntent.OnProgramNameChanged -> _state.update {
+                it.copy(customProgramName = intent.name)
+            }
+
+            is WorkoutPlannerIntent.OnEnvironmentSelected -> _state.update {
+                it.copy(
+                    inventory = it.inventory.copy(environment = intent.environment),
+                    equipmentMuscleFilter = null
+                )
+            }
+            is WorkoutPlannerIntent.OnToggleHybridDayEnvironment -> _state.update { current ->
+                val currentMap = current.inventory.dayEnvironments.toMutableMap()
+                val existing = currentMap[intent.dayIndex] ?: TrainingEnvironment.GYM
+                currentMap[intent.dayIndex] = if (existing == TrainingEnvironment.GYM) {
+                    TrainingEnvironment.HOME
+                } else {
+                    TrainingEnvironment.GYM
+                }
+                current.copy(inventory = current.inventory.copy(dayEnvironments = currentMap))
+            }
+
+            is WorkoutPlannerIntent.OnEquipmentMuscleFilterSelected -> _state.update {
+                it.copy(equipmentMuscleFilter = intent.muscle)
+            }
+            is WorkoutPlannerIntent.OnToggleEquipment -> toggleEquipment(intent.equipment)
+            is WorkoutPlannerIntent.OnApplyEquipmentPreset -> applyEquipmentPreset(intent.preset)
+            is WorkoutPlannerIntent.OnToggleHomeDumbbellWeight -> toggleHomeDumbbellWeight(intent.weightKg)
+            is WorkoutPlannerIntent.OnNewHomeWeightInputChanged -> _state.update {
+                it.copy(newHomeWeightInput = intent.input)
+            }
+            WorkoutPlannerIntent.OnAddCustomHomeWeight -> addCustomHomeWeight()
+            WorkoutPlannerIntent.OnGenerateOrSaveWizard -> generateOrSaveWizard()
+
+            WorkoutPlannerIntent.OnOpenNewProgramWizard -> _state.update {
+                it.copy(
+                    mode = WorkoutPlannerMode.WIZARD,
+                    wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                    isEditingEquipmentOnly = false
+                )
+            }
+            WorkoutPlannerIntent.OnOpenEditEquipment -> _state.update {
+                it.copy(
+                    mode = WorkoutPlannerMode.WIZARD,
+                    wizardStep = WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS,
+                    isEditingEquipmentOnly = true
+                )
+            }
+            is WorkoutPlannerIntent.OnSelectWeek -> {
+                _state.update { it.copy(selectedWeekNumber = intent.weekNumber) }
+                val prog = _state.value.activeProgram
+                if (prog != null && prog.activeWeekNumber != intent.weekNumber) {
+                    persistProgram(prog.copy(activeWeekNumber = intent.weekNumber))
+                }
+            }
+            is WorkoutPlannerIntent.OnSelectDay -> _state.update {
+                it.copy(selectedDayIndex = intent.dayIndex.coerceIn(0, 6))
+            }
+            is WorkoutPlannerIntent.OnToggleDayRest -> toggleDayRest(intent.dayIndex)
+            WorkoutPlannerIntent.OnQuickLogSelectedDay -> quickLogSelectedDay()
+
+            is WorkoutPlannerIntent.OnOpenExerciseDetail -> _state.update {
+                it.copy(detailExerciseId = intent.exerciseId)
+            }
+            is WorkoutPlannerIntent.OnOpenEditPlannedExercise -> _state.update {
+                it.copy(editingPlannedExerciseId = intent.plannedExerciseId)
+            }
+            is WorkoutPlannerIntent.OnUpdatePlannedExercise -> updatePlannedExercise(intent)
+            is WorkoutPlannerIntent.OnRemovePlannedExercise -> removePlannedExercise(intent.plannedExerciseId)
+            is WorkoutPlannerIntent.OnOpenSwapExercise -> _state.update {
+                it.copy(swappingPlannedExerciseId = intent.plannedExerciseId)
+            }
+            is WorkoutPlannerIntent.OnSwapPlannedExercise -> swapPlannedExercise(
+                intent.plannedExerciseId,
+                intent.newExerciseId
+            )
+
+            is WorkoutPlannerIntent.OnSetAddExerciseSheetOpen -> _state.update {
+                it.copy(
+                    isAddExerciseSheetOpen = intent.isOpen,
+                    catalogMuscleFilter = if (!intent.isOpen) null else it.catalogMuscleFilter,
+                    catalogSearchQuery = if (!intent.isOpen) "" else it.catalogSearchQuery
+                )
+            }
+            is WorkoutPlannerIntent.OnCatalogMuscleFilterSelected -> _state.update {
+                it.copy(catalogMuscleFilter = intent.muscle)
+            }
+            is WorkoutPlannerIntent.OnCatalogSearchQueryChanged -> _state.update {
+                it.copy(catalogSearchQuery = intent.query)
+            }
+            is WorkoutPlannerIntent.OnCatalogOnlyCompatibleChanged -> _state.update {
+                it.copy(catalogOnlyCompatible = intent.onlyCompatible)
+            }
+            is WorkoutPlannerIntent.OnAddExerciseToSelectedDay -> addExerciseToSelectedDay(intent.exerciseId)
+        }
+    }
+
+    private fun handleBackPress() {
+        val snapshot = _state.value
+        when {
+            snapshot.detailExerciseId != null -> _state.update { it.copy(detailExerciseId = null) }
+            snapshot.editingPlannedExerciseId != null -> _state.update { it.copy(editingPlannedExerciseId = null) }
+            snapshot.swappingPlannedExerciseId != null -> _state.update { it.copy(swappingPlannedExerciseId = null) }
+            snapshot.isAddExerciseSheetOpen -> _state.update { it.copy(isAddExerciseSheetOpen = false) }
+            snapshot.mode == WorkoutPlannerMode.WIZARD && snapshot.isEditingEquipmentOnly -> _state.update {
+                it.copy(mode = WorkoutPlannerMode.DASHBOARD, isEditingEquipmentOnly = false)
+            }
+            snapshot.mode == WorkoutPlannerMode.WIZARD && snapshot.wizardStep != WorkoutWizardStep.MODE_AND_GOAL -> {
+                val prev = when (snapshot.wizardStep) {
+                    WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS -> WorkoutWizardStep.ENVIRONMENT_AND_DAYS
+                    WorkoutWizardStep.ENVIRONMENT_AND_DAYS -> WorkoutWizardStep.MODE_AND_GOAL
+                    WorkoutWizardStep.MODE_AND_GOAL -> WorkoutWizardStep.MODE_AND_GOAL
+                }
+                _state.update { it.copy(wizardStep = prev) }
+            }
+            snapshot.mode == WorkoutPlannerMode.WIZARD && snapshot.activeProgram != null -> _state.update {
+                it.copy(mode = WorkoutPlannerMode.DASHBOARD)
+            }
+            else -> _effects.trySend(WorkoutPlannerEffect.ClosePlanner)
+        }
+    }
+
+    private fun applyEquipmentPreset(preset: Set<WorkoutEquipment>) {
+        _state.update { current ->
+            val inv = current.inventory
+            val next = preset + WorkoutEquipment.BODYWEIGHT
+            val updatedInv = when (inv.environment) {
+                TrainingEnvironment.HOME -> inv.copy(homeEquipment = next)
+                TrainingEnvironment.GYM -> inv.copy(gymEquipment = next)
+                TrainingEnvironment.HYBRID -> inv.copy(gymEquipment = next)
+            }
+            current.copy(inventory = updatedInv)
+        }
+    }
+
+    private fun toggleEquipment(equipment: WorkoutEquipment) {
+        if (equipment == WorkoutEquipment.BODYWEIGHT) return
+        _state.update { current ->
+            val inv = current.inventory
+            val updatedInv = when (inv.environment) {
+                TrainingEnvironment.HOME -> {
+                    val nextHome = if (equipment in inv.homeEquipment) {
+                        inv.homeEquipment - equipment
+                    } else {
+                        inv.homeEquipment + equipment
+                    }
+                    inv.copy(homeEquipment = nextHome + WorkoutEquipment.BODYWEIGHT)
+                }
+                TrainingEnvironment.GYM -> {
+                    val nextGym = if (equipment in inv.gymEquipment) {
+                        inv.gymEquipment - equipment
+                    } else {
+                        inv.gymEquipment + equipment
+                    }
+                    inv.copy(gymEquipment = nextGym + WorkoutEquipment.BODYWEIGHT)
+                }
+                TrainingEnvironment.HYBRID -> {
+                    val inHome = equipment in inv.homeEquipment
+                    val inGym = equipment in inv.gymEquipment
+                    val nextHome = if (equipment.location != com.yusufteker.healthtrack.core.model.EquipmentLocation.GYM) {
+                        if (inHome) inv.homeEquipment - equipment else inv.homeEquipment + equipment
+                    } else inv.homeEquipment
+                    val nextGym = if (equipment.location != com.yusufteker.healthtrack.core.model.EquipmentLocation.HOME) {
+                        if (inGym) inv.gymEquipment - equipment else inv.gymEquipment + equipment
+                    } else inv.gymEquipment
+                    inv.copy(
+                        homeEquipment = nextHome + WorkoutEquipment.BODYWEIGHT,
+                        gymEquipment = nextGym + WorkoutEquipment.BODYWEIGHT
+                    )
+                }
+            }
+            current.copy(inventory = updatedInv)
+        }
+    }
+
+    private fun toggleHomeDumbbellWeight(weightKg: Double) {
+        _state.update { current ->
+            val existing = current.inventory.homeDumbbellWeightsKg
+            val next = if (existing.any { abs(it - weightKg) < 0.05 }) {
+                existing.filterNot { abs(it - weightKg) < 0.05 }
+            } else {
+                (existing + weightKg).sorted()
+            }
+            current.copy(inventory = current.inventory.copy(homeDumbbellWeightsKg = next))
+        }
+    }
+
+    private fun addCustomHomeWeight() {
+        val raw = _state.value.newHomeWeightInput.trim().replace(',', '.')
+        val parsed = raw.toDoubleOrNull()
+        if (parsed == null || parsed <= 0.0 || parsed > 100.0) {
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn("Geçerli bir ağırlık girin (0.5 - 100 kg).", "Enter a valid weight (0.5 - 100 kg).")
+                )
+            )
+            return
+        }
+        val rounded = (round(parsed * 2.0) / 2.0)
+        _state.update { current ->
+            val existing = current.inventory.homeDumbbellWeightsKg
+            val next = if (existing.any { abs(it - rounded) < 0.05 }) {
+                existing
+            } else {
+                (existing + rounded).sorted()
+            }
+            current.copy(
+                inventory = current.inventory.copy(homeDumbbellWeightsKg = next),
+                newHomeWeightInput = ""
+            )
+        }
+    }
+
+    private fun generateOrSaveWizard() {
+        val snapshot = _state.value
+        val userId = currentUserId()
+        viewModelScope.launch {
+            val prefs = WorkoutPlannerPreferences(
+                userId = userId,
+                inventory = snapshot.inventory,
+                defaultDaysPerWeek = snapshot.daysPerWeek,
+                defaultSessionMinutes = snapshot.sessionMinutes,
+                defaultLevel = snapshot.experienceLevel,
+                defaultDuration = snapshot.duration,
+                exerciseLastWeightsKg = snapshot.lastWeightsKg,
+                updatedAt = currentTimeMillis()
+            )
+            database.saveWorkoutPlannerPreferences(prefs)
+
+            if (snapshot.isEditingEquipmentOnly && snapshot.activeProgram != null) {
+                val updated = snapshot.activeProgram.copy(inventory = snapshot.inventory)
+                database.saveWorkoutProgram(updated)
+                _state.update {
+                    it.copy(
+                        activeProgram = updated,
+                        mode = WorkoutPlannerMode.DASHBOARD,
+                        isEditingEquipmentOnly = false
+                    )
+                }
+                _effects.trySend(
+                    WorkoutPlannerEffect.ShowToast(
+                        trEn("Ekipman envanterin güncellendi.", "Equipment inventory updated.")
+                    )
+                )
+                return@launch
+            }
+
+            val program = if (snapshot.creationMode == ProgramCreationMode.AI_SMART) {
+                WorkoutProgramGenerator.generateSmartProgram(
+                    userId = userId,
+                    goal = snapshot.fitnessGoal,
+                    level = snapshot.experienceLevel,
+                    duration = snapshot.duration,
+                    daysPerWeek = snapshot.daysPerWeek,
+                    sessionMinutes = snapshot.sessionMinutes,
+                    inventory = snapshot.inventory,
+                    preferredSplit = snapshot.preferredSplit,
+                    lastWeightsKg = snapshot.lastWeightsKg,
+                    programName = snapshot.customProgramName
+                )
+            } else {
+                WorkoutProgramGenerator.createBlankManualProgram(
+                    userId = userId,
+                    duration = snapshot.duration,
+                    daysPerWeek = snapshot.daysPerWeek,
+                    sessionMinutes = snapshot.sessionMinutes,
+                    inventory = snapshot.inventory,
+                    goal = snapshot.fitnessGoal,
+                    level = snapshot.experienceLevel,
+                    lastWeightsKg = snapshot.lastWeightsKg,
+                    programName = snapshot.customProgramName
+                )
+            }
+
+            database.saveWorkoutProgram(program)
+            val firstTrainingDay = program.weekFor(1)?.days?.firstOrNull { !it.isRestDay }?.dayIndex ?: 0
+            val todayDayIndex = runCatching { LocalDate.parse(snapshot.todayIso).dayOfWeek.ordinal }.getOrDefault(0)
+            val initialDay = if (program.dayFor(1, todayDayIndex)?.isRestDay == false) todayDayIndex else firstTrainingDay
+
+            _state.update {
+                it.copy(
+                    activeProgram = program,
+                    mode = WorkoutPlannerMode.DASHBOARD,
+                    wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                    isEditingEquipmentOnly = false,
+                    selectedWeekNumber = 1,
+                    selectedDayIndex = initialDay
+                )
+            }
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    if (snapshot.creationMode == ProgramCreationMode.AI_SMART) {
+                        trEn("Programın oluşturuldu! İstediğin hareketi ve kg'ı düzenleyebilirsin.", "Your program is ready! Edit any exercise or weight anytime.")
+                    } else {
+                        trEn("Özel şablon hazır! Günlere hareket eklemeye başlayabilirsin.", "Custom template ready! Start adding exercises to your days.")
+                    }
+                )
+            )
+        }
+    }
+
+    private fun toggleDayRest(dayIndex: Int) {
+        val program = _state.value.activeProgram ?: return
+        val weekNum = _state.value.selectedWeekNumber
+        val updatedProgram = updateDayInProgram(program, weekNum, dayIndex) { day ->
+            val nextRest = !day.isRestDay
+            day.copy(
+                isRestDay = nextRest,
+                titleTr = if (nextRest) "Dinlenme Günü" else if (day.titleTr.contains("Dinlenme")) "Antrenman Günü ${dayIndex + 1}" else day.titleTr,
+                titleEn = if (nextRest) "Rest Day" else if (day.titleEn.contains("Rest")) "Workout Day ${dayIndex + 1}" else day.titleEn
+            )
+        }
+        persistProgram(updatedProgram)
+    }
+
+    private fun updatePlannedExercise(intent: WorkoutPlannerIntent.OnUpdatePlannedExercise) {
+        val program = _state.value.activeProgram ?: return
+        val weekNum = _state.value.selectedWeekNumber
+        val dayIdx = _state.value.selectedDayIndex
+        var updatedExerciseId: String? = null
+
+        val updatedProgram = updateDayInProgram(program, weekNum, dayIdx) { day ->
+            day.copy(
+                exercises = day.exercises.map { ex ->
+                    if (ex.id == intent.plannedExerciseId) {
+                        updatedExerciseId = ex.exerciseId
+                        ex.copy(
+                            sets = intent.sets.coerceIn(1, 10),
+                            reps = intent.reps.coerceIn(1, 120),
+                            weightKg = intent.weightKg?.coerceIn(0.5, 500.0),
+                            restSeconds = intent.restSeconds.coerceIn(15, 240)
+                        )
+                    } else {
+                        ex
+                    }
+                }
+            )
+        }
+
+        val nextLastWeights = _state.value.lastWeightsKg.toMutableMap()
+        val exId = updatedExerciseId
+        val newWeight = intent.weightKg
+        if (exId != null && newWeight != null && newWeight > 0.0) {
+            nextLastWeights[exId] = newWeight
+        }
+
+        val finalProgram = updatedProgram.copy(exerciseLastWeightsKg = nextLastWeights)
+        _state.update {
+            it.copy(
+                editingPlannedExerciseId = null,
+                lastWeightsKg = nextLastWeights
+            )
+        }
+        persistProgram(finalProgram, nextLastWeights)
+    }
+
+    private fun removePlannedExercise(plannedExerciseId: String) {
+        val program = _state.value.activeProgram ?: return
+        val weekNum = _state.value.selectedWeekNumber
+        val dayIdx = _state.value.selectedDayIndex
+        val updatedProgram = updateDayInProgram(program, weekNum, dayIdx) { day ->
+            day.copy(exercises = day.exercises.filterNot { it.id == plannedExerciseId })
+        }
+        persistProgram(updatedProgram)
+    }
+
+    private fun swapPlannedExercise(plannedExerciseId: String, newExerciseId: String) {
+        val program = _state.value.activeProgram ?: return
+        val def = ExerciseCatalog.byId(newExerciseId) ?: return
+        val weekNum = _state.value.selectedWeekNumber
+        val dayIdx = _state.value.selectedDayIndex
+        val (dayEnv, _) = program.inventory.equipmentForDay(dayIdx)
+        val rawWeight = _state.value.lastWeightsKg[def.id] ?: def.defaultStartingWeightKg
+        val snappedWeight = if (rawWeight != null && dayEnv == TrainingEnvironment.HOME &&
+            (def.weightMode == ExerciseWeightMode.DUMBBELL_EACH || WorkoutEquipment.KETTLEBELL in def.requiredEquipment)
+        ) {
+            program.inventory.snapHomeWeight(rawWeight, def.requiredEquipment)
+        } else {
+            rawWeight
+        }
+
+        val updatedProgram = updateDayInProgram(program, weekNum, dayIdx) { day ->
+            day.copy(
+                exercises = day.exercises.map { ex ->
+                    if (ex.id == plannedExerciseId) {
+                        ex.copy(
+                            exerciseId = def.id,
+                            sets = def.defaultSets,
+                            reps = def.defaultReps,
+                            weightKg = snappedWeight,
+                            restSeconds = def.defaultRestSeconds
+                        )
+                    } else {
+                        ex
+                    }
+                }
+            )
+        }
+        _state.update { it.copy(swappingPlannedExerciseId = null) }
+        persistProgram(updatedProgram)
+        _effects.trySend(
+            WorkoutPlannerEffect.ShowToast(
+                trEn("${def.nameTr} ile değiştirildi.", "Swapped to ${def.nameEn}.")
+            )
+        )
+    }
+
+    private fun addExerciseToSelectedDay(exerciseId: String) {
+        val program = _state.value.activeProgram ?: return
+        val def = ExerciseCatalog.byId(exerciseId) ?: return
+        val weekNum = _state.value.selectedWeekNumber
+        val dayIdx = _state.value.selectedDayIndex
+        val (dayEnv, _) = program.inventory.equipmentForDay(dayIdx)
+        val rawWeight = _state.value.lastWeightsKg[def.id] ?: def.defaultStartingWeightKg
+        val snappedWeight = if (rawWeight != null && dayEnv == TrainingEnvironment.HOME &&
+            (def.weightMode == ExerciseWeightMode.DUMBBELL_EACH || WorkoutEquipment.KETTLEBELL in def.requiredEquipment)
+        ) {
+            program.inventory.snapHomeWeight(rawWeight, def.requiredEquipment)
+        } else {
+            rawWeight
+        }
+
+        val newEntry = PlannedExercise(
+            id = Uuid.random().toString(),
+            exerciseId = def.id,
+            sets = def.defaultSets,
+            reps = def.defaultReps,
+            weightKg = snappedWeight,
+            restSeconds = def.defaultRestSeconds
+        )
+
+        val updatedProgram = updateDayInProgram(program, weekNum, dayIdx) { day ->
+            day.copy(
+                isRestDay = false,
+                exercises = day.exercises + newEntry
+            )
+        }
+        _state.update { it.copy(isAddExerciseSheetOpen = false) }
+        persistProgram(updatedProgram)
+        _effects.trySend(
+            WorkoutPlannerEffect.ShowToast(
+                trEn("${def.nameTr} güne eklendi.", "Added ${def.nameEn} to day.")
+            )
+        )
+    }
+
+    private fun quickLogSelectedDay() {
+        val snapshot = _state.value
+        val program = snapshot.activeProgram ?: return
+        val day = snapshot.currentDay ?: return
+        if (day.isRestDay || day.exercises.isEmpty()) {
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn("Bu günde kaydedilecek hareket bulunmuyor.", "No exercises in this day to log.")
+                )
+            )
+            return
+        }
+
+        val userId = currentUserId()
+        val todayIso = snapshot.todayIso
+        val lang = LocalizationManager.currentLanguage
+        val log = WorkoutProgramGenerator.buildWorkoutLogForDay(
+            userId = userId,
+            dateIso = todayIso,
+            userWeightKg = snapshot.userWeightKg,
+            day = day,
+            programName = program.name,
+            weekNumber = snapshot.selectedWeekNumber,
+            language = lang
+        )
+
+        viewModelScope.launch {
+            database.upsertWorkout(log)
+            SmartNotificationAntiSpamPolicy.markDomainEngaged(
+                tokenStorage = tokenStorage,
+                type = com.yusufteker.healthtrack.core.model.HealthReminderType.WORKOUT,
+                nowMs = log.createdAt
+            )
+
+            // Update last known weights & logged marker
+            val nextLastWeights = snapshot.lastWeightsKg.toMutableMap()
+            day.exercises.forEach { ex ->
+                ex.weightKg?.takeIf { it > 0.0 }?.let { nextLastWeights[ex.exerciseId] = it }
+            }
+            val updatedProgram = updateDayInProgram(
+                program.copy(exerciseLastWeightsKg = nextLastWeights),
+                snapshot.selectedWeekNumber,
+                day.dayIndex
+            ) { d ->
+                d.copy(loggedDatesIso = d.loggedDatesIso + todayIso)
+            }
+            database.saveWorkoutProgram(updatedProgram)
+
+            database.getWorkoutPlannerPreferencesSync(userId)?.let { existingPrefs ->
+                database.saveWorkoutPlannerPreferences(
+                    existingPrefs.copy(exerciseLastWeightsKg = nextLastWeights)
+                )
+            }
+
+            _state.update {
+                it.copy(
+                    activeProgram = updatedProgram,
+                    lastWeightsKg = nextLastWeights
+                )
+            }
+            launch { syncEngine.sync() }
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn(
+                        "Antrenman tek tıkla kaydedildi: ${log.caloriesBurned} kcal yakıldı (${log.durationMinutes} dk)!",
+                        "Workout logged in one tap: ${log.caloriesBurned} kcal burned (${log.durationMinutes} min)!"
+                    )
+                )
+            )
+        }
+    }
+
+    private fun updateDayInProgram(
+        program: WorkoutProgram,
+        weekNumber: Int,
+        dayIndex: Int,
+        transform: (com.yusufteker.healthtrack.core.model.PlannedWorkoutDay) -> com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
+    ): WorkoutProgram {
+        return program.copy(
+            weeks = program.weeks.map { week ->
+                if (week.weekNumber != weekNumber) {
+                    week
+                } else {
+                    week.copy(
+                        days = week.days.map { day ->
+                            if (day.dayIndex == dayIndex) transform(day) else day
+                        }
+                    )
+                }
+            }
+        )
+    }
+
+    private fun persistProgram(
+        program: WorkoutProgram,
+        updatedLastWeights: Map<String, Double>? = null
+    ) {
+        _state.update { it.copy(activeProgram = program) }
+        viewModelScope.launch {
+            database.saveWorkoutProgram(program)
+            if (updatedLastWeights != null) {
+                val userId = currentUserId()
+                database.getWorkoutPlannerPreferencesSync(userId)?.let { prefs ->
+                    database.saveWorkoutPlannerPreferences(
+                        prefs.copy(exerciseLastWeightsKg = updatedLastWeights)
+                    )
+                }
+            }
+        }
+    }
+}

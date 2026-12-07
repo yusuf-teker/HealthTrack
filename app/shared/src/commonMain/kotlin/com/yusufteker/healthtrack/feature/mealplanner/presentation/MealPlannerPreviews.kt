@@ -5,6 +5,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.data.CuratedRecipeCatalog
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.KitchenAppliance
+import com.yusufteker.healthtrack.core.model.MealPlannerQuotaAction
+import com.yusufteker.healthtrack.core.model.MealPlannerWeeklyQuota
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.sync.WeeklyGroceryAggregator
 import com.yusufteker.healthtrack.core.sync.WeeklyMealPlanGenerator
@@ -355,6 +357,137 @@ fun MealPlannerSeasonalProduceLightPreview() {
             onIntent = {},
             onSendGroceryToPlanora = {},
             onShowToast = {}
+        )
+    }
+}
+
+private val previewFreeExhaustedPlanQuota = MealPlannerWeeklyQuota(
+    isPremium = false,
+    weekStartMondayIso = "2026-12-07",
+    nextResetDateIso = "2026-12-14",
+    plansUsedThisWeek = 1,
+    swapsUsedThisWeek = 0
+)
+
+private val previewFreeExhaustedSwapQuota = MealPlannerWeeklyQuota(
+    isPremium = false,
+    weekStartMondayIso = "2026-12-07",
+    nextResetDateIso = "2026-12-14",
+    plansUsedThisWeek = 1,
+    swapsUsedThisWeek = 1
+)
+
+@Preview
+@Composable
+fun MealPlannerFreeDashboardQuotaDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.WEEKLY_PLAN,
+                activePlan = previewWeeklyPlan,
+                selectedDayIndex = 0,
+                favoriteRecipeIds = previewFavoriteIds,
+                selectedSeasonalMonth = 12,
+                recipesById = previewRecipesMap,
+                groceryItems = previewGrocery,
+                weeklyQuota = previewFreeExhaustedPlanQuota
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerFreeDashboardQuotaLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.WEEKLY_PLAN,
+                activePlan = previewWeeklyPlan,
+                selectedDayIndex = 0,
+                favoriteRecipeIds = previewFavoriteIds,
+                selectedSeasonalMonth = 12,
+                recipesById = previewRecipesMap,
+                groceryItems = previewGrocery,
+                weeklyQuota = previewFreeExhaustedSwapQuota
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerProQuotaNewPlanDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.WEEKLY_PLAN,
+                activePlan = previewWeeklyPlan,
+                selectedDayIndex = 0,
+                recipesById = previewRecipesMap,
+                groceryItems = previewGrocery,
+                weeklyQuota = previewFreeExhaustedPlanQuota,
+                proQuotaPromptAction = MealPlannerQuotaAction.NEW_PLAN
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {},
+            hasPremiumUpgradeFlow = true
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerProQuotaNewPlanLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.WEEKLY_PLAN,
+                activePlan = previewWeeklyPlan,
+                selectedDayIndex = 0,
+                recipesById = previewRecipesMap,
+                groceryItems = previewGrocery,
+                weeklyQuota = previewFreeExhaustedPlanQuota,
+                proQuotaPromptAction = MealPlannerQuotaAction.NEW_PLAN
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {},
+            hasPremiumUpgradeFlow = true
+        )
+    }
+}
+
+@Preview
+@Composable
+fun MealPlannerProQuotaSwapDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MealPlannerScreen(
+            state = MealPlannerState(
+                isLoading = false,
+                mode = MealPlannerMode.WEEKLY_PLAN,
+                activePlan = previewWeeklyPlan,
+                selectedDayIndex = 0,
+                recipesById = previewRecipesMap,
+                groceryItems = previewGrocery,
+                weeklyQuota = previewFreeExhaustedSwapQuota,
+                proQuotaPromptAction = MealPlannerQuotaAction.SWAP_MEAL
+            ),
+            onIntent = {},
+            onSendGroceryToPlanora = {},
+            onShowToast = {},
+            hasPremiumUpgradeFlow = false
         )
     }
 }

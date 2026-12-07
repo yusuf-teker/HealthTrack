@@ -585,3 +585,37 @@ data class WeeklyGroceryItem(
     val isReady: Boolean
         get() = isChecked || isFullyOwned
 }
+
+enum class MealPlannerQuotaAction {
+    NEW_PLAN,
+    SWAP_MEAL,
+    INFO
+}
+
+@Serializable
+data class MealPlannerWeeklyQuota(
+    val isPremium: Boolean = false,
+    val weekStartMondayIso: String = "",
+    val nextResetDateIso: String = "",
+    val plansUsedThisWeek: Int = 0,
+    val weeklyPlanLimit: Int = FREE_WEEKLY_PLAN_LIMIT,
+    val swapsUsedThisWeek: Int = 0,
+    val weeklySwapLimit: Int = FREE_WEEKLY_SWAP_LIMIT
+) {
+    val plansRemaining: Int
+        get() = if (isPremium) Int.MAX_VALUE else (weeklyPlanLimit - plansUsedThisWeek).coerceAtLeast(0)
+
+    val swapsRemaining: Int
+        get() = if (isPremium) Int.MAX_VALUE else (weeklySwapLimit - swapsUsedThisWeek).coerceAtLeast(0)
+
+    val canCreateNewPlan: Boolean
+        get() = isPremium || plansRemaining > 0
+
+    val canSwapMeal: Boolean
+        get() = isPremium || swapsRemaining > 0
+
+    companion object {
+        const val FREE_WEEKLY_PLAN_LIMIT = 1
+        const val FREE_WEEKLY_SWAP_LIMIT = 1
+    }
+}

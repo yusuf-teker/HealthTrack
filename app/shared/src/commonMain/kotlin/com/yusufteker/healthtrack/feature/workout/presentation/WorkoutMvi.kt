@@ -4,6 +4,7 @@ import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
 import com.yusufteker.healthtrack.core.model.DeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.model.WorkoutProgram
 import com.yusufteker.healthtrack.core.network.HealthAiQuotaDto
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 
@@ -32,7 +33,8 @@ data class WorkoutState(
     val aiQuota: HealthAiQuotaDto? = null,
     val hasCustomGeminiKey: Boolean = false,
     val isGuest: Boolean = false,
-    val showWatchConnectTip: Boolean = false
+    val showWatchConnectTip: Boolean = false,
+    val activeWorkoutProgram: WorkoutProgram? = null
 ) {
     val calorieProgress: Float
         get() = if (targetCalories > 0) (totalCaloriesBurned.toFloat() / targetCalories).coerceIn(0f, 1f) else 0f
@@ -59,6 +61,7 @@ sealed interface WorkoutIntent {
     data class OnReminderFrequencyChanged(val frequency: com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency) : WorkoutIntent
     data class OnSetReminderDialogOpen(val isOpen: Boolean) : WorkoutIntent
     data object OnDismissWatchConnectTip : WorkoutIntent
+    data object OnQuickLogProgramDayClicked : WorkoutIntent
     data object OnDismissErrorMessage : WorkoutIntent
     data object OnDismissInfoMessage : WorkoutIntent
 }

@@ -153,6 +153,7 @@ fun PremiumScreen(
                         state.isPremium -> str("HealthTrack Premium Aktif", "HealthTrack Premium Active")
                         state.offerType == "welcome" -> str("🎉 İlk Güne Özel Hoş Geldin Fırsatı", "🎉 First Day Welcome Offer")
                         state.offerType == "quota_exceeded" -> str("⚡ Günlük AI Kotan Doldu: Özel Fırsat", "⚡ Daily AI Quota Reached: Special Offer")
+                        state.offerType == "meal_planner_quota" -> str("🥗 Ne Yesem? Pro ile Sınırsız", "🥗 Unlimited Meal Planner with Pro")
                         state.isSpecialOffer -> str("🔥 Sınırlı Süreli Premium Fırsatı", "🔥 Limited Time Premium Offer")
                         else -> str("Bio-Telemetri Deneyimini Yükselt", "Upgrade Your Bio-Telemetry")
                     }
@@ -178,6 +179,10 @@ fun PremiumScreen(
                         state.offerType == "quota_exceeded" -> str(
                             "3/3 analiz hakkını kullandın. Sana özel hazırlanan tek seferlik indirimle hemen sınırsıza geç!",
                             "You reached your 3 daily analysis limit. Upgrade to unlimited instantly with this exclusive offer!"
+                        )
+                        state.offerType == "meal_planner_quota" -> str(
+                            "Ücretsiz hesaplarda Ne Yesem? haftada 1 plan ve 1 öğün değiştirme hakkı sunar. Pro ile haftalık planlarını ve öğün değiştirmelerini sınırsız kullan!",
+                            "Free accounts include 1 weekly plan and 1 meal swap per week in Meal Planner. Upgrade to Pro for unlimited weekly plans and swaps!"
                         )
                         state.isSpecialOffer -> str(
                             "Kısa bir süre için yıllık planda özel indirimden yararlan.",

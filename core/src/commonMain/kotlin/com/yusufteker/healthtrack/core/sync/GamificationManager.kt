@@ -417,14 +417,13 @@ class GamificationManager(
 
         val addedWorkouts = nonStepWorkouts.filter { it.id !in prevWorkoutIds }
 
-        // 1. Check tiered milestone badges (pruning any stages dropped when a log was deleted)
-        val rawSeenBadges = settings.getString(seenBadgesKey, "")
+        // 1. Check tiered milestone badges. Seen stages are never pruned: if a stage temporarily
+        // drops (log deleted, fitness goal / protein target switched) and comes back, it must not
+        // re-trigger the same "Rozet Seviyesi Yükseldi" popup again.
+        val seenBadges = settings.getString(seenBadgesKey, "")
             .split(",")
             .filter { it.isNotBlank() }
-        val seenBadges = rawSeenBadges.filter { it in unlockedStageKeys }.toMutableSet()
-        if (seenBadges.size != rawSeenBadges.size) {
-            settings.putString(seenBadgesKey, seenBadges.joinToString(","))
-        }
+            .toMutableSet()
 
         // Evaluate sport badges first so newly logged sport medals headline the popup queue
         val orderedAchievements = summary.achievements.sortedByDescending { it.badgeId.isSportBadge }

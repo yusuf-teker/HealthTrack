@@ -28,7 +28,7 @@ else
 fi
 
 TOTAL=0
-for sub in appliances swipe ingredients recipes; do
+for sub in appliances swipe ingredients recipes equipment exercises; do
   dir="$SOURCE_DIR/$sub"
   [ -d "$dir" ] || continue
   for file in "$dir"/*.webp; do

@@ -11,6 +11,8 @@ import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.KitchenAppliance
 import com.yusufteker.healthtrack.core.model.MealPlannerPreferences
+import com.yusufteker.healthtrack.core.model.MealPlannerQuotaAction
+import com.yusufteker.healthtrack.core.model.MealPlannerWeeklyQuota
 import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.SwipeFoodCategoryCatalog
@@ -56,11 +58,38 @@ class MealPlannerViewModel(
 
     init {
         loadInitialData()
+        viewModelScope.launch {
+            tokenStorage.isPremiumFlow.collect { isPrem ->
+                _state.update { current ->
+                    val updatedQuota = resolveCurrentQuota(
+                        existingPlanWeekStartIso = current.activePlan?.weekStartIso
+                    )
+                    current.copy(
+                        weeklyQuota = updatedQuota,
+                        proQuotaPromptAction = if (isPrem) null else current.proQuotaPromptAction
+                    )
+                }
+            }
+        }
+    }
+
+    private fun currentUserId(): Int = tokenStorage.getUserId().takeIf { it != 0 } ?: -1
+
+    private fun resolveCurrentQuota(
+        userId: Int = currentUserId(),
+        todayIso: String = getTodayIso(),
+        existingPlanWeekStartIso: String? = _state.value.activePlan?.weekStartIso
+    ): MealPlannerWeeklyQuota {
+        return tokenStorage.getMealPlannerWeeklyQuota(
+            userId = userId,
+            todayIso = todayIso,
+            existingPlanWeekStartIso = existingPlanWeekStartIso
+        )
     }
 
     private fun loadInitialData() {
         viewModelScope.launch {
-            val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: -1
+            val userId = currentUserId()
             val goal = database.observeNutritionGoal(userId).firstOrNull()
             val weights = database.observeWeights(userId).firstOrNull().orEmpty()
             val latestWeight = weights.filterNot { it.isDeleted }.maxByOrNull { it.date }?.weightKg ?: 72.0
@@ -83,6 +112,11 @@ class MealPlannerViewModel(
             val initialGrocery = existingPlan?.let {
                 WeeklyGroceryAggregator.aggregate(it, language = LocalizationManager.currentLanguage)
             }.orEmpty()
+            val weeklyQuota = resolveCurrentQuota(
+                userId = userId,
+                todayIso = todayIso,
+                existingPlanWeekStartIso = existingPlan?.weekStartIso
+            )
 
             _state.update { current ->
                 current.copy(
@@ -110,7 +144,8 @@ class MealPlannerViewModel(
                     favoriteRecipeIds = savedPrefs?.favoriteRecipeIds?.toSet().orEmpty(),
                     currentCalendarMonth = currentMonth,
                     selectedSeasonalMonth = currentMonth,
-                    groceryItems = initialGrocery
+                    groceryItems = initialGrocery,
+                    weeklyQuota = weeklyQuota
                 )
             }
         }
@@ -196,6 +231,25 @@ class MealPlannerViewModel(
             is MealPlannerIntent.OnAddCustomGroceryItem -> addCustomGroceryItem(intent.item)
             is MealPlannerIntent.OnRemoveCustomGroceryItem -> removeCustomGroceryItem(intent.item)
             is MealPlannerIntent.OnSendGroceryToPlanora -> sendGroceryToPlanora(intent.launcher)
+
+            MealPlannerIntent.OnOpenQuotaInfo -> {
+                val quota = resolveCurrentQuota()
+                _state.update {
+                    it.copy(
+                        weeklyQuota = quota,
+                        proQuotaPromptAction = MealPlannerQuotaAction.INFO
+                    )
+                }
+            }
+            MealPlannerIntent.OnDismissProQuotaPrompt -> _state.update {
+                it.copy(proQuotaPromptAction = null)
+            }
+            MealPlannerIntent.OnUpgradeToProFromQuotaPrompt -> {
+                _state.update { it.copy(proQuotaPromptAction = null) }
+                viewModelScope.launch {
+                    _effects.send(MealPlannerEffect.OpenPremium("meal_planner_quota"))
+                }
+            }
         }
     }
 
@@ -228,6 +282,16 @@ class MealPlannerViewModel(
     }
 
     private fun startNewWizard() {
+        val quota = resolveCurrentQuota()
+        if (!quota.canCreateNewPlan) {
+            _state.update {
+                it.copy(
+                    weeklyQuota = quota,
+                    proQuotaPromptAction = MealPlannerQuotaAction.NEW_PLAN
+                )
+            }
+            return
+        }
         val currentMonth = SeasonalProduceCatalog.currentMonthFromIso(getTodayIso())
         _state.update { current ->
             current.copy(
@@ -237,7 +301,8 @@ class MealPlannerViewModel(
                 selectedSeasonalMonth = currentMonth,
                 swipeIndex = 0,
                 swipeHistory = emptyList(),
-                swipeCategories = SwipeFoodCategoryCatalog.all
+                swipeCategories = SwipeFoodCategoryCatalog.all,
+                weeklyQuota = quota
             )
         }
     }
@@ -375,10 +440,21 @@ class MealPlannerViewModel(
     }
 
     private fun startPlanGeneration() {
+        val preCheckQuota = resolveCurrentQuota()
+        if (!preCheckQuota.canCreateNewPlan) {
+            _state.update {
+                it.copy(
+                    weeklyQuota = preCheckQuota,
+                    proQuotaPromptAction = MealPlannerQuotaAction.NEW_PLAN
+                )
+            }
+            return
+        }
+
         generationJob?.cancel()
         generationJob = viewModelScope.launch {
             val snapshot = _state.value
-            val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: -1
+            val userId = currentUserId()
 
             _state.update {
                 it.copy(
@@ -433,6 +509,10 @@ class MealPlannerViewModel(
                 )
             )
             database.saveWeeklyMealPlan(generatedPlan)
+            val updatedQuota = tokenStorage.recordMealPlannerPlanGeneration(
+                userId = userId,
+                todayIso = getTodayIso()
+            )
 
             // Staggered ~500ms checklist reveal animation (6 rows: Goal, Protein, Calories, Meals, Servings, Kitchen)
             for (step in 1..6) {
@@ -455,7 +535,8 @@ class MealPlannerViewModel(
                     activePlan = generatedPlan,
                     selectedDayIndex = todayDayIndex,
                     groceryItems = grocery,
-                    hasSavedSwipePreferences = true
+                    hasSavedSwipePreferences = true,
+                    weeklyQuota = updatedQuota
                 )
             }
         }
@@ -464,6 +545,16 @@ class MealPlannerViewModel(
     private fun swapMeal(dayIndex: Int, slot: MealSlotType, currentRecipeId: String) {
         val current = _state.value
         val plan = current.activePlan ?: return
+        val quota = resolveCurrentQuota(existingPlanWeekStartIso = plan.weekStartIso)
+        if (!quota.canSwapMeal) {
+            _state.update {
+                it.copy(
+                    weeklyQuota = quota,
+                    proQuotaPromptAction = MealPlannerQuotaAction.SWAP_MEAL
+                )
+            }
+            return
+        }
         val rejectedForSlot = rejectedSwapIdsBySlot.getOrPut(dayIndex to slot) { mutableSetOf() }
         rejectedForSlot.add(currentRecipeId)
         generationSeed += 1
@@ -506,6 +597,11 @@ class MealPlannerViewModel(
         }
         val updatedPlan = plan.copy(days = updatedDays, updatedAt = currentTimeMillis())
         persistUpdatedPlan(updatedPlan)
+        val updatedQuota = tokenStorage.recordMealPlannerSwap(
+            userId = currentUserId(),
+            todayIso = getTodayIso()
+        )
+        _state.update { it.copy(weeklyQuota = updatedQuota) }
         emitToast(
             trEn(
                 "Öğün değiştirildi: ${replacement.titleTr}",

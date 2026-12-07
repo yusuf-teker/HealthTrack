@@ -6,10 +6,13 @@ import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FriendBaselineEntry
 import com.yusufteker.healthtrack.core.model.FriendNotificationEvent
 import com.yusufteker.healthtrack.core.model.FriendNotificationJsonCodec
+import com.yusufteker.healthtrack.core.model.MealPlannerWeeklyQuota
 import com.yusufteker.healthtrack.core.model.RestModeConfig
 import com.yusufteker.healthtrack.core.model.UserSession
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
 import com.yusufteker.healthtrack.core.utils.getTodayIso
+import com.yusufteker.healthtrack.core.utils.getWeekBoundsIso
+import com.yusufteker.healthtrack.core.utils.shiftDateIso
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -413,6 +416,7 @@ class TokenStorage(private val settings: Settings = Settings()) {
                 setFavoriteFoodIngredients(mergedFavorites, userId)
                 settings.remove("${KEY_FAVORITE_FOOD_INGREDIENTS}_${UserSession.GUEST_USER_ID}")
             }
+            migrateGuestMealPlannerQuota(targetUserId = userId)
             settings.remove(KEY_LAST_SYNC_TS)
         }
 
@@ -638,6 +642,110 @@ class TokenStorage(private val settings: Settings = Settings()) {
         private const val KEY_SLEEP_RECORDS_PREFIX = "ht_device_sleep_records"
         const val KEY_SOCIAL_FRIENDS_COUNT_PREFIX = "ht_social_friends_count"
         private const val KEY_REST_MODE_CONFIG = "ht_rest_mode_config"
+        private const val KEY_MEAL_PLANNER_QUOTA_WEEK = "ht_meal_planner_quota_week"
+        private const val KEY_MEAL_PLANNER_PLANS_USED = "ht_meal_planner_plans_used"
+        private const val KEY_MEAL_PLANNER_SWAPS_USED = "ht_meal_planner_swaps_used"
+    }
+
+    private fun normalizeQuotaUserId(userId: Int): Int = userId.takeIf { it != 0 } ?: -1
+
+    fun getMealPlannerWeeklyQuota(
+        userId: Int = getUserId(),
+        todayIso: String = getTodayIso(),
+        existingPlanWeekStartIso: String? = null
+    ): MealPlannerWeeklyQuota {
+        val uid = normalizeQuotaUserId(userId)
+        val weekMondayIso = getWeekBoundsIso(todayIso).first
+        val nextResetIso = shiftDateIso(weekMondayIso, 7)
+        val storedWeek = settings.getStringOrNull("${KEY_MEAL_PLANNER_QUOTA_WEEK}_$uid")
+        val isSameWeek = storedWeek == weekMondayIso
+        val storedPlansUsed = if (isSameWeek) {
+            settings.getInt("${KEY_MEAL_PLANNER_PLANS_USED}_$uid", 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+        val storedSwapsUsed = if (isSameWeek) {
+            settings.getInt("${KEY_MEAL_PLANNER_SWAPS_USED}_$uid", 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+        val existingPlanInSameWeek = !existingPlanWeekStartIso.isNullOrBlank() &&
+            getWeekBoundsIso(existingPlanWeekStartIso).first == weekMondayIso
+        val effectivePlansUsed = if (existingPlanInSameWeek) {
+            maxOf(storedPlansUsed, 1)
+        } else {
+            storedPlansUsed
+        }
+        return MealPlannerWeeklyQuota(
+            isPremium = isPremium(),
+            weekStartMondayIso = weekMondayIso,
+            nextResetDateIso = nextResetIso,
+            plansUsedThisWeek = effectivePlansUsed,
+            swapsUsedThisWeek = storedSwapsUsed
+        )
+    }
+
+    fun recordMealPlannerPlanGeneration(
+        userId: Int = getUserId(),
+        todayIso: String = getTodayIso()
+    ): MealPlannerWeeklyQuota {
+        val uid = normalizeQuotaUserId(userId)
+        val weekMondayIso = getWeekBoundsIso(todayIso).first
+        val weekKey = "${KEY_MEAL_PLANNER_QUOTA_WEEK}_$uid"
+        val plansKey = "${KEY_MEAL_PLANNER_PLANS_USED}_$uid"
+        val swapsKey = "${KEY_MEAL_PLANNER_SWAPS_USED}_$uid"
+        val isSameWeek = settings.getStringOrNull(weekKey) == weekMondayIso
+        val nextPlansUsed = (if (isSameWeek) settings.getInt(plansKey, 0).coerceAtLeast(0) else 0) + 1
+        val currentSwapsUsed = if (isSameWeek) settings.getInt(swapsKey, 0).coerceAtLeast(0) else 0
+        settings.putString(weekKey, weekMondayIso)
+        settings.putInt(plansKey, nextPlansUsed)
+        settings.putInt(swapsKey, currentSwapsUsed)
+        return getMealPlannerWeeklyQuota(uid, todayIso)
+    }
+
+    fun recordMealPlannerSwap(
+        userId: Int = getUserId(),
+        todayIso: String = getTodayIso()
+    ): MealPlannerWeeklyQuota {
+        val uid = normalizeQuotaUserId(userId)
+        val weekMondayIso = getWeekBoundsIso(todayIso).first
+        val weekKey = "${KEY_MEAL_PLANNER_QUOTA_WEEK}_$uid"
+        val plansKey = "${KEY_MEAL_PLANNER_PLANS_USED}_$uid"
+        val swapsKey = "${KEY_MEAL_PLANNER_SWAPS_USED}_$uid"
+        val isSameWeek = settings.getStringOrNull(weekKey) == weekMondayIso
+        val currentPlansUsed = if (isSameWeek) settings.getInt(plansKey, 0).coerceAtLeast(0) else 0
+        val nextSwapsUsed = (if (isSameWeek) settings.getInt(swapsKey, 0).coerceAtLeast(0) else 0) + 1
+        settings.putString(weekKey, weekMondayIso)
+        settings.putInt(plansKey, currentPlansUsed)
+        settings.putInt(swapsKey, nextSwapsUsed)
+        return getMealPlannerWeeklyQuota(uid, todayIso)
+    }
+
+    private fun migrateGuestMealPlannerQuota(targetUserId: Int, todayIso: String = getTodayIso()) {
+        val guestUid = UserSession.GUEST_USER_ID
+        val targetUid = normalizeQuotaUserId(targetUserId)
+        if (targetUid == guestUid) return
+        val guestWeekKey = "${KEY_MEAL_PLANNER_QUOTA_WEEK}_$guestUid"
+        val guestPlansKey = "${KEY_MEAL_PLANNER_PLANS_USED}_$guestUid"
+        val guestSwapsKey = "${KEY_MEAL_PLANNER_SWAPS_USED}_$guestUid"
+
+        val weekMondayIso = getWeekBoundsIso(todayIso).first
+        if (settings.getStringOrNull(guestWeekKey) == weekMondayIso) {
+            val guestPlans = settings.getInt(guestPlansKey, 0).coerceAtLeast(0)
+            val guestSwaps = settings.getInt(guestSwapsKey, 0).coerceAtLeast(0)
+            val targetWeekKey = "${KEY_MEAL_PLANNER_QUOTA_WEEK}_$targetUid"
+            val targetPlansKey = "${KEY_MEAL_PLANNER_PLANS_USED}_$targetUid"
+            val targetSwapsKey = "${KEY_MEAL_PLANNER_SWAPS_USED}_$targetUid"
+            val targetSameWeek = settings.getStringOrNull(targetWeekKey) == weekMondayIso
+            val targetPlans = if (targetSameWeek) settings.getInt(targetPlansKey, 0).coerceAtLeast(0) else 0
+            val targetSwaps = if (targetSameWeek) settings.getInt(targetSwapsKey, 0).coerceAtLeast(0) else 0
+            settings.putString(targetWeekKey, weekMondayIso)
+            settings.putInt(targetPlansKey, maxOf(targetPlans, guestPlans))
+            settings.putInt(targetSwapsKey, maxOf(targetSwaps, guestSwaps))
+        }
+        settings.remove(guestWeekKey)
+        settings.remove(guestPlansKey)
+        settings.remove(guestSwapsKey)
     }
 
     private fun loadRestModeConfigRaw(): RestModeConfig {

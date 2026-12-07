@@ -99,6 +99,7 @@ import com.yusufteker.healthtrack.feature.weight.presentation.WeightScreenRoot
 import com.yusufteker.healthtrack.feature.weight.presentation.components.BleScaleMeasureDialogContent
 import com.yusufteker.healthtrack.feature.weight.presentation.components.BleScaleSheetCoordinator
 import com.yusufteker.healthtrack.feature.workout.presentation.WorkoutScreenRoot
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.WorkoutPlannerScreenRoot
 import com.yusufteker.healthtrack.theme.AppThemeColor
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
@@ -300,6 +301,9 @@ private fun AppContent(
             var isMealPlannerOpen by remember(session.hasActiveSession) {
                 mutableStateOf(false)
             }
+            var isWorkoutPlannerOpen by remember(session.hasActiveSession) {
+                mutableStateOf(false)
+            }
             var isMealPlannerCoachmarkVisible by remember(session.hasActiveSession) {
                 mutableStateOf(false)
             }
@@ -496,6 +500,7 @@ private fun AppContent(
                 !isProfileScreenOpen &&
                 !isAnalyticsScreenOpen &&
                 !isMealPlannerOpen &&
+                !isWorkoutPlannerOpen &&
                 !isPremiumScreenOpen &&
                 !isGuestAuthOpen &&
                 gamificationSectionOpen == null
@@ -526,6 +531,7 @@ private fun AppContent(
                 isProfileScreenOpen = false
                 isAnalyticsScreenOpen = false
                 isMealPlannerOpen = false
+                isWorkoutPlannerOpen = false
                 isMealPlannerCoachmarkVisible = false
                 isPremiumScreenOpen = false
                 isGuestAuthOpen = false
@@ -1076,6 +1082,18 @@ private fun AppContent(
                 } else if (isMealPlannerOpen) {
                     MealPlannerScreenRoot(
                         onClose = { isMealPlannerOpen = false },
+                        onOpenPremium = if (storeBillingClient.isStoreConnected) {
+                            { offerType ->
+                                premiumOfferType = offerType
+                                isPremiumScreenOpen = true
+                            }
+                        } else null,
+                        onShowToast = showToast,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (isWorkoutPlannerOpen) {
+                    WorkoutPlannerScreenRoot(
+                        onClose = { isWorkoutPlannerOpen = false },
                         onShowToast = showToast,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1169,6 +1187,7 @@ private fun AppContent(
                     isProfileScreenOpen,
                     isAnalyticsScreenOpen,
                     isMealPlannerOpen,
+                    isWorkoutPlannerOpen,
                     isPremiumScreenOpen,
                     isGuestAuthOpen,
                     gamificationSectionOpen,
@@ -1547,6 +1566,7 @@ private fun AppContent(
                                         } else null,
                                         onOpenGuestAuth = { isGuestAuthOpen = true },
                                         onOpenDeviceSettings = openDeviceSettings,
+                                        onOpenWorkoutPlanner = { isWorkoutPlannerOpen = true },
                                         onShowToast = showToast
                                     )
                                     HealthTab.WEIGHT -> WeightScreenRoot(
@@ -1602,7 +1622,7 @@ private fun AppContent(
                 }
                 }
 
-                if (!session.hasActiveSession || isGuestAuthOpen || isInitialSetupVisible || isPremiumScreenOpen || isProfileScreenOpen || isAnalyticsScreenOpen || isMealPlannerOpen || gamificationSectionOpen != null) {
+                if (!session.hasActiveSession || isGuestAuthOpen || isInitialSetupVisible || isPremiumScreenOpen || isProfileScreenOpen || isAnalyticsScreenOpen || isMealPlannerOpen || isWorkoutPlannerOpen || gamificationSectionOpen != null) {
                     HealthSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier

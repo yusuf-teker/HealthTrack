@@ -60,7 +60,9 @@ import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
 import com.yusufteker.healthtrack.core.model.HealthPlatformStatus
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.model.WorkoutProgram
 import com.yusufteker.healthtrack.core.model.displayTitle
+import kotlinx.datetime.LocalDate
 import com.yusufteker.healthtrack.core.sync.BioTelemetryScoreEngine
 import com.yusufteker.healthtrack.core.utils.formatDayMonthYear
 import com.yusufteker.healthtrack.core.utils.formatDisplayDateTr
@@ -102,6 +104,7 @@ fun WorkoutScreen(
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
     onOpenDeviceSettings: () -> Unit = {},
+    onOpenWorkoutPlanner: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val speechLauncher = rememberSpeechToTextLauncher()
@@ -246,6 +249,15 @@ fun WorkoutScreen(
                 onStrainClick = { showStrainSheet = true },
                 onOpenReminderSettings = { onIntent(WorkoutIntent.OnSetReminderDialogOpen(true)) },
                 modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_HERO_GAUGE)
+            )
+
+            // ── Smart Weekly/Monthly Workout Program Card & One-Tap Logger ──
+            WorkoutProgramBannerCard(
+                program = state.activeWorkoutProgram,
+                selectedDate = state.selectedDate,
+                userWeightKg = state.userWeightKg,
+                onOpenPlanner = onOpenWorkoutPlanner,
+                onQuickLogDay = { onIntent(WorkoutIntent.OnQuickLogProgramDayClicked) }
             )
 
             AnimatedVisibility(
@@ -1716,5 +1728,142 @@ private fun WorkoutTelemetryBadge(
             color = tint,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
+    }
+}
+
+@Composable
+private fun WorkoutProgramBannerCard(
+    program: WorkoutProgram?,
+    selectedDate: String,
+    userWeightKg: Double,
+    onOpenPlanner: () -> Unit,
+    onQuickLogDay: () -> Unit
+) {
+    val language = appLang()
+    val dayIndex = remember(selectedDate) {
+        runCatching { LocalDate.parse(selectedDate).dayOfWeek.ordinal }.getOrDefault(0)
+    }
+    val scheduledDay = program?.dayFor(program.activeWeekNumber, dayIndex)
+    val estCalories = scheduledDay?.estimatedCalories(userWeightKg) ?: 0
+    val estMinutes = scheduledDay?.estimatedDurationMinutes() ?: 0
+    val alreadyLogged = scheduledDay?.loggedDatesIso?.contains(selectedDate) == true
+
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenPlanner),
+        shape = RoundedCornerShape(22.dp),
+        elevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(HealthColors.Primary.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FitnessCenter,
+                            contentDescription = null,
+                            tint = HealthColors.Primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (program == null) {
+                                str("Akıllı Antrenman Programım", "Smart Workout Program")
+                            } else {
+                                scheduledDay?.localizedTitle(language) ?: program.name
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = when {
+                                program == null -> str(
+                                    "Ev, salon veya karışık haftalık/aylık plan oluştur • Animasyonlu rehber",
+                                    "Build weekly/monthly Gym, Home or Hybrid plan with animations"
+                                )
+                                scheduledDay == null || scheduledDay.isRestDay -> str(
+                                    "${program.name} • Bugün dinlenme günü",
+                                    "${program.name} • Rest day today"
+                                )
+                                else -> str(
+                                    "${scheduledDay.exercises.size} hareket • ~$estMinutes dk • ~$estCalories kcal",
+                                    "${scheduledDay.exercises.size} exercises • ~$estMinutes min • ~$estCalories kcal"
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenPlanner),
+                    color = HealthColors.Primary.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = if (program == null) str("Oluştur", "Create") else str("Programı Aç", "Open Plan"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = HealthColors.Primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
+            if (program != null && scheduledDay != null && !scheduledDay.isRestDay && scheduledDay.exercises.isNotEmpty()) {
+                Button(
+                    onClick = onQuickLogDay,
+                    modifier = Modifier.fillMaxWidth().bounceClick(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (alreadyLogged) Color(0xFF10B981) else HealthColors.Primary
+                    ),
+                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = if (alreadyLogged) Icons.Rounded.CheckCircle else Icons.Default.Bolt,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (alreadyLogged) {
+                            str("Program Günü Kaydedildi • Tekrar Ekle", "Program Day Logged • Add Again")
+                        } else {
+                            str("Tek Tıkla Antrenmanı Ekle (~$estCalories kcal)", "One-Tap Log Workout (~$estCalories kcal)")
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
     }
 }

@@ -1,0 +1,129 @@
+package com.yusufteker.healthtrack.feature.workoutplanner.presentation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.yusufteker.healthtrack.core.model.EquipmentInventory
+import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.PlannedExercise
+import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
+import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.TrainingEnvironment
+import com.yusufteker.healthtrack.core.model.WorkoutEquipment
+import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
+import com.yusufteker.healthtrack.core.model.WorkoutProgram
+import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
+import com.yusufteker.healthtrack.core.model.WorkoutProgramWeek
+import com.yusufteker.healthtrack.core.model.WorkoutSplitType
+import com.yusufteker.healthtrack.theme.HealthTrackTheme
+
+private val previewSampleProgram = WorkoutProgram(
+    id = "preview_prog_1",
+    userId = 1,
+    name = "4 Haftalık Hibrit • Üst / Alt",
+    duration = WorkoutProgramDuration.MONTHLY,
+    creationMode = ProgramCreationMode.AI_SMART,
+    splitType = WorkoutSplitType.UPPER_LOWER,
+    goal = FitnessGoal.BUILD_MUSCLE,
+    level = WorkoutExperienceLevel.INTERMEDIATE,
+    daysPerWeek = 4,
+    sessionMinutes = 45,
+    inventory = EquipmentInventory(
+        environment = TrainingEnvironment.HYBRID,
+        homeEquipment = WorkoutEquipment.defaultHomeEquipment,
+        gymEquipment = WorkoutEquipment.defaultGymEquipment,
+        homeDumbbellWeightsKg = listOf(5.0, 7.5, 10.0, 15.0)
+    ),
+    weeks = listOf(
+        WorkoutProgramWeek(
+            weekNumber = 1,
+            focusLabelTr = "Hafta 1 • Adaptasyon & Form",
+            focusLabelEn = "Week 1 • Adaptation & Form",
+            days = listOf(
+                PlannedWorkoutDay(
+                    dayIndex = 0,
+                    titleTr = "Üst Vücut • Güç",
+                    titleEn = "Upper Body • Strength",
+                    isRestDay = false,
+                    environment = TrainingEnvironment.GYM,
+                    exercises = listOf(
+                        PlannedExercise("pe1", "bench_press", 4, 8, 50.0, 90),
+                        PlannedExercise("pe2", "lat_pulldown", 4, 10, 40.0, 75),
+                        PlannedExercise("pe3", "overhead_dumbbell_press", 3, 10, 10.0, 75),
+                        PlannedExercise("pe4", "dumbbell_bicep_curl", 3, 12, 10.0, 45),
+                        PlannedExercise("pe5", "tricep_rope_pushdown", 3, 12, 20.0, 45)
+                    )
+                ),
+                PlannedWorkoutDay(
+                    dayIndex = 1,
+                    titleTr = "Alt Vücut & Core",
+                    titleEn = "Lower Body & Core",
+                    isRestDay = false,
+                    environment = TrainingEnvironment.HOME,
+                    exercises = listOf(
+                        PlannedExercise("pe6", "goblet_squat", 3, 12, 15.0, 60),
+                        PlannedExercise("pe7", "romanian_deadlift_db", 3, 10, 15.0, 75),
+                        PlannedExercise("pe8", "plank", 3, 45, null, 45)
+                    )
+                ),
+                PlannedWorkoutDay(2, "Dinlenme", "Rest", isRestDay = true),
+                PlannedWorkoutDay(3, "Üst Vücut • Hipertrofi", "Upper Hypertrophy", isRestDay = false),
+                PlannedWorkoutDay(4, "Alt Vücut • Kalça", "Lower & Glutes", isRestDay = false),
+                PlannedWorkoutDay(5, "Dinlenme", "Rest", isRestDay = true),
+                PlannedWorkoutDay(6, "Dinlenme", "Rest", isRestDay = true)
+            )
+        ),
+        WorkoutProgramWeek(2, "Hafta 2 • Hacim Artışı", "Week 2 • Volume Build", emptyList()),
+        WorkoutProgramWeek(3, "Hafta 3 • Güç & Ağırlık Artışı", "Week 3 • Overload", emptyList()),
+        WorkoutProgramWeek(4, "Hafta 4 • Zirve", "Week 4 • Peak", emptyList())
+    )
+)
+
+@Preview
+@Composable
+fun WorkoutPlannerWizardEquipmentDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                wizardStep = WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS,
+                inventory = EquipmentInventory(environment = TrainingEnvironment.HYBRID)
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerDashboardDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 0
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerDashboardLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 2
+            ),
+            onIntent = {}
+        )
+    }
+}

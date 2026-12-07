@@ -19,6 +19,8 @@ import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
 import com.yusufteker.healthtrack.core.sync.SyncEngine
+import com.yusufteker.healthtrack.core.sync.WorkoutProgramGenerator
+import kotlinx.datetime.LocalDate
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -53,6 +55,7 @@ class WorkoutViewModel(
     private var allWorkoutsObservationJob: Job? = null
     private var foodObservationJob: Job? = null
     private var weightObservationJob: Job? = null
+    private var programObservationJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -82,6 +85,7 @@ class WorkoutViewModel(
                         observeWorkoutsAndCalories(session.userId, _state.value.selectedDate)
                         observeAllWorkoutsHistory(session.userId)
                         observeWeight(session.userId)
+                        observeActiveProgram(session.userId)
                         refreshAiQuota()
                         syncHuaweiSilentlyIfConnected()
                     } else {
@@ -89,6 +93,7 @@ class WorkoutViewModel(
                         allWorkoutsObservationJob?.cancel()
                         foodObservationJob?.cancel()
                         weightObservationJob?.cancel()
+                        programObservationJob?.cancel()
                         _state.value = WorkoutState()
                     }
                 }
@@ -195,6 +200,7 @@ class WorkoutViewModel(
                 tokenStorage.setWorkoutDeviceTipDismissed(true)
                 _state.update { it.copy(showWatchConnectTip = false) }
             }
+            is WorkoutIntent.OnQuickLogProgramDayClicked -> quickLogProgramDay()
             is WorkoutIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
             is WorkoutIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
         }
@@ -514,6 +520,76 @@ class WorkoutViewModel(
     private fun deleteWorkout(id: String) {
         viewModelScope.launch {
             database.deleteWorkout(id)
+            launch { syncEngine.sync() }
+        }
+    }
+
+    private fun observeActiveProgram(userId: Int) {
+        programObservationJob?.cancel()
+        programObservationJob = viewModelScope.launch {
+            database.observeActiveWorkoutProgram(userId).collect { program ->
+                _state.update { it.copy(activeWorkoutProgram = program) }
+            }
+        }
+    }
+
+    private fun quickLogProgramDay() {
+        val snapshot = _state.value
+        val program = snapshot.activeWorkoutProgram ?: return
+        val dayIndex = runCatching { LocalDate.parse(snapshot.selectedDate).dayOfWeek.ordinal }.getOrDefault(0)
+        val weekNum = program.activeWeekNumber
+        val day = program.dayFor(weekNum, dayIndex) ?: return
+        if (day.isRestDay || day.exercises.isEmpty()) {
+            _state.update {
+                it.copy(
+                    infoMessage = trEn(
+                        "Seçili gün dinlenme günü olarak işaretli.",
+                        "Selected day is marked as a rest day."
+                    )
+                )
+            }
+            return
+        }
+
+        val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: return
+        val lang = LocalizationManager.currentLanguage
+        val log = WorkoutProgramGenerator.buildWorkoutLogForDay(
+            userId = userId,
+            dateIso = snapshot.selectedDate,
+            userWeightKg = snapshot.userWeightKg,
+            day = day,
+            programName = program.name,
+            weekNumber = weekNum,
+            language = lang
+        )
+
+        viewModelScope.launch {
+            database.upsertWorkout(log)
+            com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy.markDomainEngaged(
+                tokenStorage = tokenStorage,
+                type = com.yusufteker.healthtrack.core.model.HealthReminderType.WORKOUT,
+                nowMs = log.createdAt
+            )
+            val updatedProgram = program.copy(
+                weeks = program.weeks.map { week ->
+                    if (week.weekNumber != weekNum) week
+                    else week.copy(
+                        days = week.days.map { d ->
+                            if (d.dayIndex == dayIndex) d.copy(loggedDatesIso = d.loggedDatesIso + snapshot.selectedDate) else d
+                        }
+                    )
+                }
+            )
+            database.saveWorkoutProgram(updatedProgram)
+            _state.update {
+                it.copy(
+                    activeWorkoutProgram = updatedProgram,
+                    infoMessage = trEn(
+                        "Program günü kaydedildi: ${log.caloriesBurned} kcal yakıldı.",
+                        "Program day logged: ${log.caloriesBurned} kcal burned."
+                    )
+                )
+            }
             launch { syncEngine.sync() }
         }
     }

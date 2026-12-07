@@ -21,27 +21,6 @@ kotlin {
         jvmTarget = JvmTarget.JVM_11
     }
 }
-dependencies {
-    implementation(project(":app:shared"))
-    implementation(libs.ktor.client.okhttp)
-    implementation(libs.napier)
-
-    implementation(libs.androidx.activity.compose)
-    implementation("androidx.core:core-splashscreen:1.0.1")
-    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-
-    // Firebase
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.analytics)
-    implementation(libs.firebase.messaging)
-
-    // Huawei HMS Core (AppGallery / HMS-only devices)
-    implementation(libs.hms.agconnect.core)
-    implementation(libs.hms.push)
-
-    implementation(libs.compose.uiToolingPreview)
-    debugImplementation(libs.compose.uiTooling)
-}
 
 android {
     namespace = "com.yusufteker.healthtrack"
@@ -53,6 +32,19 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 2
         versionName = "1.1"
+    }
+    flavorDimensions += "store"
+    productFlavors {
+        create("gms") {
+            dimension = "store"
+            isDefault = true
+        }
+        create("hms") {
+            dimension = "store"
+        }
+    }
+    androidResources {
+        localeFilters += listOf("tr", "en")
     }
     packaging {
         resources {
@@ -83,6 +75,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
             val hasReleaseKeystore = rootProject.file("keystore.properties").exists()
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
@@ -103,6 +98,30 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+dependencies {
+    implementation(project(":app:shared"))
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.napier)
+
+    implementation(libs.androidx.activity.compose)
+    implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+
+    // Firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.messaging)
+
+    // Huawei HMS Core & offline bundled ML Kit (AppGallery / HMS-only flavor)
+    "hmsImplementation"(libs.hms.agconnect.core)
+    "hmsImplementation"(libs.hms.push)
+    "hmsImplementation"(libs.mlkit.text.recognition.bundled)
+    "hmsImplementation"(libs.mlkit.barcode.scanning.bundled)
+
+    implementation(libs.compose.uiToolingPreview)
+    debugImplementation(libs.compose.uiTooling)
 }
 
 abstract class SyncAgConnectConfigTask : DefaultTask() {
@@ -130,13 +149,15 @@ abstract class SyncAgConnectConfigTask : DefaultTask() {
 
 androidComponents {
     onVariants { variant ->
-        val taskName = "syncAgConnectConfig${variant.name.replaceFirstChar { it.uppercase() }}"
-        val syncTask = tasks.register<SyncAgConnectConfigTask>(taskName) {
-            val configFile = layout.projectDirectory.file("agconnect-services.json")
-            if (configFile.asFile.exists()) {
-                inputFile.set(configFile)
+        if (variant.flavorName == "hms") {
+            val taskName = "syncAgConnectConfig${variant.name.replaceFirstChar { it.uppercase() }}"
+            val syncTask = tasks.register<SyncAgConnectConfigTask>(taskName) {
+                val configFile = layout.projectDirectory.file("agconnect-services.json")
+                if (configFile.asFile.exists()) {
+                    inputFile.set(configFile)
+                }
             }
+            variant.sources.assets?.addGeneratedSourceDirectory(syncTask, SyncAgConnectConfigTask::outputDir)
         }
-        variant.sources.assets?.addGeneratedSourceDirectory(syncTask, SyncAgConnectConfigTask::outputDir)
     }
 }

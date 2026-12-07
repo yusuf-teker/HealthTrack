@@ -7,6 +7,8 @@ import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.model.calculateProteinTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import com.yusufteker.healthtrack.core.model.calculateCalorieTarget
 
 class CalorieCalculationTest {
 
@@ -68,5 +70,17 @@ class CalorieCalculationTest {
         // Dynamic change on another day when weight is 89.5 kg
         val dynamicMuscleProtein = calculateProteinTarget(89.5, FitnessGoal.BUILD_MUSCLE)
         assertEquals(125.3, dynamicMuscleProtein, 0.01)
+    }
+
+    @Test
+    fun testCalorieTargetChangesWithFitnessGoal() {
+        // 80kg, 180cm, 30y male: BMR = 800 + 1125 - 150 + 5 = 1780; TDEE = 2447.5
+        val maintain = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.MAINTAIN)
+        val lose = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.LOSE_WEIGHT)
+        val gain = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.BUILD_MUSCLE)
+        assertEquals(2450, maintain)
+        assertEquals(2050, lose)
+        assertEquals(2750, gain)
+        assertTrue(lose < maintain && maintain < gain)
     }
 }

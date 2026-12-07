@@ -69,6 +69,50 @@ fun calculateProteinTarget(weightKg: Double, goal: FitnessGoal): Double {
     return kotlin.math.round(safeWeight * goal.proteinMultiplier * 10) / 10.0
 }
 
+/**
+ * Daily calorie target = Mifflin-St Jeor BMR × light activity (1.375) + goal offset.
+ * - Kilo Verme: -400 kcal, Sabit Kalma: 0, Kaslanma: +300 kcal.
+ * Rounded to the nearest 50 kcal.
+ */
+fun calculateCalorieTarget(
+    weightKg: Double,
+    heightCm: Double,
+    age: Int,
+    gender: String,
+    goal: FitnessGoal
+): Int {
+    val w = if (weightKg > 0.0) weightKg else 70.0
+    val h = if (heightCm > 0.0) heightCm else 175.0
+    val a = if (age > 0) age else 26
+    val isFemale = gender.equals("FEMALE", ignoreCase = true)
+    val bmr = 10.0 * w + 6.25 * h - 5.0 * a + if (isFemale) -161.0 else 5.0
+    val tdee = bmr * 1.375
+    val offset = when (goal) {
+        FitnessGoal.LOSE_WEIGHT -> -400
+        FitnessGoal.MAINTAIN -> 0
+        FitnessGoal.BUILD_MUSCLE -> 300
+    }
+    val raw = (tdee + offset).coerceIn(1200.0, 4500.0)
+    return (kotlin.math.round(raw / 50.0) * 50).toInt()
+}
+
+data class MacroTargets(val calories: Int, val proteinG: Double, val carbsG: Double, val fatG: Double)
+
+/** Protein from body weight × goal multiplier, fat = 25% of calories, carbs = remainder. */
+fun calculateMacroTargets(
+    weightKg: Double,
+    heightCm: Double,
+    age: Int,
+    gender: String,
+    goal: FitnessGoal
+): MacroTargets {
+    val calories = calculateCalorieTarget(weightKg, heightCm, age, gender, goal)
+    val protein = calculateProteinTarget(weightKg, goal)
+    val fat = kotlin.math.round(calories * 0.25 / 9.0)
+    val carbs = kotlin.math.round(((calories - protein * 4.0 - fat * 9.0) / 4.0).coerceAtLeast(50.0))
+    return MacroTargets(calories, protein, carbs, fat)
+}
+
 @Serializable
 data class NutritionGoal(
     val id: String,

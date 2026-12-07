@@ -13,6 +13,7 @@ import com.yusufteker.healthtrack.core.model.NutritionGoal
 import com.yusufteker.healthtrack.core.model.RestModeConfig
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WeightEntry
+import com.yusufteker.healthtrack.core.model.calculateMacroTargets
 import com.yusufteker.healthtrack.core.model.calculateProteinTarget
 import com.yusufteker.healthtrack.core.model.toDeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.network.HealthApiClient
@@ -331,7 +332,11 @@ class ProfileViewModel(
                         syncStatus = SyncStatus.PENDING
                     )
                     tokenStorage.setUserFitnessGoal(intent.fitnessGoal)
-                    database.upsertNutritionGoal(updated)
+                    if (gamificationManager != null) {
+                        gamificationManager.runQuietly { database.upsertNutritionGoal(updated) }
+                    } else {
+                        database.upsertNutritionGoal(updated)
+                    }
                     val lang = LocalizationManager.currentLanguage
                     _state.update { it.copy(nutritionGoal = updated, fitnessGoal = intent.fitnessGoal) }
                     _effects.send(
@@ -1013,12 +1018,15 @@ class ProfileViewModel(
             settings.putBoolean("dark_mode", s.isDarkMode)
             settings.putString("theme_accent", s.themeAccent.id)
 
-            // Update Nutrition Goal with recalculated dynamic protein
-            val calculatedProtein = calculateProteinTarget(s.weightKg, s.fitnessGoal)
+            // Update Nutrition Goal with recalculated calories + macros (goal, weight, height, age, gender)
+            val macros = calculateMacroTargets(s.weightKg, s.heightCm, s.age, s.gender, s.fitnessGoal)
             val currentGoal = database.observeNutritionGoal(userId).firstOrNull() ?: NutritionGoal(id = "goal_$userId", userId = userId)
-            database.upsertNutritionGoal(
+            val updatedGoal =
                 currentGoal.copy(
-                    proteinG = calculatedProtein,
+                    calories = macros.calories,
+                    proteinG = macros.proteinG,
+                    carbsG = macros.carbsG,
+                    fatG = macros.fatG,
                     fitnessGoal = s.fitnessGoal.id,
                     heightCm = s.heightCm.takeIf { it > 0.0 },
                     age = s.age.takeIf { it > 0 },
@@ -1026,7 +1034,13 @@ class ProfileViewModel(
                     updatedAt = currentTimeMillis(),
                     syncStatus = SyncStatus.PENDING
                 )
-            )
+            // Target changes re-score history; never celebrate badges caused by a goal switch
+            if (gamificationManager != null) {
+                gamificationManager.runQuietly { database.upsertNutritionGoal(updatedGoal) }
+            } else {
+                database.upsertNutritionGoal(updatedGoal)
+            }
+            _state.update { it.copy(nutritionGoal = updatedGoal) }
 
             // Kilo ve hedef kilo kaydı kontrolü:
             val today = getTodayIso()

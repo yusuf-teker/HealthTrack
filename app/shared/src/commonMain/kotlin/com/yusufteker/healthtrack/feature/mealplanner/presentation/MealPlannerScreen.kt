@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.FavoriteRecipesView
+import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.MealPlannerProQuotaDialog
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.PlanGeneratingStep
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.RecipeDetailView
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.SeasonalProduceView
@@ -73,6 +74,7 @@ fun MealPlannerScreen(
     onIntent: (MealPlannerIntent) -> Unit,
     onSendGroceryToPlanora: () -> Unit,
     onShowToast: (String) -> Unit,
+    hasPremiumUpgradeFlow: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val topBarTitle = when (state.mode) {
@@ -291,7 +293,9 @@ fun MealPlannerScreen(
                                     },
                                     onOpenGroceryList = { onIntent(MealPlannerIntent.OnOpenGroceryList) },
                                     onOpenSeasonalProduce = { onIntent(MealPlannerIntent.OnOpenSeasonalProduce) },
-                                    onStartNewWizard = { onIntent(MealPlannerIntent.OnStartNewPlanWizard) }
+                                    onStartNewWizard = { onIntent(MealPlannerIntent.OnStartNewPlanWizard) },
+                                    weeklyQuota = state.weeklyQuota,
+                                    onOpenQuotaInfo = { onIntent(MealPlannerIntent.OnOpenQuotaInfo) }
                                 )
                             }
                         }
@@ -380,6 +384,17 @@ fun MealPlannerScreen(
                 }
             }
         }
+    }
+
+    val quotaPromptAction = state.proQuotaPromptAction
+    if (quotaPromptAction != null) {
+        MealPlannerProQuotaDialog(
+            action = quotaPromptAction,
+            quota = state.weeklyQuota,
+            hasPremiumUpgradeFlow = hasPremiumUpgradeFlow,
+            onUpgradeToPro = { onIntent(MealPlannerIntent.OnUpgradeToProFromQuotaPrompt) },
+            onDismiss = { onIntent(MealPlannerIntent.OnDismissProQuotaPrompt) }
+        )
     }
 }
 

@@ -1,0 +1,496 @@
+package com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import com.yusufteker.healthtrack.core.model.BreathingPattern
+import com.yusufteker.healthtrack.core.model.ExerciseDefinition
+import com.yusufteker.healthtrack.core.model.WorkoutEquipment
+import com.yusufteker.healthtrack.core.model.WorkoutMediaConfig
+import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
+import com.yusufteker.healthtrack.theme.appLang
+import com.yusufteker.healthtrack.theme.str
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private val InhaleCyan = Color(0xFF38BDF8)
+private val ExhaleEmerald = Color(0xFF10B981)
+
+data class RepBreathState(
+    val cycleProgress: Float,
+    val frameIndex: Int,
+    val frameCount: Int,
+    val breathFill: Float,
+    val isInhaling: Boolean
+)
+
+fun computeRepBreathState(
+    cycleProgress: Float,
+    pattern: BreathingPattern,
+    isThreeFrame: Boolean = true
+): RepBreathState {
+    val p = cycleProgress.coerceIn(0f, 1f)
+    val frameCount = if (isThreeFrame) 3 else 2
+    val frameIndex = if (isThreeFrame) {
+        when {
+            p < 0.17f -> 0
+            p < 0.34f -> 1
+            p < 0.66f -> 2
+            p < 0.83f -> 1
+            else -> 0
+        }
+    } else {
+        if (p < 0.5f) 0 else 1
+    }
+
+    val (isInhaling, breathFill) = when (pattern) {
+        BreathingPattern.INHALE_TO_PEAK_EXHALE_RETURN -> {
+            if (p <= 0.5f) {
+                true to (p * 2f).coerceIn(0f, 1f)
+            } else {
+                false to ((1f - p) * 2f).coerceIn(0f, 1f)
+            }
+        }
+        BreathingPattern.EXHALE_TO_PEAK_INHALE_RETURN -> {
+            if (p <= 0.5f) {
+                false to (1f - (p * 2f)).coerceIn(0f, 1f)
+            } else {
+                true to ((p - 0.5f) * 2f).coerceIn(0f, 1f)
+            }
+        }
+        BreathingPattern.STEADY_RHYTHMIC -> {
+            if (p <= 0.5f) {
+                true to (0.18f + (p * 2f) * 0.82f).coerceIn(0f, 1f)
+            } else {
+                false to (0.18f + ((1f - p) * 2f) * 0.82f).coerceIn(0f, 1f)
+            }
+        }
+    }
+
+    return RepBreathState(
+        cycleProgress = p,
+        frameIndex = frameIndex,
+        frameCount = frameCount,
+        breathFill = breathFill,
+        isInhaling = isInhaling
+    )
+}
+
+/**
+ * Loads a Cloudflare R2 384x384 dark-studio equipment WebP via Coil 3,
+ * falling back cleanly to a dark obsidian bio-telemetry studio badge when offline
+ * or before assets are uploaded to R2.
+ */
+@Composable
+fun EquipmentArtwork(
+    equipment: WorkoutEquipment,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(18.dp)
+) {
+    val language = appLang()
+    val accent = Color(equipment.accentHex)
+    val remoteUrl = remember(equipment.imagePath, WorkoutMediaConfig.mediaVersion) {
+        WorkoutMediaConfig.resolveMediaUrl(equipment.imagePath)
+    }
+    var imageLoaded by remember(remoteUrl) { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        accent.copy(alpha = 0.24f),
+                        Color(0xFF0E1422),
+                        Color(0xFF070A12)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!imageLoaded) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f))
+                    .border(1.dp, accent.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = equipment.emoji,
+                    fontSize = 30.sp
+                )
+            }
+        }
+        if (remoteUrl != null) {
+            AsyncImage(
+                model = remoteUrl,
+                contentDescription = equipment.localizedLabel(language),
+                contentScale = ContentScale.Crop,
+                onSuccess = { imageLoaded = true },
+                onError = { imageLoaded = false },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+/**
+ * Renders standardized 3-frame (960x320) ping-pong or 2-frame (640x320) horizontal WebP
+ * exercise sprites from R2 with a synchronized live breathing indicator bar.
+ *
+ * Uses a single Coil painter per exercise so bandwidth & disk cache stay minimal (~45-70 KB).
+ * Tapping toggles play/pause.
+ */
+@Composable
+fun ExerciseAnimationBox(
+    exercise: ExerciseDefinition,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(16.dp),
+    showPhaseBadge: Boolean = true,
+    showPlayPauseControl: Boolean = false,
+    showCompactBreathingBar: Boolean = true,
+    initiallyPlaying: Boolean = true,
+    onRepCycleUpdate: ((RepBreathState) -> Unit)? = null
+) {
+    val language = appLang()
+    val isDark = LocalIsDarkTheme.current
+    val accent = Color(exercise.primaryMuscle.accentHex)
+    val remoteUrl = remember(exercise.spritePath, WorkoutMediaConfig.mediaVersion) {
+        WorkoutMediaConfig.resolveMediaUrl(exercise.spritePath)
+    }
+
+    var isPlaying by remember(exercise.id) { mutableStateOf(initiallyPlaying) }
+    var cycleProgress by remember(exercise.id) { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isPlaying, exercise.id) {
+        if (!isPlaying) return@LaunchedEffect
+        val tickMs = 36L
+        val step = tickMs.toFloat() / 3200f // ~3.2s per full rep cycle (down & up)
+        while (true) {
+            delay(tickMs)
+            cycleProgress = (cycleProgress + step) % 1f
+        }
+    }
+
+    val painter = rememberAsyncImagePainter(model = remoteUrl)
+    val painterState by painter.state.collectAsState()
+    val isLoaded = painterState is AsyncImagePainter.State.Success
+    val intrinsic = painter.intrinsicSize
+    val isThreeFrame = if (isLoaded && intrinsic.width > 0f && intrinsic.height > 0f) {
+        (intrinsic.width / intrinsic.height) >= 2.5f
+    } else {
+        true
+    }
+
+    val repState = computeRepBreathState(
+        cycleProgress = cycleProgress,
+        pattern = exercise.breathingPattern,
+        isThreeFrame = isThreeFrame
+    )
+
+    LaunchedEffect(repState) {
+        onRepCycleUpdate?.invoke(repState)
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = if (isDark) {
+                        listOf(Color(0xFF0A0F1A), Color(0xFF131B2E), accent.copy(alpha = 0.16f))
+                    } else {
+                        listOf(Color(0xFF0F172A), Color(0xFF182238), accent.copy(alpha = 0.18f))
+                    }
+                )
+            )
+            .border(
+                width = 1.dp,
+                color = accent.copy(alpha = 0.30f),
+                shape = shape
+            )
+            .clickable { isPlaying = !isPlaying }
+    ) {
+        val boxW = maxWidth
+        val boxH = maxHeight
+
+        if (isLoaded) {
+            val totalFrames = repState.frameCount
+            Crossfade(
+                targetState = repState.frameIndex,
+                animationSpec = tween(durationMillis = 160),
+                modifier = Modifier.fillMaxSize()
+            ) { idx ->
+                Box(
+                    modifier = Modifier.fillMaxSize().clip(shape),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Image(
+                        painter = painter,
+                        contentDescription = exercise.localizedName(language),
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .requiredWidth(boxW * totalFrames)
+                            .requiredHeight(boxH)
+                            .graphicsLayer {
+                                translationX = -(idx * (size.width / totalFrames))
+                            }
+                    )
+                }
+            }
+        } else {
+            // Crisp dark-studio placeholder while loading or before R2 sprite upload
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (boxW >= 140.dp) 64.dp else 36.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.22f))
+                        .border(1.dp, accent.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = exercise.primaryMuscle.emoji,
+                        fontSize = if (boxW >= 140.dp) 28.sp else 17.sp
+                    )
+                }
+            }
+        }
+
+        if (showPlayPauseControl) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xB30B0F19))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        if (showPhaseBadge) {
+            val phaseLabel = when (repState.frameIndex) {
+                0 -> exercise.localizedStartPose(language)
+                1 -> if (repState.frameCount == 3) exercise.localizedMidPose(language) else exercise.localizedPeakPose(language)
+                else -> exercise.localizedPeakPose(language)
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xCC080C16))
+                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = phaseLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(repState.frameCount) { dotIdx ->
+                            Box(
+                                modifier = Modifier
+                                    .size(4.5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (repState.frameIndex == dotIdx) accent
+                                        else Color.White.copy(alpha = 0.32f)
+                                    )
+                            )
+                        }
+                    }
+                }
+                if (showCompactBreathingBar) {
+                    val barColor = if (repState.isInhaling) InhaleCyan else ExhaleEmerald
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(Color(0xFF0B0F19))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(repState.breathFill.coerceIn(0.04f, 1f))
+                                .background(barColor)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Full synchronized breathing indicator bar paired beneath the expanded animation player.
+ * Shows dynamic Inhale (rising cyan bar) vs Exhale (emptying emerald bar) synced to rep direction.
+ */
+@Composable
+fun ExerciseBreathingCoachBar(
+    exercise: ExerciseDefinition,
+    repState: RepBreathState,
+    modifier: Modifier = Modifier
+) {
+    val language = appLang()
+    val barColor by animateColorAsState(
+        targetValue = if (repState.isInhaling) InhaleCyan else ExhaleEmerald,
+        animationSpec = tween(180)
+    )
+    val percent = (repState.breathFill * 100f).roundToInt().coerceIn(0, 100)
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = barColor.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, barColor.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Air,
+                        contentDescription = null,
+                        tint = barColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = if (repState.isInhaling) {
+                            str("Nefes Al ↑", "Inhale ↑")
+                        } else {
+                            str("Nefes Ver ↓", "Exhale ↓")
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = barColor
+                    )
+                }
+                Text(
+                    text = "$percent%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = barColor
+                )
+            }
+
+            // Smooth fill/drain breathing gauge bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0B0F19).copy(alpha = 0.55f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(repState.breathFill.coerceIn(0.03f, 1f))
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(barColor.copy(alpha = 0.75f), barColor)
+                            )
+                        )
+                )
+            }
+
+            Text(
+                text = exercise.breathingPattern.localizedGuide(language),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

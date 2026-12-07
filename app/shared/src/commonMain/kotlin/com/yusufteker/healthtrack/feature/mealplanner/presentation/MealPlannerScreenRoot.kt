@@ -14,6 +14,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun MealPlannerScreenRoot(
     onClose: () -> Unit,
+    onOpenPremium: ((offerType: String?) -> Unit)? = null,
     onShowToast: (String) -> Unit = {},
     viewModel: MealPlannerViewModel = koinViewModel(),
     modifier: Modifier = Modifier
@@ -31,6 +32,7 @@ fun MealPlannerScreenRoot(
             when (effect) {
                 MealPlannerEffect.ClosePlanner -> onClose()
                 is MealPlannerEffect.ShowToast -> onShowToast(effect.message)
+                is MealPlannerEffect.OpenPremium -> onOpenPremium?.invoke(effect.offerType)
             }
         }
     }
@@ -42,6 +44,7 @@ fun MealPlannerScreenRoot(
             viewModel.onIntent(MealPlannerIntent.OnSendGroceryToPlanora(appLauncher))
         },
         onShowToast = onShowToast,
+        hasPremiumUpgradeFlow = onOpenPremium != null,
         modifier = modifier
     )
 }

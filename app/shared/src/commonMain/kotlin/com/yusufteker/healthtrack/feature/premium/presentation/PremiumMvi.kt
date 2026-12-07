@@ -81,20 +81,20 @@ fun localizedHealthTrackFeatures(language: AppLanguage = LocalizationManager.cur
     ),
     PremiumFeatureItem(
         id = "ai_recipes_inventory",
-        title = trEn("AI Özel Tarif & Ürün Etiketi Analizi", "AI Custom Recipes & Label Analysis", language),
+        title = trEn("Sınırsız Ne Yesem? & AI Tarifler", "Unlimited Meal Planner & AI Recipes", language),
         description = trEn(
-            "Kalan kalorine göre yapay zeka tarif önerileri oluştur ve ürün etiketlerini tek dokunuşla envanterine ekle.",
-            "Generate AI meal recipes for your remaining calories and scan product labels straight into your inventory.",
+            "Haftada 1 plan ve 1 öğün değiştirme sınırını kaldır; sınırsız haftalık yemek planı, öğün değiştirme ve AI tarif önerileri oluştur.",
+            "Remove the 1 plan and 1 swap per week limit; enjoy unlimited weekly meal plans, meal swaps, and AI recipe suggestions.",
             language
         ),
         iconName = "restaurant"
     ),
     PremiumFeatureItem(
         id = "core_always_free",
-        title = trEn("Diğer Tüm Özellikler Herkese Ücretsiz", "All Other Features Stay Free", language),
+        title = trEn("Temel Takip Özellikleri Herkese Ücretsiz", "Core Tracking Features Stay Free", language),
         description = trEn(
-            "Bulut yedekleme, haftalık raporlar, öğün planlayıcı, akıllı saat/tartı senkronu ve tüm temalar ücretsiz hesaplarda da açıktır.",
-            "Cloud sync, weekly reports, meal planner, watch/scale sync, and all themes are included free for all accounts.",
+            "Bulut yedekleme, haftalık raporlar, akıllı saat/tartı senkronu ve tüm temalar ücretsiz hesaplarda da açıktır.",
+            "Cloud sync, weekly reports, watch/scale sync, and all themes are included free for all accounts.",
             language
         ),
         iconName = "check_circle"

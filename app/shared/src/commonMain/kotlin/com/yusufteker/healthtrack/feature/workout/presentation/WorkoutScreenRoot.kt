@@ -19,6 +19,7 @@ fun WorkoutScreenRoot(
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
     onOpenDeviceSettings: () -> Unit = {},
+    onOpenWorkoutPlanner: () -> Unit = {},
     onShowToast: (String) -> Unit = {},
     viewModel: WorkoutViewModel = koinViewModel(),
     modifier: Modifier = Modifier
@@ -60,6 +61,7 @@ fun WorkoutScreenRoot(
         onOpenPremiumOffer = onOpenPremiumOffer,
         onOpenGuestAuth = onOpenGuestAuth,
         onOpenDeviceSettings = onOpenDeviceSettings,
+        onOpenWorkoutPlanner = onOpenWorkoutPlanner,
         modifier = modifier
     )
 }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.data.SeasonalProduceCatalog
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
+import com.yusufteker.healthtrack.core.model.MealPlannerWeeklyQuota
 import com.yusufteker.healthtrack.core.model.MealRecipe
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.PlannedMealSlot
@@ -59,6 +61,7 @@ import kotlin.math.roundToInt
 
 private val FavoriteRose = Color(0xFFF43F5E)
 private val SeasonalGreen = Color(0xFF10B981)
+private val ProGold = Color(0xFFF59E0B)
 
 @Composable
 fun WeeklyPlanDashboard(
@@ -76,6 +79,8 @@ fun WeeklyPlanDashboard(
     onOpenGroceryList: () -> Unit,
     onOpenSeasonalProduce: () -> Unit,
     onStartNewWizard: () -> Unit,
+    weeklyQuota: MealPlannerWeeklyQuota = MealPlannerWeeklyQuota(),
+    onOpenQuotaInfo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val language = appLang()
@@ -191,9 +196,12 @@ fun WeeklyPlanDashboard(
                     }
                 }
 
+                val isPlanQuotaExhausted = !weeklyQuota.isPremium && !weeklyQuota.canCreateNewPlan
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    color = if (isPlanQuotaExhausted) ProGold.copy(alpha = 0.14f)
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = if (isPlanQuotaExhausted) BorderStroke(1.dp, ProGold.copy(alpha = 0.45f)) else null,
                     modifier = Modifier
                         .weight(0.62f)
                         .clip(RoundedCornerShape(18.dp))
@@ -206,9 +214,9 @@ fun WeeklyPlanDashboard(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = if (isPlanQuotaExhausted) Icons.Default.WorkspacePremium else Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = HealthColors.Primary,
+                            tint = if (isPlanQuotaExhausted) ProGold else HealthColors.Primary,
                             modifier = Modifier.size(19.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -216,10 +224,72 @@ fun WeeklyPlanDashboard(
                             text = str("Yeni Plan", "Re-plan"),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = if (isPlanQuotaExhausted) ProGold else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+            }
+        }
+
+        // ── Free Weekly Quota Strip (non-Pro users) ──
+        if (!weeklyQuota.isPremium) {
+            item(key = "free_quota_strip") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
+                    border = BorderStroke(1.dp, ProGold.copy(alpha = 0.3f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenQuotaInfo)
+                        .bounceClick()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = str(
+                                "Ücretsiz Kota • Yeni Plan: ${weeklyQuota.plansRemaining}/${weeklyQuota.weeklyPlanLimit} • Değiştir: ${weeklyQuota.swapsRemaining}/${weeklyQuota.weeklySwapLimit}",
+                                "Free Quota • New Plan: ${weeklyQuota.plansRemaining}/${weeklyQuota.weeklyPlanLimit} • Swap: ${weeklyQuota.swapsRemaining}/${weeklyQuota.weeklySwapLimit}"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ProGold.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, ProGold.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.WorkspacePremium,
+                                    contentDescription = null,
+                                    tint = ProGold,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = "PRO",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ProGold
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -318,6 +388,9 @@ fun WeeklyPlanDashboard(
                 recipe = recipe,
                 servingsCount = plan.servingsCount,
                 isFavorite = recipe.id in favoriteRecipeIds,
+                isPremium = weeklyQuota.isPremium,
+                swapsRemaining = weeklyQuota.swapsRemaining,
+                canSwapWithoutPro = weeklyQuota.canSwapMeal,
                 onOpenDetail = { onOpenRecipe(selectedDayIndex, plannedSlot.slot, recipe.id) },
                 onSwap = { onSwapMeal(selectedDayIndex, plannedSlot.slot, recipe.id) },
                 onLogToDiary = { onLogMeal(selectedDayIndex, plannedSlot.slot, recipe.id) },
@@ -383,6 +456,9 @@ private fun PlannedMealCard(
     recipe: MealRecipe,
     servingsCount: Int,
     isFavorite: Boolean,
+    isPremium: Boolean,
+    swapsRemaining: Int,
+    canSwapWithoutPro: Boolean,
     onOpenDetail: () -> Unit,
     onSwap: () -> Unit,
     onLogToDiary: () -> Unit,
@@ -569,9 +645,17 @@ private fun PlannedMealCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Swap Meal Button
+                    val isSwapLocked = !isPremium && !canSwapWithoutPro
+                    val swapLabel = when {
+                        isPremium -> str("Değiştir", "Swap")
+                        canSwapWithoutPro -> str("Değiştir ($swapsRemaining)", "Swap ($swapsRemaining)")
+                        else -> str("Değiştir • PRO", "Swap • PRO")
+                    }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        color = if (isSwapLocked) ProGold.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = if (isSwapLocked) BorderStroke(1.dp, ProGold.copy(alpha = 0.45f)) else null,
                         modifier = Modifier
                             .weight(1f)
                             .height(38.dp)
@@ -585,17 +669,19 @@ private fun PlannedMealCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.SwapHoriz,
+                                imageVector = if (isSwapLocked) Icons.Default.WorkspacePremium else Icons.Default.SwapHoriz,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                tint = if (isSwapLocked) ProGold else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = str("Değiştir", "Swap"),
+                                text = swapLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (isSwapLocked) ProGold else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

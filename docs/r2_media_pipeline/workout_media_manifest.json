@@ -1,0 +1,1530 @@
+{
+  "r2BaseUrl": "https://pub-74d7aa2055a34f16adfe02e89cd2684a.r2.dev",
+  "equipmentFormat": {
+    "size": "384x384",
+    "format": "webp",
+    "quality": 82,
+    "prefix": "equipment/"
+  },
+  "exerciseFormat": {
+    "size": "960x320",
+    "layout": "3-frame horizontal sprite (left=start 320x320, center=mid 320x320, right=peak 320x320) played ping-pong 0->1->2->1->0 synced to breathing bar",
+    "format": "webp",
+    "quality": 80,
+    "prefix": "exercises/"
+  },
+  "equipment": [
+    {
+      "id": "bodyweight",
+      "labelEn": "Bodyweight",
+      "imagePath": "equipment/eq_bodyweight.webp",
+      "targetMuscles": [
+        "chest",
+        "back",
+        "shoulders",
+        "triceps",
+        "legs",
+        "glutes",
+        "core",
+        "full_body"
+      ],
+      "prompt": "Pair of minimalist matte black steel push-up bars resting beside a neatly folded charcoal exercise mat on a dark slate studio tabletop against a pure matte obsidian-black backdrop, dramatic emerald-teal rim lighting, luxury fitness hardware product photography, zero text, zero numbers, zero logos."
+    },
+    {
+      "id": "dumbbell",
+      "labelEn": "Dumbbells",
+      "imagePath": "equipment/eq_dumbbell.webp",
+      "targetMuscles": [
+        "chest",
+        "back",
+        "shoulders",
+        "biceps",
+        "triceps",
+        "legs",
+        "glutes",
+        "core",
+        "full_body"
+      ],
+      "prompt": "Pair of sleek matte black knurled chrome hex dumbbells angled on a dark obsidian studio pedestal, dramatic emerald-teal rim lighting, luxury gym hardware photography, crisp shadows, zero text, zero logos."
+    },
+    {
+      "id": "bench",
+      "labelEn": "Adjustable Bench",
+      "imagePath": "equipment/eq_bench.webp",
+      "targetMuscles": [
+        "chest",
+        "shoulders",
+        "back",
+        "triceps",
+        "legs",
+        "core"
+      ],
+      "prompt": "Premium matte black leather adjustable incline weight bench on dark obsidian studio floor, brushed dark steel frame, dramatic teal studio rim lighting, clean centered 3/4 product shot, zero text, zero logos."
+    },
+    {
+      "id": "resistance_band",
+      "labelEn": "Resistance Band",
+      "imagePath": "equipment/eq_resistance_band.webp",
+      "targetMuscles": [
+        "back",
+        "shoulders",
+        "biceps",
+        "triceps",
+        "glutes",
+        "legs"
+      ],
+      "prompt": "Coiled matte dark charcoal and emerald accent fabric resistance bands neatly arranged on dark obsidian studio surface, soft directional rim lighting, sleek product photography, zero text, zero logos."
+    },
+    {
+      "id": "pullup_bar",
+      "labelEn": "Pull-Up Bar",
+      "imagePath": "equipment/eq_pullup_bar.webp",
+      "targetMuscles": [
+        "back",
+        "biceps",
+        "core"
+      ],
+      "prompt": "Heavy-duty matte black knurled steel pull-up bar mounted on a minimalist dark concrete and obsidian studio frame, cool teal edge lighting, luxury fitness equipment shot, zero text, zero logos."
+    },
+    {
+      "id": "kettlebell",
+      "labelEn": "Kettlebell",
+      "imagePath": "equipment/eq_kettlebell.webp",
+      "targetMuscles": [
+        "glutes",
+        "legs",
+        "back",
+        "shoulders",
+        "core",
+        "full_body",
+        "cardio"
+      ],
+      "prompt": "Matte cast-iron black competition kettlebell with subtle brushed steel handle resting on dark obsidian slate surface, dramatic warm-amber and teal rim lighting, luxury product shot, zero text, zero numbers, zero logos."
+    },
+    {
+      "id": "mat",
+      "labelEn": "Exercise Mat",
+      "imagePath": "equipment/eq_mat.webp",
+      "targetMuscles": [
+        "core",
+        "glutes",
+        "full_body"
+      ],
+      "prompt": "Partially unrolled thick matte charcoal-black high-density yoga and core exercise mat on dark obsidian studio floor, soft cyan-teal rim highlight, clean luxury wellness photography, zero text, zero logos."
+    },
+    {
+      "id": "home_cardio",
+      "labelEn": "Treadmill / Bike",
+      "imagePath": "equipment/eq_home_cardio.webp",
+      "targetMuscles": [
+        "cardio",
+        "legs"
+      ],
+      "prompt": "Futuristic sleek matte black commercial treadmill silhouette on dark obsidian studio floor, subtle glowing teal accent strip, luxury dark fitness hardware photography, zero text, zero logos."
+    },
+    {
+      "id": "barbell",
+      "labelEn": "Barbell",
+      "imagePath": "equipment/eq_barbell.webp",
+      "targetMuscles": [
+        "chest",
+        "back",
+        "shoulders",
+        "biceps",
+        "legs",
+        "glutes",
+        "full_body"
+      ],
+      "prompt": "Olympic knurled steel barbell loaded with matte black bumper plates resting on dark obsidian studio floor, dramatic overhead spotlight and teal rim light, luxury gym photography, zero text, zero numbers."
+    },
+    {
+      "id": "cable",
+      "labelEn": "Cable Tower",
+      "imagePath": "equipment/eq_cable.webp",
+      "targetMuscles": [
+        "chest",
+        "back",
+        "shoulders",
+        "biceps",
+        "triceps",
+        "core"
+      ],
+      "prompt": "Modern matte black dual-pulley cable crossover machine with steel weight stack and rope attachment in a dark obsidian luxury studio, dramatic teal rim light, clean centered product shot, zero text."
+    },
+    {
+      "id": "smith_machine",
+      "labelEn": "Smith Machine",
+      "imagePath": "equipment/eq_smith_machine.webp",
+      "targetMuscles": [
+        "chest",
+        "shoulders",
+        "legs",
+        "glutes"
+      ],
+      "prompt": "Matte black commercial Smith machine with vertical chrome guide rails and counterbalanced barbell in dark obsidian studio, dramatic teal and silver rim light, luxury gym equipment shot, zero text."
+    },
+    {
+      "id": "lat_pulldown",
+      "labelEn": "Lat Pulldown",
+      "imagePath": "equipment/eq_lat_pulldown.webp",
+      "targetMuscles": [
+        "back",
+        "biceps"
+      ],
+      "prompt": "Matte black commercial lat pulldown cable machine with wide curved steel lat bar and black leather thigh pads in dark obsidian studio, dramatic blue-teal rim light, clean product photography, zero text."
+    },
+    {
+      "id": "chest_press",
+      "labelEn": "Chest Press Machine",
+      "imagePath": "equipment/eq_chest_press.webp",
+      "targetMuscles": [
+        "chest",
+        "triceps",
+        "shoulders"
+      ],
+      "prompt": "Matte black commercial seated chest press weight-stack machine with ergonomic leather seat and handles on dark obsidian studio floor, crisp teal rim light, luxury gym equipment photography, zero text."
+    },
+    {
+      "id": "leg_press",
+      "labelEn": "Leg Press",
+      "imagePath": "equipment/eq_leg_press.webp",
+      "targetMuscles": [
+        "legs",
+        "glutes"
+      ],
+      "prompt": "Matte black 45-degree angled commercial leg press sled machine loaded with black plates on dark obsidian studio backdrop, dramatic purple-teal rim lighting, luxury fitness hardware shot, zero text."
+    },
+    {
+      "id": "leg_ext_curl",
+      "labelEn": "Leg Extension / Curl",
+      "imagePath": "equipment/eq_leg_ext_curl.webp",
+      "targetMuscles": [
+        "legs"
+      ],
+      "prompt": "Matte black commercial seated leg extension and leg curl machine with padded rollers on dark obsidian studio floor, subtle violet-teal rim highlight, luxury gym product shot, zero text."
+    },
+    {
+      "id": "seated_row",
+      "labelEn": "Seated Row Machine",
+      "imagePath": "equipment/eq_seated_row.webp",
+      "targetMuscles": [
+        "back",
+        "biceps",
+        "shoulders"
+      ],
+      "prompt": "Matte black commercial seated cable row machine with chest pad and V-grip handle on dark obsidian studio backdrop, dramatic blue-teal rim light, clean centered product shot, zero text."
+    },
+    {
+      "id": "shoulder_press",
+      "labelEn": "Shoulder Press Machine",
+      "imagePath": "equipment/eq_shoulder_press.webp",
+      "targetMuscles": [
+        "shoulders",
+        "triceps"
+      ],
+      "prompt": "Matte black commercial overhead shoulder press machine with upright leather backrest and dual handles on dark obsidian studio floor, dramatic amber-teal rim light, zero text."
+    },
+    {
+      "id": "squat_rack",
+      "labelEn": "Squat Rack",
+      "imagePath": "equipment/eq_squat_rack.webp",
+      "targetMuscles": [
+        "legs",
+        "glutes",
+        "back",
+        "shoulders"
+      ],
+      "prompt": "Heavy-duty matte black steel power squat rack cage with safety spotter arms and Olympic barbell on dark obsidian studio backdrop, dramatic overhead rim light, luxury gym photography, zero text."
+    },
+    {
+      "id": "pec_deck",
+      "labelEn": "Pec Deck Fly Machine",
+      "imagePath": "equipment/eq_pec_deck.webp",
+      "targetMuscles": [
+        "chest",
+        "shoulders"
+      ],
+      "prompt": "Matte black commercial pec deck butterfly chest fly machine with padded armrests and weight stack on a dark slate floor against a matte obsidian-black studio backdrop, dramatic crimson-teal rim light, clean 3/4 product shot, zero text, zero logos."
+    },
+    {
+      "id": "hip_abductor",
+      "labelEn": "Hip Abductor / Adductor",
+      "imagePath": "equipment/eq_hip_abductor.webp",
+      "targetMuscles": [
+        "glutes",
+        "legs"
+      ],
+      "prompt": "Matte black commercial seated hip abductor and adductor leg machine with dual padded knee pads on a dark slate floor against a matte obsidian-black studio backdrop, subtle rose-teal rim lighting, clean centered product shot, zero text."
+    },
+    {
+      "id": "calf_machine",
+      "labelEn": "Calf Raise Machine",
+      "imagePath": "equipment/eq_calf_machine.webp",
+      "targetMuscles": [
+        "legs"
+      ],
+      "prompt": "Matte black commercial standing calf raise machine with padded shoulder yoke and non-slip foot block on a dark slate floor against a matte obsidian-black studio backdrop, dramatic violet-teal rim light, zero text, zero logos."
+    },
+    {
+      "id": "hyperextension",
+      "labelEn": "Hyperextension Bench",
+      "imagePath": "equipment/eq_hyperextension.webp",
+      "targetMuscles": [
+        "back",
+        "glutes",
+        "core"
+      ],
+      "prompt": "Matte black 45-degree angled hyperextension Roman chair back bench with ergonomic leather hip pads and ankle rollers on a dark slate floor against a matte obsidian-black studio backdrop, cool blue-teal rim light, zero text."
+    },
+    {
+      "id": "dip_station",
+      "labelEn": "Dip & Captain's Chair",
+      "imagePath": "equipment/eq_dip_station.webp",
+      "targetMuscles": [
+        "chest",
+        "triceps",
+        "core",
+        "back"
+      ],
+      "prompt": "Matte black commercial power tower dip and captain's chair pull-up station with padded forearm rests and parallel bars on a dark slate floor against a matte obsidian-black studio backdrop, dramatic emerald-teal rim light, zero text."
+    },
+    {
+      "id": "ez_bar",
+      "labelEn": "EZ-Bar & Preacher Bench",
+      "imagePath": "equipment/eq_ez_bar.webp",
+      "targetMuscles": [
+        "biceps",
+        "triceps"
+      ],
+      "prompt": "Curved chrome and matte black EZ-curl barbell loaded with black bumper plates resting on a sleek matte black preacher curl bench against a matte obsidian-black studio backdrop, dramatic emerald-teal rim lighting, zero text."
+    },
+    {
+      "id": "ab_machine",
+      "labelEn": "Ab Crunch Machine",
+      "imagePath": "equipment/eq_ab_machine.webp",
+      "targetMuscles": [
+        "core"
+      ],
+      "prompt": "Matte black commercial seated abdominal crunch machine with dual top handles and leather seat on a dark slate floor against a matte obsidian-black studio backdrop, crisp cyan-teal rim light, clean centered product shot, zero text."
+    },
+    {
+      "id": "elliptical_rower",
+      "labelEn": "Elliptical / Rower / Bike",
+      "imagePath": "equipment/eq_elliptical_rower.webp",
+      "targetMuscles": [
+        "cardio",
+        "full_body",
+        "legs",
+        "back"
+      ],
+      "prompt": "Sleek futuristic matte black commercial elliptical cross-trainer and indoor rowing machine duo on a dark slate floor against a matte obsidian-black studio backdrop, subtle warm-amber and teal rim lighting, zero text, zero logos."
+    }
+  ],
+  "exercises": [
+    {
+      "id": "bench_press",
+      "nameEn": "Barbell Bench Press",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "barbell",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic man lying flat on black weight bench holding barbell straight up over chest with locked arms",
+      "midPoseEn": "same athletic person halfway through Barbell Bench Press (mid descent) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic man lying on same bench with elbows bent at 45 degrees and barbell lowered cleanly to mid-chest"
+    },
+    {
+      "id": "incline_dumbbell_press",
+      "nameEn": "Incline Dumbbell Press",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person seated on 30-degree incline bench holding pair of black dumbbells near outer upper chest with bent elbows",
+      "midPoseEn": "same athletic person halfway through Incline Dumbbell Press (mid press) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person on same incline bench pressing both dumbbells straight upward over upper chest"
+    },
+    {
+      "id": "chest_press_machine",
+      "nameEn": "Machine Chest Press",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "chest_press_machine"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person seated upright in black chest press machine gripping handles at mid-chest level with elbows bent back",
+      "midPoseEn": "same athletic person halfway through Machine Chest Press (mid press) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person seated in same machine pushing handles smoothly forward until arms are extended"
+    },
+    {
+      "id": "cable_fly",
+      "nameEn": "Cable Chest Fly",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing in staggered stance between cable pulleys with arms opened wide at chest height holding handles",
+      "midPoseEn": "same athletic person halfway through Cable Chest Fly (mid sweep) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person in same stance bringing both cable handles smoothly together in front of chest"
+    },
+    {
+      "id": "push_up",
+      "nameEn": "Push-Up",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person in crisp high plank position with straight spine, hands shoulder-width on floor, arms extended",
+      "midPoseEn": "same athletic person halfway through Push-Up (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person in same straight body line with elbows bent and chest lowered two inches above floor"
+    },
+    {
+      "id": "dumbbell_floor_press",
+      "nameEn": "Dumbbell Floor Press",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person lying on dark floor mat with knees bent and upper arms resting on floor holding dumbbells vertically",
+      "midPoseEn": "same athletic person halfway through Dumbbell Floor Press (mid press) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person lying on floor pressing both dumbbells straight upward over chest"
+    },
+    {
+      "id": "pec_deck_fly",
+      "nameEn": "Pec Deck Machine Fly",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "pec_deck"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Pec Deck Machine Fly in clean open stretch starting alignment",
+      "midPoseEn": "same athletic person halfway through Pec Deck Machine Fly (mid squeeze) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Pec Deck Machine Fly at full center lock peak contraction"
+    },
+    {
+      "id": "incline_barbell_press",
+      "nameEn": "Incline Barbell Bench Press",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "barbell",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Incline Barbell Bench Press in clean top lockout starting alignment",
+      "midPoseEn": "same athletic person halfway through Incline Barbell Bench Press (mid descent) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Incline Barbell Bench Press at full upper chest peak contraction"
+    },
+    {
+      "id": "dumbbell_flat_fly",
+      "nameEn": "Flat Dumbbell Chest Fly",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Flat Dumbbell Chest Fly in clean top together starting alignment",
+      "midPoseEn": "same athletic person halfway through Flat Dumbbell Chest Fly (mid arc) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Flat Dumbbell Chest Fly at full wide stretch peak contraction"
+    },
+    {
+      "id": "chest_dips",
+      "nameEn": "Chest Dips (Lean Forward)",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "dip_station"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Chest Dips (Lean Forward) in clean top support starting alignment",
+      "midPoseEn": "same athletic person halfway through Chest Dips (Lean Forward) (mid dip) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Chest Dips (Lean Forward) at full deep stretch peak contraction"
+    },
+    {
+      "id": "incline_push_up",
+      "nameEn": "Incline Push-Up",
+      "primaryMuscle": "chest",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Incline Push-Up in clean high plank starting alignment",
+      "midPoseEn": "same athletic person halfway through Incline Push-Up (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Incline Push-Up at full bottom press peak contraction"
+    },
+    {
+      "id": "lat_pulldown",
+      "nameEn": "Wide-Grip Lat Pulldown",
+      "primaryMuscle": "back",
+      "equipment": [
+        "lat_pulldown"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person seated at lat pulldown machine with thighs under pads, arms extended straight overhead holding wide bar",
+      "midPoseEn": "same athletic person halfway through Wide-Grip Lat Pulldown (mid pull) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person seated in same machine pulling wide bar down to upper chest with elbows driven downward"
+    },
+    {
+      "id": "seated_cable_row",
+      "nameEn": "Seated Row",
+      "primaryMuscle": "back",
+      "equipment": [
+        "seated_row_machine"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person seated upright on black row machine with arms extended forward holding V-grip handle",
+      "midPoseEn": "same athletic person halfway through Seated Row (mid row) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person seated upright pulling handle cleanly to lower ribs with shoulder blades squeezed back"
+    },
+    {
+      "id": "barbell_row",
+      "nameEn": "Barbell Bent-Over Row",
+      "primaryMuscle": "back",
+      "equipment": [
+        "barbell"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person hinged forward 45 degrees with flat straight back holding barbell hanging at shin level",
+      "midPoseEn": "same athletic person halfway through Barbell Bent-Over Row (mid row) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person in same 45-degree hinge rowing barbell up to lower abdomen with elbows pulled back"
+    },
+    {
+      "id": "one_arm_dumbbell_row",
+      "nameEn": "One-Arm Dumbbell Row",
+      "primaryMuscle": "back",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person in split stance bracing left hand on knee/support, right arm hanging down holding dumbbell",
+      "midPoseEn": "same athletic person halfway through One-Arm Dumbbell Row (mid row) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person pulling dumbbell up toward right hip with elbow close to torso and flat back"
+    },
+    {
+      "id": "pull_up",
+      "nameEn": "Pull-Up",
+      "primaryMuscle": "back",
+      "equipment": [
+        "pullup_bar"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person hanging with straight arms from overhead pull-up bar with overhand shoulder-width grip",
+      "midPoseEn": "same athletic person halfway through Pull-Up (mid pull) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person pulling body vertically upward with chin cleanly above the pull-up bar"
+    },
+    {
+      "id": "band_pull_apart",
+      "nameEn": "Resistance Band Pull-Apart",
+      "primaryMuscle": "back",
+      "equipment": [
+        "resistance_band"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing tall holding resistance band straight out in front of chest at shoulder width",
+      "midPoseEn": "same athletic person halfway through Resistance Band Pull-Apart (mid open) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person stretching band wide open across chest with arms out to a T-shape"
+    },
+    {
+      "id": "superman_hold",
+      "nameEn": "Superman Back Extension",
+      "primaryMuscle": "back",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person lying face down flat on dark exercise mat with arms extended straight overhead",
+      "midPoseEn": "same athletic person halfway through Superman Back Extension (mid lift) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person lying prone lifting chest, arms, and straight legs smoothly off the mat"
+    },
+    {
+      "id": "close_grip_lat_pulldown",
+      "nameEn": "Close-Grip V-Bar Lat Pulldown",
+      "primaryMuscle": "back",
+      "equipment": [
+        "lat_pulldown"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Close-Grip V-Bar Lat Pulldown in clean top reach starting alignment",
+      "midPoseEn": "same athletic person halfway through Close-Grip V-Bar Lat Pulldown (mid pull) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Close-Grip V-Bar Lat Pulldown at full chest squeeze peak contraction"
+    },
+    {
+      "id": "straight_arm_pulldown",
+      "nameEn": "Straight-Arm Cable Pulldown",
+      "primaryMuscle": "back",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Straight-Arm Cable Pulldown in clean high reach starting alignment",
+      "midPoseEn": "same athletic person halfway through Straight-Arm Cable Pulldown (mid sweep) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Straight-Arm Cable Pulldown at full thigh lock peak contraction"
+    },
+    {
+      "id": "back_hyperextension",
+      "nameEn": "45° Back Hyperextension",
+      "primaryMuscle": "back",
+      "equipment": [
+        "hyperextension_bench"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing 45° Back Hyperextension in clean bottom hinge starting alignment",
+      "midPoseEn": "same athletic person halfway through 45° Back Hyperextension (mid rise) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing 45° Back Hyperextension at full neutral top peak contraction"
+    },
+    {
+      "id": "barbell_deadlift",
+      "nameEn": "Conventional Barbell Deadlift",
+      "primaryMuscle": "back",
+      "equipment": [
+        "barbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Conventional Barbell Deadlift in clean floor setup starting alignment",
+      "midPoseEn": "same athletic person halfway through Conventional Barbell Deadlift (knee pass) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Conventional Barbell Deadlift at full full lockout peak contraction"
+    },
+    {
+      "id": "assisted_pull_up",
+      "nameEn": "Assisted Pull-Up",
+      "primaryMuscle": "back",
+      "equipment": [
+        "dip_station"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Assisted Pull-Up in clean bottom hang starting alignment",
+      "midPoseEn": "same athletic person halfway through Assisted Pull-Up (mid pull) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Assisted Pull-Up at full top pull peak contraction"
+    },
+    {
+      "id": "overhead_dumbbell_press",
+      "nameEn": "Dumbbell Shoulder Press",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing tall with braced core holding two dumbbells at ear height with bent elbows",
+      "midPoseEn": "same athletic person halfway through Dumbbell Shoulder Press (mid press) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person pressing both dumbbells smoothly overhead until arms are nearly straight"
+    },
+    {
+      "id": "shoulder_press_machine",
+      "nameEn": "Machine Shoulder Press",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "shoulder_press_machine"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person seated upright on black shoulder press machine gripping handles at shoulder height",
+      "midPoseEn": "same athletic person halfway through Machine Shoulder Press (mid press) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person pushing machine handles smoothly overhead with upright torso"
+    },
+    {
+      "id": "dumbbell_lateral_raise",
+      "nameEn": "Dumbbell Lateral Raise",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "front view",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing upright holding light dumbbells relaxed at sides of thighs",
+      "midPoseEn": "same athletic person halfway through Dumbbell Lateral Raise (mid raise) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person raising both arms smoothly out to sides to horizontal shoulder height (T pose)"
+    },
+    {
+      "id": "cable_face_pull",
+      "nameEn": "Cable Face Pull",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing facing high cable pulley holding rope attachment with arms extended forward",
+      "midPoseEn": "same athletic person halfway through Cable Face Pull (mid pull) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person pulling rope ends toward forehead with elbows flared high and upper back tight"
+    },
+    {
+      "id": "pike_push_up",
+      "nameEn": "Pike Push-Up",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person in inverted V pike position with hips hiked high and straight arms pushing floor",
+      "midPoseEn": "same athletic person halfway through Pike Push-Up (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person in same pike angle bending elbows to lower head smoothly toward floor between hands"
+    },
+    {
+      "id": "band_lateral_raise",
+      "nameEn": "Band Lateral Raise",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "resistance_band"
+      ],
+      "cameraAngle": "front view",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing on resistance band center with arms down by hips holding band ends",
+      "midPoseEn": "same athletic person halfway through Band Lateral Raise (mid raise) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person raising both arms out to shoulder height against band tension"
+    },
+    {
+      "id": "reverse_pec_deck",
+      "nameEn": "Reverse Pec Deck Rear Delt Fly",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "pec_deck"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Reverse Pec Deck Rear Delt Fly in clean arms front starting alignment",
+      "midPoseEn": "same athletic person halfway through Reverse Pec Deck Rear Delt Fly (mid sweep) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Reverse Pec Deck Rear Delt Fly at full rear squeeze peak contraction"
+    },
+    {
+      "id": "barbell_overhead_press",
+      "nameEn": "Standing Barbell Overhead Press",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "barbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Standing Barbell Overhead Press in clean rack front starting alignment",
+      "midPoseEn": "same athletic person halfway through Standing Barbell Overhead Press (mid press) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Standing Barbell Overhead Press at full overhead lock peak contraction"
+    },
+    {
+      "id": "cable_lateral_raise",
+      "nameEn": "Single-Arm Cable Lateral Raise",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Single-Arm Cable Lateral Raise in clean low tension starting alignment",
+      "midPoseEn": "same athletic person halfway through Single-Arm Cable Lateral Raise (mid arc) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Single-Arm Cable Lateral Raise at full shoulder top peak contraction"
+    },
+    {
+      "id": "arnold_press",
+      "nameEn": "Arnold Dumbbell Press",
+      "primaryMuscle": "shoulders",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Arnold Dumbbell Press in clean palms in starting alignment",
+      "midPoseEn": "same athletic person halfway through Arnold Dumbbell Press (mid twist) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Arnold Dumbbell Press at full overhead top peak contraction"
+    },
+    {
+      "id": "dumbbell_bicep_curl",
+      "nameEn": "Dumbbell Bicep Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing upright with arms straight at sides holding dumbbells with palms forward",
+      "midPoseEn": "same athletic person halfway through Dumbbell Bicep Curl (mid curl) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person curling both dumbbells up toward shoulders keeping elbows pinned to ribs"
+    },
+    {
+      "id": "hammer_curl",
+      "nameEn": "Hammer Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing tall with arms down at sides holding dumbbells in neutral thumbs-forward grip",
+      "midPoseEn": "same athletic person halfway through Hammer Curl (mid hammer) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person curling dumbbells upward in neutral hammer grip keeping upper arms still"
+    },
+    {
+      "id": "cable_bicep_curl",
+      "nameEn": "Cable Bicep Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing upright holding straight bar attached to low cable pulley with arms extended down",
+      "midPoseEn": "same athletic person halfway through Cable Bicep Curl (mid curl) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person curling straight cable bar upward toward shoulders with pinned elbows"
+    },
+    {
+      "id": "band_bicep_curl",
+      "nameEn": "Band Bicep Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "resistance_band"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing on resistance band with arms extended down holding band handles",
+      "midPoseEn": "same athletic person halfway through Band Bicep Curl (mid curl) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person curling hands upward toward shoulders against band tension"
+    },
+    {
+      "id": "ez_bar_preacher_curl",
+      "nameEn": "EZ-Bar Preacher Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "ez_bar_preacher"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing EZ-Bar Preacher Curl in clean pad stretch starting alignment",
+      "midPoseEn": "same athletic person halfway through EZ-Bar Preacher Curl (mid lift) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing EZ-Bar Preacher Curl at full top squeeze peak contraction"
+    },
+    {
+      "id": "ez_bar_standing_curl",
+      "nameEn": "Standing EZ-Bar Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "ez_bar_preacher"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Standing EZ-Bar Curl in clean arms down starting alignment",
+      "midPoseEn": "same athletic person halfway through Standing EZ-Bar Curl (mid curl) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Standing EZ-Bar Curl at full top flex peak contraction"
+    },
+    {
+      "id": "incline_dumbbell_curl",
+      "nameEn": "Incline Dumbbell Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Incline Dumbbell Curl in clean full stretch starting alignment",
+      "midPoseEn": "same athletic person halfway through Incline Dumbbell Curl (mid curl) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Incline Dumbbell Curl at full top curl peak contraction"
+    },
+    {
+      "id": "concentration_curl",
+      "nameEn": "Concentration Curl",
+      "primaryMuscle": "biceps",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Concentration Curl in clean arm extended starting alignment",
+      "midPoseEn": "same athletic person halfway through Concentration Curl (mid curl) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Concentration Curl at full peak flex peak contraction"
+    },
+    {
+      "id": "tricep_rope_pushdown",
+      "nameEn": "Cable Triceps Pushdown",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing at high cable pulley gripping rope with elbows bent 90 degrees tucked to ribs",
+      "midPoseEn": "same athletic person halfway through Cable Triceps Pushdown (mid push) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person pressing rope smoothly downward to full arm extension beside thighs"
+    },
+    {
+      "id": "overhead_dumbbell_tricep_ext",
+      "nameEn": "Overhead Dumbbell Triceps Extension",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing upright holding one dumbbell with both hands lowered behind neck, elbows pointing up",
+      "midPoseEn": "same athletic person halfway through Overhead Dumbbell Triceps Extension (mid extend) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person extending both arms straight overhead holding the dumbbell cleanly"
+    },
+    {
+      "id": "bench_dips",
+      "nameEn": "Bench Triceps Dips",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person gripping edge of black weight bench behind hips with straight arms and legs extended forward",
+      "midPoseEn": "same athletic person halfway through Bench Triceps Dips (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person bending elbows to 90 degrees lowering hips smoothly beside the bench"
+    },
+    {
+      "id": "diamond_push_up",
+      "nameEn": "Diamond Push-Up",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person in straight plank position with hands close together forming a diamond under chest",
+      "midPoseEn": "same athletic person halfway through Diamond Push-Up (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person lowering chest toward diamond hands with elbows tucked cleanly along ribs"
+    },
+    {
+      "id": "ez_bar_skull_crusher",
+      "nameEn": "EZ-Bar Skull Crusher",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "ez_bar_preacher",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing EZ-Bar Skull Crusher in clean top lockout starting alignment",
+      "midPoseEn": "same athletic person halfway through EZ-Bar Skull Crusher (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing EZ-Bar Skull Crusher at full forehead dip peak contraction"
+    },
+    {
+      "id": "overhead_cable_tricep_ext",
+      "nameEn": "Overhead Cable Triceps Extension",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Overhead Cable Triceps Extension in clean behind head starting alignment",
+      "midPoseEn": "same athletic person halfway through Overhead Cable Triceps Extension (mid extend) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Overhead Cable Triceps Extension at full full lockout peak contraction"
+    },
+    {
+      "id": "parallel_bar_tricep_dips",
+      "nameEn": "Parallel Bar Triceps Dips",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "dip_station"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Parallel Bar Triceps Dips in clean top support starting alignment",
+      "midPoseEn": "same athletic person halfway through Parallel Bar Triceps Dips (mid dip) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Parallel Bar Triceps Dips at full 90° bottom peak contraction"
+    },
+    {
+      "id": "dumbbell_tricep_kickback",
+      "nameEn": "Dumbbell Triceps Kickback",
+      "primaryMuscle": "triceps",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Dumbbell Triceps Kickback in clean 90° start starting alignment",
+      "midPoseEn": "same athletic person halfway through Dumbbell Triceps Kickback (mid kick) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Dumbbell Triceps Kickback at full full lockout peak contraction"
+    },
+    {
+      "id": "barbell_back_squat",
+      "nameEn": "Barbell Back Squat",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "barbell",
+        "squat_rack"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person standing upright with loaded barbell resting cleanly across upper traps, feet shoulder-width",
+      "midPoseEn": "same athletic person halfway through Barbell Back Squat (half squat) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person squatting down cleanly until thighs are parallel to the floor with chest proud"
+    },
+    {
+      "id": "leg_press",
+      "nameEn": "45° Leg Press",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "leg_press"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person seated in 45-degree leg press machine with legs extended pressing footplate (soft knees)",
+      "midPoseEn": "same athletic person halfway through 45° Leg Press (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person seated in same machine with knees bent deep toward chest lowering footplate"
+    },
+    {
+      "id": "leg_extension",
+      "nameEn": "Leg Extension",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "leg_ext_curl"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person seated upright in leg extension machine with ankles behind lower roller pad at 90 degrees",
+      "midPoseEn": "same athletic person halfway through Leg Extension (mid lift) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person extending legs smoothly forward until horizontal and straight"
+    },
+    {
+      "id": "leg_curl",
+      "nameEn": "Seated / Lying Leg Curl",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "leg_ext_curl"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person positioned on leg curl machine with legs extended straight against ankle pad",
+      "midPoseEn": "same athletic person halfway through Seated / Lying Leg Curl (mid curl) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person curling heels cleanly back toward glutes contracting hamstrings"
+    },
+    {
+      "id": "smith_squat",
+      "nameEn": "Smith Machine Squat",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "smith_machine"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person standing upright under guided Smith machine bar resting across upper back",
+      "midPoseEn": "same athletic person halfway through Smith Machine Squat (mid squat) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person descending into deep controlled squat with upright torso under guided bar"
+    },
+    {
+      "id": "goblet_squat",
+      "nameEn": "Dumbbell Goblet Squat",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person standing tall holding a single heavy dumbbell vertically against upper chest",
+      "midPoseEn": "same athletic person halfway through Dumbbell Goblet Squat (mid squat) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person squatting deep with upright chest and elbows inside knees holding dumbbell at chest"
+    },
+    {
+      "id": "bulgarian_split_squat",
+      "nameEn": "Bulgarian Split Squat",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person standing in split stance with back foot elevated on bench holding dumbbells at sides",
+      "midPoseEn": "same athletic person halfway through Bulgarian Split Squat (mid lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person bending front knee smoothly to 90 degrees lowering back knee toward floor"
+    },
+    {
+      "id": "bodyweight_squat",
+      "nameEn": "Bodyweight Squat",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person standing upright with feet shoulder-width apart and arms relaxed",
+      "midPoseEn": "same athletic person halfway through Bodyweight Squat (half squat) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person squatting to thigh parallel with hips back and arms extended forward for balance"
+    },
+    {
+      "id": "standing_calf_raise",
+      "nameEn": "Machine Standing Calf Raise",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "calf_machine"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Machine Standing Calf Raise in clean heel stretch starting alignment",
+      "midPoseEn": "same athletic person halfway through Machine Standing Calf Raise (mid rise) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Machine Standing Calf Raise at full peak tip-toe peak contraction"
+    },
+    {
+      "id": "hip_adductor_machine",
+      "nameEn": "Seated Hip Adductor Machine",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "hip_abductor_adductor"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Seated Hip Adductor Machine in clean wide open starting alignment",
+      "midPoseEn": "same athletic person halfway through Seated Hip Adductor Machine (mid close) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Seated Hip Adductor Machine at full inner lock peak contraction"
+    },
+    {
+      "id": "dumbbell_walking_lunge",
+      "nameEn": "Dumbbell Lunge",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Dumbbell Lunge in clean standing starting alignment",
+      "midPoseEn": "same athletic person halfway through Dumbbell Lunge (step lower) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Dumbbell Lunge at full 90° lunge peak contraction"
+    },
+    {
+      "id": "dumbbell_step_up",
+      "nameEn": "Dumbbell Bench Step-Up",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Dumbbell Bench Step-Up in clean foot set starting alignment",
+      "midPoseEn": "same athletic person halfway through Dumbbell Bench Step-Up (mid drive) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Dumbbell Bench Step-Up at full top stand peak contraction"
+    },
+    {
+      "id": "bodyweight_reverse_lunge",
+      "nameEn": "Bodyweight Reverse Lunge",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Bodyweight Reverse Lunge in clean standing starting alignment",
+      "midPoseEn": "same athletic person halfway through Bodyweight Reverse Lunge (step back) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Bodyweight Reverse Lunge at full bottom lunge peak contraction"
+    },
+    {
+      "id": "wall_sit",
+      "nameEn": "Isometric Wall Sit (sec)",
+      "primaryMuscle": "legs",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person performing Isometric Wall Sit (sec) in clean wall setup starting alignment",
+      "midPoseEn": "same athletic person halfway through Isometric Wall Sit (sec) (90° hold) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Isometric Wall Sit (sec) at full locked hold peak contraction"
+    },
+    {
+      "id": "romanian_deadlift_db",
+      "nameEn": "Dumbbell Romanian Deadlift",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person standing tall holding pair of dumbbells in front of thighs with flat posture",
+      "midPoseEn": "same athletic person halfway through Dumbbell Romanian Deadlift (mid shin) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person hinging hips backward with flat back and soft knees, dumbbells at mid-shin"
+    },
+    {
+      "id": "barbell_hip_thrust",
+      "nameEn": "Barbell Hip Thrust",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "barbell",
+        "adjustable_bench"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person with upper back braced on bench, knees bent, barbell resting across hip crease in lowered position",
+      "midPoseEn": "same athletic person halfway through Barbell Hip Thrust (mid thrust) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person thrusting hips upward into flat tabletop bridge with shins vertical"
+    },
+    {
+      "id": "glute_bridge",
+      "nameEn": "Glute Bridge",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person lying on back on dark mat with knees bent and hips resting on floor",
+      "midPoseEn": "same athletic person halfway through Glute Bridge (mid lift) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person driving through heels to lift hips straight up into full glute bridge"
+    },
+    {
+      "id": "kettlebell_swing",
+      "nameEn": "Kettlebell Swing",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "kettlebell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person hinged back at hips holding black kettlebell between legs with flat back",
+      "midPoseEn": "same athletic person halfway through Kettlebell Swing (mid swing) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person standing tall snapping hips forward swinging kettlebell to chest height"
+    },
+    {
+      "id": "hip_abductor_machine",
+      "nameEn": "Seated Hip Abductor Machine",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "hip_abductor_adductor"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Seated Hip Abductor Machine in clean knees together starting alignment",
+      "midPoseEn": "same athletic person halfway through Seated Hip Abductor Machine (mid open) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Seated Hip Abductor Machine at full wide squeeze peak contraction"
+    },
+    {
+      "id": "cable_glute_kickback",
+      "nameEn": "Cable Glute Kickback",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Cable Glute Kickback in clean start stance starting alignment",
+      "midPoseEn": "same athletic person halfway through Cable Glute Kickback (mid kick) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Cable Glute Kickback at full glute lock peak contraction"
+    },
+    {
+      "id": "sumo_dumbbell_squat",
+      "nameEn": "Sumo Dumbbell Squat",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Sumo Dumbbell Squat in clean wide stand starting alignment",
+      "midPoseEn": "same athletic person halfway through Sumo Dumbbell Squat (mid squat) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Sumo Dumbbell Squat at full deep sumo peak contraction"
+    },
+    {
+      "id": "single_leg_glute_bridge",
+      "nameEn": "Single-Leg Glute Bridge",
+      "primaryMuscle": "glutes",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Single-Leg Glute Bridge in clean hips low starting alignment",
+      "midPoseEn": "same athletic person halfway through Single-Leg Glute Bridge (mid lift) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Single-Leg Glute Bridge at full top bridge peak contraction"
+    },
+    {
+      "id": "plank",
+      "nameEn": "Forearm Plank (sec)",
+      "primaryMuscle": "core",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person setting up on dark mat on forearms and toes preparing straight core alignment",
+      "midPoseEn": "same athletic person halfway through Forearm Plank (sec) (core braced) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person holding rigid horizontal forearm plank with engaged abs and level hips"
+    },
+    {
+      "id": "bicycle_crunch",
+      "nameEn": "Bicycle Crunch",
+      "primaryMuscle": "core",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person lying on dark mat rotating left elbow toward right knee while left leg extends straight",
+      "midPoseEn": "same athletic person halfway through Bicycle Crunch (center pass) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person rotating right elbow toward left knee while right leg extends straight"
+    },
+    {
+      "id": "hanging_leg_raise",
+      "nameEn": "Hanging Leg Raise",
+      "primaryMuscle": "core",
+      "equipment": [
+        "pullup_bar"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person hanging straight from overhead pull-up bar with legs extended downward",
+      "midPoseEn": "same athletic person halfway through Hanging Leg Raise (mid raise) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person hanging from bar raising straight legs cleanly forward to horizontal 90 degrees"
+    },
+    {
+      "id": "cable_woodchop",
+      "nameEn": "Cable Woodchop",
+      "primaryMuscle": "core",
+      "equipment": [
+        "cable_tower"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person standing sideways to high cable pulley gripping handle up and to one side",
+      "midPoseEn": "same athletic person halfway through Cable Woodchop (mid twist) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person rotating torso diagonally pulling cable handle down across opposite hip"
+    },
+    {
+      "id": "mountain_climbers",
+      "nameEn": "Mountain Climbers",
+      "primaryMuscle": "core",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side profile",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person in high plank driving right knee toward chest while left leg is extended back",
+      "midPoseEn": "same athletic person halfway through Mountain Climbers (plank switch) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person in high plank driving left knee toward chest while right leg is extended back"
+    },
+    {
+      "id": "ab_machine_crunch",
+      "nameEn": "Seated Ab Crunch Machine",
+      "primaryMuscle": "core",
+      "equipment": [
+        "ab_crunch_machine"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Seated Ab Crunch Machine in clean upright start starting alignment",
+      "midPoseEn": "same athletic person halfway through Seated Ab Crunch Machine (mid crunch) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Seated Ab Crunch Machine at full full crunch peak contraction"
+    },
+    {
+      "id": "decline_bench_crunch",
+      "nameEn": "Decline Bench Crunch",
+      "primaryMuscle": "core",
+      "equipment": [
+        "ab_crunch_machine"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Decline Bench Crunch in clean lowered starting alignment",
+      "midPoseEn": "same athletic person halfway through Decline Bench Crunch (mid rise) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Decline Bench Crunch at full top crunch peak contraction"
+    },
+    {
+      "id": "captains_chair_knee_raise",
+      "nameEn": "Captain's Chair Knee Raise",
+      "primaryMuscle": "core",
+      "equipment": [
+        "dip_station"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Captain's Chair Knee Raise in clean legs down starting alignment",
+      "midPoseEn": "same athletic person halfway through Captain's Chair Knee Raise (mid lift) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Captain's Chair Knee Raise at full knees high peak contraction"
+    },
+    {
+      "id": "side_plank",
+      "nameEn": "Side Plank (sec)",
+      "primaryMuscle": "core",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person performing Side Plank (sec) in clean side setup starting alignment",
+      "midPoseEn": "same athletic person halfway through Side Plank (sec) (hip lift) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Side Plank (sec) at full locked side peak contraction"
+    },
+    {
+      "id": "russian_twist",
+      "nameEn": "Russian Twist",
+      "primaryMuscle": "core",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person performing Russian Twist in clean left twist starting alignment",
+      "midPoseEn": "same athletic person halfway through Russian Twist (center hold) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Russian Twist at full right twist peak contraction"
+    },
+    {
+      "id": "dead_bug",
+      "nameEn": "Dead Bug Core Control",
+      "primaryMuscle": "core",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Dead Bug Core Control in clean tabletop start starting alignment",
+      "midPoseEn": "same athletic person halfway through Dead Bug Core Control (mid reach) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Dead Bug Core Control at full full reach peak contraction"
+    },
+    {
+      "id": "burpees",
+      "nameEn": "Burpee",
+      "primaryMuscle": "full_body",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person in crisp plank position on dark studio floor with hands under shoulders",
+      "midPoseEn": "same athletic person halfway through Burpee (squat tuck) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person jumping vertically into the air with arms raised cleanly overhead"
+    },
+    {
+      "id": "jumping_jacks",
+      "nameEn": "Jumping Jacks",
+      "primaryMuscle": "cardio",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "front view",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person standing upright with feet together and arms down at sides",
+      "midPoseEn": "same athletic person halfway through Jumping Jacks (mid jump) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person mid-jump with feet spread wide and arms clapped cleanly overhead"
+    },
+    {
+      "id": "incline_treadmill_walk",
+      "nameEn": "Incline Treadmill Walk (min)",
+      "primaryMuscle": "cardio",
+      "equipment": [
+        "home_cardio"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person walking briskly upright on inclined dark treadmill with left leg striding forward",
+      "midPoseEn": "same athletic person halfway through Incline Treadmill Walk (min) (mid stride) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person walking briskly upright on same inclined treadmill with right leg striding forward"
+    },
+    {
+      "id": "kettlebell_goblet_thruster",
+      "nameEn": "Kettlebell Squat to Press",
+      "primaryMuscle": "full_body",
+      "equipment": [
+        "kettlebell"
+      ],
+      "cameraAngle": "front-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person in deep squat holding kettlebell cleanly at upper chest",
+      "midPoseEn": "same athletic person halfway through Kettlebell Squat to Press (drive phase) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person standing tall pressing kettlebell straight overhead with locked hips"
+    },
+    {
+      "id": "elliptical_trainer",
+      "nameEn": "Elliptical Trainer (min)",
+      "primaryMuscle": "cardio",
+      "equipment": [
+        "elliptical_rower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person performing Elliptical Trainer (min) in clean left drive starting alignment",
+      "midPoseEn": "same athletic person halfway through Elliptical Trainer (min) (mid glide) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Elliptical Trainer (min) at full right drive peak contraction"
+    },
+    {
+      "id": "rowing_machine",
+      "nameEn": "Rowing Machine (min)",
+      "primaryMuscle": "cardio",
+      "equipment": [
+        "elliptical_rower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "EXHALE_TO_PEAK_INHALE_RETURN",
+      "startPoseEn": "athletic person performing Rowing Machine (min) in clean catch reach starting alignment",
+      "midPoseEn": "same athletic person halfway through Rowing Machine (min) (leg drive) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Rowing Machine (min) at full finish pull peak contraction"
+    },
+    {
+      "id": "stationary_bike",
+      "nameEn": "Stationary Cycling (min)",
+      "primaryMuscle": "cardio",
+      "equipment": [
+        "elliptical_rower"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person performing Stationary Cycling (min) in clean left stroke starting alignment",
+      "midPoseEn": "same athletic person halfway through Stationary Cycling (min) (mid cadence) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Stationary Cycling (min) at full right stroke peak contraction"
+    },
+    {
+      "id": "jump_rope",
+      "nameEn": "Jump Rope (min)",
+      "primaryMuscle": "cardio",
+      "equipment": [
+        "bodyweight"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person performing Jump Rope (min) in clean toe bounce starting alignment",
+      "midPoseEn": "same athletic person halfway through Jump Rope (min) (mid hop) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Jump Rope (min) at full air hop peak contraction"
+    },
+    {
+      "id": "dumbbell_farmers_walk",
+      "nameEn": "Dumbbell Farmer's Walk",
+      "primaryMuscle": "full_body",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "STEADY_RHYTHMIC",
+      "startPoseEn": "athletic person performing Dumbbell Farmer's Walk in clean tall carry starting alignment",
+      "midPoseEn": "same athletic person halfway through Dumbbell Farmer's Walk (stride brace) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Dumbbell Farmer's Walk at full steady walk peak contraction"
+    },
+    {
+      "id": "dumbbell_thruster",
+      "nameEn": "Dumbbell Squat Thruster",
+      "primaryMuscle": "full_body",
+      "equipment": [
+        "dumbbell"
+      ],
+      "cameraAngle": "side-3/4 angle",
+      "breathingPattern": "INHALE_TO_PEAK_EXHALE_RETURN",
+      "startPoseEn": "athletic person performing Dumbbell Squat Thruster in clean rack stand starting alignment",
+      "midPoseEn": "same athletic person halfway through Dumbbell Squat Thruster (bottom squat) transitioning smoothly between start and peak",
+      "peakPoseEn": "same athletic person performing Dumbbell Squat Thruster at full overhead press peak contraction"
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+package com.yusufteker.healthtrack.feature.workoutplanner.presentation
+
+import com.yusufteker.healthtrack.core.model.EquipmentInventory
+import com.yusufteker.healthtrack.core.model.ExerciseCatalog
+import com.yusufteker.healthtrack.core.model.ExerciseDefinition
+import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.MuscleCategory
+import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.TrainingEnvironment
+import com.yusufteker.healthtrack.core.model.WorkoutEquipment
+import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
+import com.yusufteker.healthtrack.core.model.WorkoutPlannerPreferences
+import com.yusufteker.healthtrack.core.model.WorkoutProgram
+import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
+import com.yusufteker.healthtrack.core.model.WorkoutSplitType
+import com.yusufteker.healthtrack.core.utils.getTodayIso
+
+enum class WorkoutPlannerMode {
+    WIZARD,
+    DASHBOARD
+}
+
+enum class WorkoutWizardStep(val stepNumber: Int) {
+    MODE_AND_GOAL(1),
+    ENVIRONMENT_AND_DAYS(2),
+    EQUIPMENT_AND_WEIGHTS(3)
+}
+
+data class WorkoutPlannerState(
+    val isLoading: Boolean = true,
+    val mode: WorkoutPlannerMode = WorkoutPlannerMode.WIZARD,
+    val wizardStep: WorkoutWizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+    val isEditingEquipmentOnly: Boolean = false,
+
+    // User telemetry from HealthDatabase
+    val userWeightKg: Double = 75.0,
+    val todayIso: String = getTodayIso(),
+
+    // Wizard Step 1: Program Format & Goal
+    val creationMode: ProgramCreationMode = ProgramCreationMode.AI_SMART,
+    val duration: WorkoutProgramDuration = WorkoutProgramDuration.WEEKLY,
+    val fitnessGoal: FitnessGoal = FitnessGoal.BUILD_MUSCLE,
+    val experienceLevel: WorkoutExperienceLevel = WorkoutExperienceLevel.INTERMEDIATE,
+    val preferredSplit: WorkoutSplitType? = null,
+    val daysPerWeek: Int = 4,
+    val sessionMinutes: Int = 45,
+    val customProgramName: String = "",
+
+    // Wizard Step 2 & 3: Environment & Equipment Inventory + Muscle Filter
+    val inventory: EquipmentInventory = EquipmentInventory(),
+    val equipmentMuscleFilter: MuscleCategory? = null,
+    val newHomeWeightInput: String = "",
+
+    // Active Program & Dashboard Navigation
+    val activeProgram: WorkoutProgram? = null,
+    val selectedWeekNumber: Int = 1,
+    val selectedDayIndex: Int = 0,
+    val lastWeightsKg: Map<String, Double> = emptyMap(),
+
+    // Interactive Sheets / Modals on Dashboard
+    val detailExerciseId: String? = null,
+    val editingPlannedExerciseId: String? = null,
+    val swappingPlannedExerciseId: String? = null,
+    val isAddExerciseSheetOpen: Boolean = false,
+    val catalogMuscleFilter: MuscleCategory? = null,
+    val catalogSearchQuery: String = "",
+    val catalogOnlyCompatible: Boolean = true
+) {
+    val currentWeek
+        get() = activeProgram?.weekFor(selectedWeekNumber)
+
+    val currentDay
+        get() = activeProgram?.dayFor(selectedWeekNumber, selectedDayIndex)
+
+    val isTodayLoggedInSelectedDay: Boolean
+        get() = currentDay?.loggedDatesIso?.contains(todayIso) == true
+
+    val filteredCatalogExercises: List<ExerciseDefinition>
+        get() {
+            val day = currentDay
+            val (dayEnv, dayGear) = if (day != null) {
+                activeProgram?.inventory?.equipmentForDay(day.dayIndex)
+                    ?: (day.environment to inventory.combinedEquipment())
+            } else {
+                inventory.environment to inventory.combinedEquipment()
+            }
+            return if (catalogOnlyCompatible) {
+                ExerciseCatalog.compatibleWith(
+                    availableEquipment = dayGear,
+                    environment = dayEnv,
+                    muscleFilter = catalogMuscleFilter,
+                    query = catalogSearchQuery
+                )
+            } else {
+                val q = catalogSearchQuery.trim().lowercase()
+                ExerciseCatalog.all.filter { def ->
+                    (catalogMuscleFilter == null || def.primaryMuscle == catalogMuscleFilter ||
+                        catalogMuscleFilter in def.secondaryMuscles) &&
+                        (q.isEmpty() || def.nameTr.lowercase().contains(q) ||
+                            def.nameEn.lowercase().contains(q))
+                }
+            }
+        }
+}
+
+sealed interface WorkoutPlannerIntent {
+    data object OnBackPressed : WorkoutPlannerIntent
+    data object OnCloseClicked : WorkoutPlannerIntent
+
+    // Wizard Navigation & Step 1
+    data class OnSelectWizardStep(val step: WorkoutWizardStep) : WorkoutPlannerIntent
+    data object OnNextWizardStep : WorkoutPlannerIntent
+    data class OnCreationModeSelected(val mode: ProgramCreationMode) : WorkoutPlannerIntent
+    data class OnDurationSelected(val duration: WorkoutProgramDuration) : WorkoutPlannerIntent
+    data class OnGoalSelected(val goal: FitnessGoal) : WorkoutPlannerIntent
+    data class OnLevelSelected(val level: WorkoutExperienceLevel) : WorkoutPlannerIntent
+    data class OnSplitSelected(val split: WorkoutSplitType?) : WorkoutPlannerIntent
+    data class OnDaysPerWeekChanged(val days: Int) : WorkoutPlannerIntent
+    data class OnSessionMinutesChanged(val minutes: Int) : WorkoutPlannerIntent
+    data class OnProgramNameChanged(val name: String) : WorkoutPlannerIntent
+
+    // Wizard Step 2: Environment & Hybrid Day Assignments
+    data class OnEnvironmentSelected(val environment: TrainingEnvironment) : WorkoutPlannerIntent
+    data class OnToggleHybridDayEnvironment(val dayIndex: Int) : WorkoutPlannerIntent
+
+    // Wizard Step 3: Equipment & Home Weights
+    data class OnEquipmentMuscleFilterSelected(val muscle: MuscleCategory?) : WorkoutPlannerIntent
+    data class OnToggleEquipment(val equipment: WorkoutEquipment) : WorkoutPlannerIntent
+    data class OnApplyEquipmentPreset(val preset: Set<WorkoutEquipment>) : WorkoutPlannerIntent
+    data class OnToggleHomeDumbbellWeight(val weightKg: Double) : WorkoutPlannerIntent
+    data class OnNewHomeWeightInputChanged(val input: String) : WorkoutPlannerIntent
+    data object OnAddCustomHomeWeight : WorkoutPlannerIntent
+    data object OnGenerateOrSaveWizard : WorkoutPlannerIntent
+
+    // Dashboard Navigation & Editing
+    data object OnOpenNewProgramWizard : WorkoutPlannerIntent
+    data object OnOpenEditEquipment : WorkoutPlannerIntent
+    data class OnSelectWeek(val weekNumber: Int) : WorkoutPlannerIntent
+    data class OnSelectDay(val dayIndex: Int) : WorkoutPlannerIntent
+    data class OnToggleDayRest(val dayIndex: Int) : WorkoutPlannerIntent
+    data object OnQuickLogSelectedDay : WorkoutPlannerIntent
+
+    // Exercise Manipulation
+    data class OnOpenExerciseDetail(val exerciseId: String?) : WorkoutPlannerIntent
+    data class OnOpenEditPlannedExercise(val plannedExerciseId: String?) : WorkoutPlannerIntent
+    data class OnUpdatePlannedExercise(
+        val plannedExerciseId: String,
+        val sets: Int,
+        val reps: Int,
+        val weightKg: Double?,
+        val restSeconds: Int
+    ) : WorkoutPlannerIntent
+    data class OnRemovePlannedExercise(val plannedExerciseId: String) : WorkoutPlannerIntent
+    data class OnOpenSwapExercise(val plannedExerciseId: String?) : WorkoutPlannerIntent
+    data class OnSwapPlannedExercise(val plannedExerciseId: String, val newExerciseId: String) : WorkoutPlannerIntent
+
+    // Categorized Exercise Picker
+    data class OnSetAddExerciseSheetOpen(val isOpen: Boolean) : WorkoutPlannerIntent
+    data class OnCatalogMuscleFilterSelected(val muscle: MuscleCategory?) : WorkoutPlannerIntent
+    data class OnCatalogSearchQueryChanged(val query: String) : WorkoutPlannerIntent
+    data class OnCatalogOnlyCompatibleChanged(val onlyCompatible: Boolean) : WorkoutPlannerIntent
+    data class OnAddExerciseToSelectedDay(val exerciseId: String) : WorkoutPlannerIntent
+}
+
+sealed interface WorkoutPlannerEffect {
+    data object ClosePlanner : WorkoutPlannerEffect
+    data class ShowToast(val message: String) : WorkoutPlannerEffect
+}

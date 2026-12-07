@@ -35,6 +35,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.calculateMacroTargets
 import com.yusufteker.healthtrack.core.utils.toLocaleDoubleOrNull
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
@@ -84,6 +85,21 @@ fun EditGoalsDialog(
     var magnesiumText by remember(currentGoal.magnesiumMg) { mutableStateOf(currentGoal.magnesiumMg.toInt().toString()) }
 
     var showMicros by remember { mutableStateOf(false) }
+
+    // Goal presets are computed from the user's body metrics (BMR × activity ± goal offset)
+    val applyPreset: (FitnessGoal) -> Unit = { goal ->
+        val macros = calculateMacroTargets(
+            weightKg = currentWeight,
+            heightCm = currentGoal.heightCm ?: 175.0,
+            age = currentGoal.age ?: 26,
+            gender = currentGoal.gender ?: "MALE",
+            goal = goal
+        )
+        caloriesText = macros.calories.toString()
+        proteinText = macros.proteinG.toInt().toString()
+        carbsText = macros.carbsG.toInt().toString()
+        fatText = macros.fatG.toInt().toString()
+    }
 
     val isDark = LocalIsDarkTheme.current
     val lang = appLang()
@@ -205,10 +221,7 @@ fun EditGoalsDialog(
                         isSelected = selectedFitnessGoal == FitnessGoal.LOSE_WEIGHT,
                         onClick = {
                             selectedFitnessGoal = FitnessGoal.LOSE_WEIGHT
-                            caloriesText = "1750"
-                            proteinText = (currentWeight * 1.2).toInt().toString()
-                            carbsText = "160"
-                            fatText = "50"
+                            applyPreset(FitnessGoal.LOSE_WEIGHT)
                             fiberText = "30"
                         },
                         modifier = Modifier.weight(1f)
@@ -219,10 +232,7 @@ fun EditGoalsDialog(
                         isSelected = selectedFitnessGoal == FitnessGoal.MAINTAIN,
                         onClick = {
                             selectedFitnessGoal = FitnessGoal.MAINTAIN
-                            caloriesText = "2000"
-                            proteinText = (currentWeight * 1.0).toInt().toString()
-                            carbsText = "220"
-                            fatText = "65"
+                            applyPreset(FitnessGoal.MAINTAIN)
                             fiberText = "30"
                         },
                         modifier = Modifier.weight(1f)
@@ -233,10 +243,7 @@ fun EditGoalsDialog(
                         isSelected = selectedFitnessGoal == FitnessGoal.BUILD_MUSCLE,
                         onClick = {
                             selectedFitnessGoal = FitnessGoal.BUILD_MUSCLE
-                            caloriesText = "2400"
-                            proteinText = (currentWeight * 1.4).toInt().toString()
-                            carbsText = "280"
-                            fatText = "70"
+                            applyPreset(FitnessGoal.BUILD_MUSCLE)
                             fiberText = "35"
                         },
                         modifier = Modifier.weight(1f)

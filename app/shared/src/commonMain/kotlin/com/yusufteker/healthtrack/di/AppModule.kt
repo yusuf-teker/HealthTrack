@@ -20,6 +20,7 @@ import com.yusufteker.healthtrack.feature.premium.presentation.PremiumViewModel
 import com.yusufteker.healthtrack.feature.profile.presentation.ProfileViewModel
 import com.yusufteker.healthtrack.feature.weight.presentation.WeightViewModel
 import com.yusufteker.healthtrack.feature.workout.presentation.WorkoutViewModel
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.WorkoutPlannerViewModel
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.KoinAppDeclaration
@@ -30,6 +31,7 @@ val featureModule = module {
     viewModel { AuthViewModel(get(), get(), get(), get(), get<Settings>()) }
     viewModel { FoodViewModel(get(), get(), get(), get(), get()) }
     viewModel { MealPlannerViewModel(get(), get()) }
+    viewModel { WorkoutPlannerViewModel(get(), get(), get()) }
     viewModel { WorkoutViewModel(get(), get(), get(), get(), get()) }
     viewModel { WeightViewModel(get(), get(), get(), get()) }
     viewModel { AnalyticsViewModel(get(), get(), get<HealthReportAiGenerator>(), get<SyncEngine>()) }
