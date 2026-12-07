@@ -144,7 +144,7 @@ def main():
         sys.exit(0)
 
     if not todo:
-        print("🎉 All 115 recipes are already upgraded to AI studio photos!")
+        print(f"🎉 All {len(recipes)} recipes are already upgraded to AI studio photos!")
         return
 
     ok_count = 0

@@ -25,7 +25,7 @@ class GamificationManager(
     private val isQuietWindowActive: Boolean
         get() = quietDepth > 0
 
-    private var lastObservedUserId: Int = -1
+    private var lastObservedUserId: Int = 0
     private var wasAllDailyDoneToday: Boolean = false
     private var wasWorkoutGoalDoneToday: Boolean = false
     private var wasWaterGoalDoneToday: Boolean = false
@@ -59,7 +59,7 @@ class GamificationManager(
      */
     suspend fun <T> runQuietly(block: suspend () -> T): T {
         val isOutermost = quietDepth == 0
-        if (isOutermost && lastObservedUserId > 0) {
+        if (isOutermost && lastObservedUserId != 0) {
             pendingQuietPreSnapshot = captureDbSnapshot(lastObservedUserId)
         }
         quietDepth++
@@ -71,7 +71,7 @@ class GamificationManager(
                 val preSnap = pendingQuietPreSnapshot
                 pendingQuietPreSnapshot = null
                 val uid = lastObservedUserId
-                if (preSnap != null && uid > 0 && preSnap.userId == uid) {
+                if (preSnap != null && uid != 0 && preSnap.userId == uid) {
                     applyQuietDelta(preSnap, captureDbSnapshot(uid))
                 }
             }

@@ -36,7 +36,11 @@ object CuratedRecipeCatalog {
     )
 
     val allRecipes: List<MealRecipe> by lazy {
-        breakfastRecipes + mainRecipes + snackRecipes + CuratedRecipeCatalogExtra.allExtraRecipes
+        breakfastRecipes +
+            mainRecipes +
+            snackRecipes +
+            CuratedRecipeCatalogExtra.allExtraRecipes +
+            CuratedRecipeCatalogExtra2.allExtraRecipes
     }
 
     private val byIdMap: Map<String, MealRecipe> by lazy {

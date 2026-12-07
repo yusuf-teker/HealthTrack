@@ -39,6 +39,28 @@ import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+internal enum class ProfileWeightPersistAction {
+    UPSERT_TODAY_WEIGHT,
+    UPDATE_LATEST_TARGET_ONLY,
+    NONE
+}
+
+internal fun resolveProfileWeightPersistAction(
+    hasUserModifiedWeight: Boolean,
+    ensureInitialWeight: Boolean,
+    existingWeights: List<WeightEntry>,
+    targetWeightKg: Double
+): ProfileWeightPersistAction {
+    if (hasUserModifiedWeight || (ensureInitialWeight && existingWeights.isEmpty())) {
+        return ProfileWeightPersistAction.UPSERT_TODAY_WEIGHT
+    }
+    val latest = existingWeights.maxByOrNull { it.date }
+    if (latest != null && latest.targetWeightKg != targetWeightKg) {
+        return ProfileWeightPersistAction.UPDATE_LATEST_TARGET_ONLY
+    }
+    return ProfileWeightPersistAction.NONE
+}
+
 @OptIn(ExperimentalUuidApi::class)
 class ProfileViewModel(
     private val database: HealthDatabase,
@@ -264,31 +286,37 @@ class ProfileViewModel(
     fun onIntent(intent: ProfileIntent) {
         when (intent) {
             is ProfileIntent.OnWeightChanged -> {
-                hasUserModifiedWeight = true
                 val w = kotlin.math.round(intent.weight * 10) / 10.0
+                if (w == _state.value.weightKg) return
+                hasUserModifiedWeight = true
                 _state.update { it.copy(weightKg = w) }
                 scheduleAutoSave(debounceMs = 350L)
             }
             is ProfileIntent.OnTargetWeightChanged -> {
                 val t = kotlin.math.round(intent.target * 10) / 10.0
+                if (t == _state.value.targetWeightKg) return
                 _state.update { it.copy(targetWeightKg = t) }
                 scheduleAutoSave(debounceMs = 350L)
             }
             is ProfileIntent.OnHeightChanged -> {
                 val h = kotlin.math.round(intent.height * 10) / 10.0
+                if (h == _state.value.heightCm) return
                 _state.update { it.copy(heightCm = h) }
                 scheduleAutoSave(debounceMs = 350L)
             }
             is ProfileIntent.OnAgeChanged -> {
                 val a = intent.age.coerceIn(10, 120)
+                if (a == _state.value.age) return
                 _state.update { it.copy(age = a) }
                 scheduleAutoSave(debounceMs = 350L)
             }
             is ProfileIntent.OnGenderChanged -> {
+                if (intent.gender == _state.value.gender) return
                 _state.update { it.copy(gender = intent.gender) }
                 scheduleAutoSave(debounceMs = 0L)
             }
             is ProfileIntent.OnFitnessGoalChanged -> {
+                if (intent.goal == _state.value.fitnessGoal) return
                 tokenStorage.setUserFitnessGoal(intent.goal)
                 _state.update { it.copy(fitnessGoal = intent.goal) }
                 scheduleAutoSave(debounceMs = 0L)
@@ -969,7 +997,7 @@ class ProfileViewModel(
         }
     }
 
-    private suspend fun persistProfileChanges() {
+    private suspend fun persistProfileChanges(ensureInitialWeight: Boolean = false) {
         val s = _state.value
         val userId = s.userId
         if (userId == 0) return
@@ -992,6 +1020,9 @@ class ProfileViewModel(
                 currentGoal.copy(
                     proteinG = calculatedProtein,
                     fitnessGoal = s.fitnessGoal.id,
+                    heightCm = s.heightCm.takeIf { it > 0.0 },
+                    age = s.age.takeIf { it > 0 },
+                    gender = s.gender.takeIf { it.isNotBlank() },
                     updatedAt = currentTimeMillis(),
                     syncStatus = SyncStatus.PENDING
                 )
@@ -1003,34 +1034,49 @@ class ProfileViewModel(
             val todayEntry = existingWeights.find { it.date == today }
             val now = currentTimeMillis()
 
-            if (todayEntry == null || hasUserModifiedWeight) {
-                val entry = WeightEntry(
-                    id = todayEntry?.id ?: "weight_${userId}_${today}",
-                    userId = userId,
-                    date = today,
-                    weightKg = s.weightKg,
-                    targetWeightKg = s.targetWeightKg,
-                    bodyFatPercent = todayEntry?.bodyFatPercent,
-                    muscleMassKg = todayEntry?.muscleMassKg,
-                    musclePercent = todayEntry?.musclePercent,
-                    note = todayEntry?.note ?: trEn("Profil Kilo Kaydı", "Profile Weight Entry"),
-                    createdAt = todayEntry?.createdAt ?: now,
-                    updatedAt = now,
-                    syncStatus = SyncStatus.PENDING
+            when (
+                resolveProfileWeightPersistAction(
+                    hasUserModifiedWeight = hasUserModifiedWeight,
+                    ensureInitialWeight = ensureInitialWeight,
+                    existingWeights = existingWeights,
+                    targetWeightKg = s.targetWeightKg
                 )
-                database.upsertWeight(entry)
-                hasUserModifiedWeight = false
-            } else {
-                val latest = existingWeights.lastOrNull()
-                if (latest != null && latest.targetWeightKg != s.targetWeightKg) {
-                    database.upsertWeight(
-                        latest.copy(
-                            targetWeightKg = s.targetWeightKg,
-                            updatedAt = now,
-                            syncStatus = SyncStatus.PENDING
-                        )
+            ) {
+                ProfileWeightPersistAction.UPSERT_TODAY_WEIGHT -> {
+                    val entry = WeightEntry(
+                        id = todayEntry?.id ?: "weight_${userId}_${today}",
+                        userId = userId,
+                        date = today,
+                        weightKg = s.weightKg,
+                        targetWeightKg = s.targetWeightKg,
+                        bodyFatPercent = todayEntry?.bodyFatPercent,
+                        muscleMassKg = todayEntry?.muscleMassKg,
+                        musclePercent = todayEntry?.musclePercent,
+                        note = todayEntry?.note ?: trEn("Profil Kilo Kaydı", "Profile Weight Entry"),
+                        createdAt = todayEntry?.createdAt ?: now,
+                        updatedAt = now,
+                        syncStatus = SyncStatus.PENDING
                     )
+                    if (gamificationManager != null) {
+                        gamificationManager.runQuietly { database.upsertWeight(entry) }
+                    } else {
+                        database.upsertWeight(entry)
+                    }
+                    hasUserModifiedWeight = false
                 }
+                ProfileWeightPersistAction.UPDATE_LATEST_TARGET_ONLY -> {
+                    val latest = existingWeights.lastOrNull()
+                    if (latest != null && latest.targetWeightKg != s.targetWeightKg) {
+                        database.upsertWeight(
+                            latest.copy(
+                                targetWeightKg = s.targetWeightKg,
+                                updatedAt = now,
+                                syncStatus = SyncStatus.PENDING
+                            )
+                        )
+                    }
+                }
+                ProfileWeightPersistAction.NONE -> Unit
             }
 
             // Cloud sync in background
@@ -1047,7 +1093,7 @@ class ProfileViewModel(
             val lang = LocalizationManager.currentLanguage
             _state.update { it.copy(isSaving = true) }
             try {
-                persistProfileChanges()
+                persistProfileChanges(ensureInitialWeight = true)
                 val savedMsg = trEn("Değişiklikler kaydedildi.", "Changes saved.", lang)
                 _state.update { it.copy(isSaving = false) }
                 _effects.send(ProfileEffect.ShowToast(savedMsg))

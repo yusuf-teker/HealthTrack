@@ -51,6 +51,7 @@ class MealPlannerViewModel(
 
     private var generationJob: Job? = null
     private var generationSeed = 0
+    private val rejectedSwapIdsBySlot = mutableMapOf<Pair<Int, MealSlotType>, MutableSet<String>>()
 
     init {
         loadInitialData()
@@ -362,8 +363,16 @@ class MealPlannerViewModel(
             )
             database.saveMealPlannerPreferences(prefs)
 
-            // Generate 7-day plan deterministically in background
+            // Generate 7-day plan dynamically in background while avoiding stale repeats
             generationSeed += 1
+            val previousIds = snapshot.activePlan?.days
+                ?.flatMap { it.meals }
+                ?.map { it.recipeId }
+                ?.toSet()
+                .orEmpty()
+            val freshSeed = ((currentTimeMillis() xor (generationSeed.toLong() * 0x9E3779B9L)) and 0x7FFFFFFFL).toInt()
+            rejectedSwapIdsBySlot.clear()
+
             val generatedPlan = WeeklyMealPlanGenerator.generate(
                 WeeklyPlanRequest(
                     userId = userId,
@@ -378,7 +387,8 @@ class MealPlannerViewModel(
                     dislikedCategoryIds = snapshot.dislikedCategoryIds,
                     excludedIngredients = snapshot.excludedIngredients,
                     selectedAppliances = snapshot.selectedAppliances,
-                    seedOffset = generationSeed
+                    seedOffset = freshSeed,
+                    previousPlanRecipeIds = previousIds
                 )
             )
             database.saveWeeklyMealPlan(generatedPlan)
@@ -413,6 +423,10 @@ class MealPlannerViewModel(
     private fun swapMeal(dayIndex: Int, slot: MealSlotType, currentRecipeId: String) {
         val current = _state.value
         val plan = current.activePlan ?: return
+        val rejectedForSlot = rejectedSwapIdsBySlot.getOrPut(dayIndex to slot) { mutableSetOf() }
+        rejectedForSlot.add(currentRecipeId)
+        generationSeed += 1
+        val swapSeed = ((currentTimeMillis() xor (generationSeed.toLong() * 31L)) and 0x7FFFFFFFL).toInt()
         val replacement = WeeklyMealPlanGenerator.suggestSwapRecipe(
             plan = plan,
             dayIndex = dayIndex,
@@ -421,19 +435,30 @@ class MealPlannerViewModel(
             excludedIngredients = current.excludedIngredients,
             likedCategoryIds = current.likedCategoryIds,
             dislikedCategoryIds = current.dislikedCategoryIds,
-            selectedStyles = current.selectedStyles
+            selectedStyles = current.selectedStyles,
+            recentlyRejectedIds = rejectedForSlot,
+            seed = swapSeed
         )
         if (replacement == null) {
             emitToast(trEn("Bu filtrelerle alternatif tarif bulunamadı.", "No alternative recipe matched your filters."))
             return
         }
 
+        val newMultiplier = WeeklyMealPlanGenerator.computeSlotPortionMultiplier(
+            plan = plan,
+            slot = slot,
+            recipeCalories = replacement.caloriesPerServing
+        )
         val updatedDays = plan.days.map { day ->
             if (day.dayIndex != dayIndex) day
             else day.copy(
                 meals = day.meals.map { meal ->
                     if (meal.slot == slot && meal.recipeId == currentRecipeId) {
-                        meal.copy(recipeId = replacement.id, isLoggedToDiary = false)
+                        meal.copy(
+                            recipeId = replacement.id,
+                            portionMultiplier = newMultiplier,
+                            isLoggedToDiary = false
+                        )
                     } else meal
                 }
             )

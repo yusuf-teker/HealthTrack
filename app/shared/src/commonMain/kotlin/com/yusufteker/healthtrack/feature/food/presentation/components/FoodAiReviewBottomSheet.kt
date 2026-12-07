@@ -49,10 +49,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.i18n.AppLanguage
+import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.MealHealthEvaluation
 import com.yusufteker.healthtrack.core.model.MealHealthEvaluator
 import com.yusufteker.healthtrack.core.model.MealHealthTier
+import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.network.FoodAiResultDto
 import com.yusufteker.healthtrack.feature.food.presentation.FoodScanTarget
 import com.yusufteker.healthtrack.theme.HealthColors
@@ -155,6 +158,86 @@ private fun resolveEditableFoodItem(entry: EditableReviewItemState): FoodItem {
     )
 }
 
+internal fun deriveDefaultDishName(
+    summary: String,
+    items: List<FoodItem>,
+    language: AppLanguage
+): String {
+    val cleanSummary = summary.trim().trimEnd('.', ',', ';')
+    if (cleanSummary.isNotBlank() &&
+        cleanSummary.length <= 55 &&
+        !cleanSummary.contains('\n') &&
+        !cleanSummary.contains(". ")
+    ) {
+        return cleanSummary
+    }
+    val names = items.map { it.name.trim() }.filter { it.isNotBlank() }.distinct()
+    return when {
+        names.isEmpty() -> trEn("Karışık Öğün", "Mixed Meal", language)
+        names.size <= 3 -> names.joinToString(" & ")
+        else -> "${names.take(2).joinToString(", ")} +${names.size - 2}"
+    }
+}
+
+internal fun mergeFoodItemsIntoSingleDish(
+    dishName: String,
+    items: List<FoodItem>,
+    language: AppLanguage
+): FoodItem {
+    val safeItems = items.ifEmpty { return FoodItem(name = dishName, formattedPortion = trEn("1 Porsiyon", "1 Serving", language), calories = 0) }
+    val finalName = dishName.trim().ifBlank { deriveDefaultDishName("", safeItems, language) }
+
+    val totalCalories = safeItems.sumOf { it.calories }.coerceAtLeast(0)
+    val totalProtein = ((safeItems.sumOf { it.proteinG }) * 10.0).roundToInt() / 10.0
+    val totalCarbs = ((safeItems.sumOf { it.carbsG }) * 10.0).roundToInt() / 10.0
+    val totalFat = ((safeItems.sumOf { it.fatG }) * 10.0).roundToInt() / 10.0
+    val totalFiber = ((safeItems.sumOf { it.fiberG }) * 10.0).roundToInt() / 10.0
+
+    // Merge micronutrients cleanly by normalized name + unit
+    val microMap = linkedMapOf<String, Micronutrient>()
+    for (item in safeItems) {
+        for (m in item.micronutrients) {
+            val key = "${m.name.trim().lowercase()}_${m.unit.trim().lowercase()}"
+            val existing = microMap[key]
+            microMap[key] = if (existing == null) {
+                m
+            } else {
+                existing.copy(amount = ((existing.amount + m.amount) * 10.0).roundToInt() / 10.0)
+            }
+        }
+    }
+
+    // Compute clean combined weight if most ingredients are weight/volume
+    val parsedSpecs = safeItems.map { parsePortionSpec(it.formattedPortion) }
+    val weightVolumeTotal = parsedSpecs.filter { it.isWeightOrVolume && it.baseAmount != null }
+        .sumOf { it.baseAmount ?: 0.0 }
+    val allWeightOrVolume = parsedSpecs.all { it.isWeightOrVolume && it.baseAmount != null }
+    val unitSuffix = if (parsedSpecs.all { it.unit == "ml" }) "ml" else "g"
+    val itemCountLabel = trEn("${safeItems.size} malzeme", "${safeItems.size} items", language)
+
+    val portionLabel = if (allWeightOrVolume && weightVolumeTotal > 0.0) {
+        "${formatEditableNumber(weightVolumeTotal)}$unitSuffix ($itemCountLabel)"
+    } else {
+        "${trEn("1 Porsiyon", "1 Serving", language)} ($itemCountLabel)"
+    }
+
+    val first = safeItems.first()
+    return FoodItem(
+        id = first.id,
+        name = finalName,
+        formattedPortion = portionLabel,
+        calories = totalCalories,
+        proteinG = totalProtein,
+        carbsG = totalCarbs,
+        fatG = totalFat,
+        fiberG = totalFiber,
+        micronutrients = microMap.values.toList(),
+        iconKey = first.iconKey ?: "meal",
+        mealSlot = first.mealSlot,
+        loggedAt = first.loggedAt
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoodAiReviewBottomSheet(
@@ -176,6 +259,7 @@ fun FoodAiReviewBottomSheet(
         }
     )
     val isDark = LocalIsDarkTheme.current
+    val lang = appLang()
     val scrollState = rememberScrollState()
 
     var isConfirming by remember { mutableStateOf(false) }
@@ -198,7 +282,19 @@ fun FoodAiReviewBottomSheet(
         }
     }
 
+    var mergeAsSingleDish by remember(aiResult) {
+        mutableStateOf(target == FoodScanTarget.DAILY_MEAL && aiResult.items.size >= 2)
+    }
+    var mergedDishName by remember(aiResult) {
+        mutableStateOf(deriveDefaultDishName(aiResult.summary, aiResult.items, lang))
+    }
+
     val resolvedItems = editableEntries.map(::resolveEditableFoodItem)
+    val finalItemsToConfirm = if (mergeAsSingleDish && resolvedItems.size >= 2) {
+        listOf(mergeFoodItemsIntoSingleDish(mergedDishName, resolvedItems, lang))
+    } else {
+        resolvedItems
+    }
     val totalCalories = if (resolvedItems.isNotEmpty()) resolvedItems.sumOf { it.calories } else aiResult.totalCalories
     val totalProtein = resolvedItems.sumOf { it.proteinG }
     val totalCarbs = resolvedItems.sumOf { it.carbsG }
@@ -391,6 +487,77 @@ fun FoodAiReviewBottomSheet(
                     }
                 }
 
+                // Single Composite Dish Merge Card (when 2+ ingredients are detected)
+                if (editableEntries.size >= 2 && !isOnboardingGuide) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (mergeAsSingleDish) HealthColors.Primary.copy(alpha = 0.11f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (mergeAsSingleDish) HealthColors.Primary.copy(alpha = 0.4f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { mergeAsSingleDish = !mergeAsSingleDish },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = str("Tek Yemek Olarak Ekle", "Combine as Single Dish"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = str(
+                                            "${editableEntries.size} malzeme tek satırda birleştirilir (gramajları aşağıdan düzenleyebilirsiniz)",
+                                            "Merges ${editableEntries.size} ingredients into 1 meal (you can adjust weights below)"
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = mergeAsSingleDish,
+                                    onCheckedChange = { mergeAsSingleDish = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = HealthColors.Primary
+                                    )
+                                )
+                            }
+
+                            if (mergeAsSingleDish) {
+                                OutlinedTextField(
+                                    value = mergedDishName,
+                                    onValueChange = { mergedDishName = it },
+                                    label = {
+                                        Text(
+                                            str("Yemek Adı", "Dish Name"),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Items Section Title
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -479,9 +646,9 @@ fun FoodAiReviewBottomSheet(
                                 if (!isSavingInventory && !isConfirming) {
                                     isSavingInventory = true
                                     if (onSaveToInventory != null) {
-                                        onSaveToInventory(resolvedItems)
+                                        onSaveToInventory(finalItemsToConfirm)
                                     } else {
-                                        onConfirm(resolvedItems)
+                                        onConfirm(finalItemsToConfirm)
                                     }
                                 }
                             },
@@ -550,7 +717,7 @@ fun FoodAiReviewBottomSheet(
                                 onClick = {
                                     if (!isConfirming && !isSavingInventory) {
                                         isConfirming = true
-                                        onConfirm(resolvedItems)
+                                        onConfirm(finalItemsToConfirm)
                                     }
                                 },
                                 enabled = !isConfirming && !isSavingInventory,
@@ -616,7 +783,7 @@ fun FoodAiReviewBottomSheet(
                             onClick = {
                                 if (!isConfirming && !isSavingInventory) {
                                     isConfirming = true
-                                    onConfirm(resolvedItems)
+                                    onConfirm(finalItemsToConfirm)
                                 }
                             },
                             enabled = !isConfirming && !isSavingInventory,
@@ -688,7 +855,7 @@ fun FoodAiReviewBottomSheet(
                                     onClick = {
                                         if (!isSavingInventory && !isConfirming) {
                                             isSavingInventory = true
-                                            onSaveToInventory(resolvedItems)
+                                            onSaveToInventory(finalItemsToConfirm)
                                         }
                                     },
                                     enabled = !isSavingInventory && !isConfirming,

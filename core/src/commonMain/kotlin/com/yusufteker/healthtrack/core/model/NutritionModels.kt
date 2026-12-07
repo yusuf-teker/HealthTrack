@@ -85,6 +85,9 @@ data class NutritionGoal(
     val calciumMg: Double = 1000.0,
     val magnesiumMg: Double = 350.0,
     val fitnessGoal: String = FitnessGoal.MAINTAIN.id,
+    val heightCm: Double? = null,
+    val age: Int? = null,
+    val gender: String? = null,
     val updatedAt: Long = 0L,
     val isDeleted: Boolean = false,
     val syncStatus: SyncStatus = SyncStatus.PENDING

@@ -160,15 +160,9 @@ class SyncEngine(
                     if (latestTarget != null && latestTarget > 0.0) {
                         tokenStorage.setUserTargetWeight(latestTarget)
                     }
-                    if (tokenStorage.getUserHeight() <= 0.0) {
-                        tokenStorage.setUserHeight(175.0)
-                    }
-                    if (tokenStorage.getUserAge() <= 0) {
-                        tokenStorage.setUserAge(26)
-                    }
                 }
 
-                // Merge Nutrition Goal & Restore Fitness Goal in TokenStorage
+                // Merge Nutrition Goal & Restore Fitness Goal + Height/Age/Gender in TokenStorage
                 pullData.nutritionGoals?.let { goalDto ->
                     val localGoal = database.getNutritionGoalForSync(userId)
                     val shouldApplyRemoteGoal = localGoal == null ||
@@ -192,6 +186,9 @@ class SyncEngine(
 
                     if (shouldApplyRemoteGoal) {
                         tokenStorage.setUserFitnessGoal(inferredGoal)
+                        goalDto.heightCm?.takeIf { it > 0.0 }?.let { tokenStorage.setUserHeight(it) }
+                        goalDto.age?.takeIf { it > 0 }?.let { tokenStorage.setUserAge(it) }
+                        goalDto.gender?.takeIf { it.isNotBlank() }?.let { tokenStorage.setUserGender(it) }
                     }
 
                     database.mergePullNutritionGoal(
@@ -210,11 +207,36 @@ class SyncEngine(
                             calciumMg = goalDto.calciumMg,
                             magnesiumMg = goalDto.magnesiumMg,
                             fitnessGoal = if (shouldApplyRemoteGoal) inferredGoal.id else localGoal.fitnessGoal,
+                            heightCm = if (shouldApplyRemoteGoal) {
+                                goalDto.heightCm?.takeIf { it > 0.0 } ?: localGoal?.heightCm
+                            } else {
+                                localGoal.heightCm
+                            },
+                            age = if (shouldApplyRemoteGoal) {
+                                goalDto.age?.takeIf { it > 0 } ?: localGoal?.age
+                            } else {
+                                localGoal.age
+                            },
+                            gender = if (shouldApplyRemoteGoal) {
+                                goalDto.gender?.takeIf { it.isNotBlank() } ?: localGoal?.gender
+                            } else {
+                                localGoal.gender
+                            },
                             updatedAt = goalDto.updatedAt,
                             isDeleted = goalDto.isDeleted,
                             syncStatus = SyncStatus.SYNCED
                         )
                     )
+                }
+
+                // Fallback defaults only after cloud pull has had a chance to restore height & age
+                if (latestWeight != null) {
+                    if (tokenStorage.getUserHeight() <= 0.0) {
+                        tokenStorage.setUserHeight(175.0)
+                    }
+                    if (tokenStorage.getUserAge() <= 0) {
+                        tokenStorage.setUserAge(26)
+                    }
                 }
 
                 // Merge Workouts
@@ -391,6 +413,9 @@ class SyncEngine(
                     calciumMg = it.calciumMg,
                     magnesiumMg = it.magnesiumMg,
                     fitnessGoal = it.fitnessGoal,
+                    heightCm = it.heightCm ?: tokenStorage.getUserHeight().takeIf { h -> h > 0.0 },
+                    age = it.age ?: tokenStorage.getUserAge().takeIf { a -> a > 0 },
+                    gender = it.gender ?: tokenStorage.getUserGender().takeIf { g -> g.isNotBlank() },
                     updatedAt = it.updatedAt,
                     isDeleted = it.isDeleted
                 )

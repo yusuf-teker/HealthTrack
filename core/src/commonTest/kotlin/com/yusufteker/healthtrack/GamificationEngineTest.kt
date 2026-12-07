@@ -6,6 +6,7 @@ import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.sync.GamificationEngine
 import com.yusufteker.healthtrack.core.sync.GamificationManager
 import com.yusufteker.healthtrack.core.utils.getTodayIso
+import com.yusufteker.healthtrack.core.utils.shiftDateIso
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -867,6 +868,76 @@ class GamificationEngineTest {
         )
         assertEquals(0, restOnly.currentStreakDays)
         assertTrue(restOnly.isRestDayProtected)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun gamificationManager_runQuietly_suppressesWeightToastForRegularAndGuestUsers() = runTest {
+        val today = getTodayIso()
+        val yesterday = shiftDateIso(today, -1)
+        val userIds = listOf(1, UserSession.GUEST_USER_ID)
+
+        for (uid in userIds) {
+            // 1. Quiet weight insert for today suppresses toast & celebration for both regular and guest users
+            val quietSettings = MapSettings()
+            val quietDatabase = HealthDatabase(quietSettings)
+            val quietManager = GamificationManager(quietDatabase, quietSettings)
+
+            val quietJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+                quietManager.observeSummary(uid).collect {}
+            }
+
+            assertEquals(null, quietManager.currentMotivationalToast.value)
+
+            quietManager.runQuietly {
+                quietDatabase.upsertWeight(
+                    WeightEntry(
+                        id = "quiet_w_$uid",
+                        userId = uid,
+                        date = today,
+                        weightKg = 78.0,
+                        targetWeightKg = 74.0
+                    )
+                )
+            }
+            assertEquals(null, quietManager.currentMotivationalToast.value)
+            assertEquals(null, quietManager.currentCelebration.value)
+            quietJob.cancel()
+
+            // 2. Non-quiet weight insert for today (with yesterday seeded as baseline) still emits toast
+            val loudSettings = MapSettings()
+            val loudDatabase = HealthDatabase(loudSettings)
+            loudDatabase.upsertWeight(
+                WeightEntry(
+                    id = "baseline_w_$uid",
+                    userId = uid,
+                    date = yesterday,
+                    weightKg = 78.2,
+                    targetWeightKg = 74.0
+                )
+            )
+            val loudManager = GamificationManager(loudDatabase, loudSettings)
+            val loudJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+                loudManager.observeSummary(uid).collect {}
+            }
+
+            assertEquals(null, loudManager.currentMotivationalToast.value)
+
+            loudDatabase.upsertWeight(
+                WeightEntry(
+                    id = "loud_w_$uid",
+                    userId = uid,
+                    date = today,
+                    weightKg = 77.8,
+                    targetWeightKg = 74.0
+                )
+            )
+            val toast = loudManager.currentMotivationalToast.value
+            assertNotNull(toast)
+            assertEquals("Tartım Kaydedildi!", toast.titleTr)
+
+            loudJob.cancel()
+        }
     }
 }
 

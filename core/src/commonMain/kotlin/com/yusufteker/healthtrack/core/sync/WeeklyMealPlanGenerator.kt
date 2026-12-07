@@ -14,6 +14,9 @@ import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
 data class WeeklyPlanRequest(
     val userId: Int,
@@ -34,15 +37,18 @@ data class WeeklyPlanRequest(
     val excludedIngredients: Set<String> = emptySet(),
     val selectedAppliances: Set<KitchenAppliance> = KitchenAppliance.defaultSelection,
     val catalog: List<MealRecipe> = CuratedRecipeCatalog.allRecipes,
-    val seedOffset: Int = 0
+    val seedOffset: Int = 0,
+    val previousPlanRecipeIds: Set<String> = emptySet()
 )
 
 /**
- * Deterministic, offline-first 7-day meal plan generator.
- * Guarantees strict allergen exclusion, kitchen appliance compatibility, swipe preference weighting,
- * macro/calorie alignment, 7-day variety, and shared-ingredient synergy to minimize food waste.
+ * Rule-strict, offline-first 7-day meal plan generator.
+ * Enforces allergen exclusion, kitchen appliance compatibility, dietary/swipe preferences,
+ * dynamic daily calorie budgeting, 7-day variety, and weighted top-K selection to avoid stale repeats.
  */
 object WeeklyMealPlanGenerator {
+
+    private val practicalPortionSteps = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 
     private val defaultSlotCalorieShare = mapOf(
         MealSlotType.BREAKFAST to 0.25,
@@ -66,14 +72,15 @@ object WeeklyMealPlanGenerator {
         val weekDates = List(7) { dayOffset -> shiftDateIso(weekStartIso, dayOffset) }
 
         val totalShare = orderedSlots.sumOf { defaultSlotCalorieShare[it] ?: 0.25 }.coerceAtLeast(0.01)
-        val slotCalorieTargets = orderedSlots.associateWith { slot ->
-            val ratio = (defaultSlotCalorieShare[slot] ?: 0.25) / totalShare
-            (request.dailyCalorieTarget * ratio).toInt().coerceAtLeast(150)
-        }
         val slotProteinTargets = orderedSlots.associateWith { slot ->
             val ratio = (defaultSlotCalorieShare[slot] ?: 0.25) / totalShare
             (request.dailyProteinTargetG * ratio).coerceAtLeast(8.0)
         }
+
+        val effectiveSeed = (request.seedOffset.toLong() * 0x9E3779B9L) xor
+            (request.userId.toLong() * 31L) xor
+            request.weekAnchorDateIso.hashCode().toLong()
+        val rng = Random(effectiveSeed)
 
         val usedRecipeCounts = mutableMapOf<String, Int>()
         val usedProduceIds = mutableSetOf<String>()
@@ -84,8 +91,14 @@ object WeeklyMealPlanGenerator {
             val dayMeals = mutableListOf<PlannedMealSlot>()
             val usedToday = mutableSetOf<String>()
 
+            var remainingDailyCalories = request.dailyCalorieTarget
+            var remainingShare = totalShare
+
             for (slot in orderedSlots) {
-                val targetCal = slotCalorieTargets[slot] ?: 450
+                val slotShare = defaultSlotCalorieShare[slot] ?: 0.25
+                val dynamicTargetCal = (remainingDailyCalories * (slotShare / remainingShare.coerceAtLeast(0.01)))
+                    .roundToInt()
+                    .coerceAtLeast(150)
                 val targetProt = slotProteinTargets[slot] ?: 25.0
 
                 val candidates = filterCandidates(
@@ -93,28 +106,34 @@ object WeeklyMealPlanGenerator {
                     slot = slot,
                     excludedIngredients = request.excludedIngredients,
                     selectedAppliances = request.selectedAppliances,
-                    dislikedCategoryIds = request.dislikedCategoryIds
+                    dislikedCategoryIds = request.dislikedCategoryIds,
+                    selectedStyles = request.selectedStyles
                 )
 
-                val picked = candidates
-                    .mapIndexed { idx, recipe ->
-                        val score = scoreRecipe(
-                            recipe = recipe,
-                            targetCalories = targetCal,
-                            targetProtein = targetProt,
-                            fitnessGoal = request.fitnessGoal,
-                            selectedStyles = request.selectedStyles,
-                            likedCategoryIds = request.likedCategoryIds,
-                            dislikedCategoryIds = request.dislikedCategoryIds,
-                            usedCountThisWeek = usedRecipeCounts[recipe.id] ?: 0,
-                            usedToday = recipe.id in usedToday,
-                            usedProduceIds = usedProduceIds,
-                            tieBreaker = ((dayIdx * 31 + slot.ordinal * 13 + idx * 7 + request.seedOffset) % 11) * 0.15
-                        )
-                        recipe to score
-                    }
-                    .maxByOrNull { it.second }
-                    ?.first
+                val scoredCandidates = candidates.map { recipe ->
+                    val score = scoreRecipe(
+                        recipe = recipe,
+                        targetCalories = dynamicTargetCal,
+                        targetProtein = targetProt,
+                        fitnessGoal = request.fitnessGoal,
+                        selectedStyles = request.selectedStyles,
+                        likedCategoryIds = request.likedCategoryIds,
+                        dislikedCategoryIds = request.dislikedCategoryIds,
+                        usedCountThisWeek = usedRecipeCounts[recipe.id] ?: 0,
+                        usedToday = recipe.id in usedToday,
+                        usedProduceIds = usedProduceIds,
+                        wasInPreviousPlan = recipe.id in request.previousPlanRecipeIds
+                    )
+                    recipe to score
+                }
+
+                val picked = pickWeightedTopK(
+                    scored = scoredCandidates,
+                    topK = 5,
+                    maxScoreBand = 16.0,
+                    temperature = 5.5,
+                    rng = rng
+                )
 
                 if (picked != null) {
                     usedRecipeCounts[picked.id] = (usedRecipeCounts[picked.id] ?: 0) + 1
@@ -125,8 +144,12 @@ object WeeklyMealPlanGenerator {
 
                     val portionMultiplier = computePortionMultiplier(
                         recipeCalories = picked.caloriesPerServing,
-                        targetCalories = targetCal
+                        targetCalories = dynamicTargetCal
                     )
+
+                    remainingDailyCalories = (remainingDailyCalories - (picked.caloriesPerServing * portionMultiplier).roundToInt())
+                        .coerceAtLeast(150)
+                    remainingShare = (remainingShare - slotShare).coerceAtLeast(0.01)
 
                     dayMeals.add(
                         PlannedMealSlot(
@@ -166,8 +189,8 @@ object WeeklyMealPlanGenerator {
     }
 
     /**
-     * Picks the best alternative recipe for 1-tap meal swapping while respecting
-     * allergens, appliances, swipe preferences, and avoiding recipes already used in the week.
+     * Picks a fresh alternative recipe for 1-tap meal swapping while respecting
+     * allergens, appliances, diet/swipe preferences, and avoiding recipes already used or recently rejected.
      */
     fun suggestSwapRecipe(
         plan: WeeklyMealPlan,
@@ -178,7 +201,9 @@ object WeeklyMealPlanGenerator {
         likedCategoryIds: Set<String>,
         dislikedCategoryIds: Set<String>,
         selectedStyles: Set<WeeklyStyleTag>,
-        catalog: List<MealRecipe> = CuratedRecipeCatalog.allRecipes
+        catalog: List<MealRecipe> = CuratedRecipeCatalog.allRecipes,
+        recentlyRejectedIds: Set<String> = emptySet(),
+        seed: Int = 0
     ): MealRecipe? {
         val usedInWeek = plan.days.flatMap { it.meals }.map { it.recipeId }.toSet()
         val candidates = filterCandidates(
@@ -186,21 +211,24 @@ object WeeklyMealPlanGenerator {
             slot = slot,
             excludedIngredients = excludedIngredients,
             selectedAppliances = plan.selectedAppliances.toSet(),
-            dislikedCategoryIds = dislikedCategoryIds
+            dislikedCategoryIds = dislikedCategoryIds,
+            selectedStyles = selectedStyles
         ).filterNot { it.id == currentRecipeId }
 
         if (candidates.isEmpty()) return null
 
-        val unusedCandidates = candidates.filterNot { it.id in usedInWeek }
-        val pool = unusedCandidates.ifEmpty { candidates }
+        val unusedAndUnrejected = candidates.filterNot { it.id in usedInWeek || it.id in recentlyRejectedIds }
+        val unused = candidates.filterNot { it.id in usedInWeek }
+        val unrejected = candidates.filterNot { it.id in recentlyRejectedIds }
+        val pool = unusedAndUnrejected.ifEmpty { unused.ifEmpty { unrejected.ifEmpty { candidates } } }
 
         val totalShare = plan.selectedSlots.sumOf { defaultSlotCalorieShare[it] ?: 0.25 }.coerceAtLeast(0.01)
         val ratio = (defaultSlotCalorieShare[slot] ?: 0.25) / totalShare
         val targetCal = (plan.dailyCalorieTarget * ratio).toInt().coerceAtLeast(150)
         val targetProt = (plan.dailyProteinTargetG * ratio).coerceAtLeast(8.0)
 
-        return pool.maxByOrNull { recipe ->
-            scoreRecipe(
+        val scored = pool.map { recipe ->
+            val score = scoreRecipe(
                 recipe = recipe,
                 targetCalories = targetCal,
                 targetProtein = targetProt,
@@ -211,9 +239,35 @@ object WeeklyMealPlanGenerator {
                 usedCountThisWeek = if (recipe.id in usedInWeek) 1 else 0,
                 usedToday = false,
                 usedProduceIds = emptySet(),
-                tieBreaker = ((dayIndex + currentRecipeId.hashCode()) and 7) * 0.1
+                wasInPreviousPlan = recipe.id in recentlyRejectedIds
             )
+            recipe to score
         }
+
+        val swapRng = Random(
+            seed.toLong() * 31L +
+                dayIndex * 17L +
+                slot.ordinal * 13L +
+                currentRecipeId.hashCode().toLong()
+        )
+        return pickWeightedTopK(
+            scored = scored,
+            topK = 3,
+            maxScoreBand = 12.0,
+            temperature = 4.5,
+            rng = swapRng
+        )
+    }
+
+    fun computeSlotPortionMultiplier(
+        plan: WeeklyMealPlan,
+        slot: MealSlotType,
+        recipeCalories: Int
+    ): Double {
+        val totalShare = plan.selectedSlots.sumOf { defaultSlotCalorieShare[it] ?: 0.25 }.coerceAtLeast(0.01)
+        val ratio = (defaultSlotCalorieShare[slot] ?: 0.25) / totalShare
+        val targetCal = (plan.dailyCalorieTarget * ratio).toInt().coerceAtLeast(150)
+        return computePortionMultiplier(recipeCalories, targetCal)
     }
 
     fun isRecipeAllergenSafe(recipe: MealRecipe, excludedIngredients: Set<String>): Boolean {
@@ -243,7 +297,8 @@ object WeeklyMealPlanGenerator {
         slot: MealSlotType,
         excludedIngredients: Set<String>,
         selectedAppliances: Set<KitchenAppliance>,
-        dislikedCategoryIds: Set<String>
+        dislikedCategoryIds: Set<String>,
+        selectedStyles: Set<WeeklyStyleTag> = emptySet()
     ): List<MealRecipe> {
         val slotMatches = catalog.filter { slot in it.allowedSlots }
         val allergenSafe = slotMatches.filter { isRecipeAllergenSafe(it, excludedIngredients) }
@@ -254,8 +309,15 @@ object WeeklyMealPlanGenerator {
         }
         val poolAfterAppliance = applianceSafe.ifEmpty { allergenSafe }
 
-        val withoutDisliked = poolAfterAppliance.filterNot { it.swipeCategoryId in dislikedCategoryIds }
-        return if (withoutDisliked.size >= 4) withoutDisliked else poolAfterAppliance
+        val poolAfterDiet = if (WeeklyStyleTag.VEGETARIAN in selectedStyles) {
+            poolAfterAppliance.filter { WeeklyStyleTag.VEGETARIAN in it.styleTags }
+                .ifEmpty { poolAfterAppliance }
+        } else {
+            poolAfterAppliance
+        }
+
+        val withoutDisliked = poolAfterDiet.filterNot { it.swipeCategoryId in dislikedCategoryIds }
+        return withoutDisliked.ifEmpty { poolAfterDiet }
     }
 
     private fun scoreRecipe(
@@ -269,7 +331,7 @@ object WeeklyMealPlanGenerator {
         usedCountThisWeek: Int,
         usedToday: Boolean,
         usedProduceIds: Set<String>,
-        tieBreaker: Double
+        wasInPreviousPlan: Boolean = false
     ): Double {
         var score = 100.0
 
@@ -286,11 +348,16 @@ object WeeklyMealPlanGenerator {
             score -= 65.0
         }
 
-        // 3. Calorie & protein alignment
-        val calDiffRatio = abs(recipe.caloriesPerServing - targetCalories).toDouble() / targetCalories.coerceAtLeast(1)
-        score -= (calDiffRatio * 28.0).coerceAtMost(35.0)
+        // 3. Portion-aware calorie & protein alignment
+        val bestMult = computePortionMultiplier(recipe.caloriesPerServing, targetCalories)
+        val scaledCal = recipe.caloriesPerServing * bestMult
+        val calDiffRatio = abs(scaledCal - targetCalories) / targetCalories.coerceAtLeast(1).toDouble()
+        score -= (calDiffRatio * 42.0).coerceAtMost(35.0)
+        // Mild preference for natural ~1.0x portions
+        score -= abs(bestMult - 1.0) * 10.0
 
-        val proteinDeficit = (targetProtein - recipe.proteinG).coerceAtLeast(0.0)
+        val scaledProtein = recipe.proteinG * bestMult
+        val proteinDeficit = (targetProtein - scaledProtein).coerceAtLeast(0.0)
         val proteinPenaltyWeight = when (fitnessGoal) {
             FitnessGoal.BUILD_MUSCLE -> 1.1
             FitnessGoal.LOSE_WEIGHT -> 0.9
@@ -307,22 +374,47 @@ object WeeklyMealPlanGenerator {
             .count { !it.isPantryStaple && it.canonicalId in usedProduceIds }
         score += (sharedCount * 2.5).coerceAtMost(10.0)
 
-        // 5. Diversity penalty across the 7 days
+        // 5. Diversity penalty across the 7 days and against previous week's plan
         if (usedToday) score -= 120.0
         score -= usedCountThisWeek * 55.0
+        if (wasInPreviousPlan) score -= 26.0
 
-        return score + tieBreaker
+        return score
     }
 
-    private fun computePortionMultiplier(recipeCalories: Int, targetCalories: Int): Double {
-        if (recipeCalories <= 0 || targetCalories <= 0) return 1.0
-        val raw = targetCalories.toDouble() / recipeCalories.toDouble()
-        // Keep practical cooking portions: 0.75, 1.0, 1.25, or 1.5
-        return when {
-            raw < 0.85 -> 0.75
-            raw <= 1.18 -> 1.0
-            raw <= 1.42 -> 1.25
-            else -> 1.5
+    private fun pickWeightedTopK(
+        scored: List<Pair<MealRecipe, Double>>,
+        topK: Int,
+        maxScoreBand: Double,
+        temperature: Double,
+        rng: Random
+    ): MealRecipe? {
+        if (scored.isEmpty()) return null
+        val sorted = scored.sortedWith(
+            compareByDescending<Pair<MealRecipe, Double>> { it.second }
+                .thenBy { it.first.id }
+        )
+        val bestScore = sorted.first().second
+        val topPool = sorted.filter { bestScore - it.second <= maxScoreBand }.take(topK)
+        if (topPool.size == 1) return topPool.first().first
+
+        val weights = topPool.map { (_, s) ->
+            exp((s - bestScore) / temperature).coerceAtLeast(1e-6)
         }
+        val totalWeight = weights.sum()
+        var roll = rng.nextDouble() * totalWeight
+        for (i in topPool.indices) {
+            roll -= weights[i]
+            if (roll <= 0.0) return topPool[i].first
+        }
+        return topPool.last().first
+    }
+
+    fun computePortionMultiplier(recipeCalories: Int, targetCalories: Int): Double {
+        if (recipeCalories <= 0 || targetCalories <= 0) return 1.0
+        // Slight preference toward 1.0x on near-ties
+        return practicalPortionSteps.minByOrNull { step ->
+            abs(recipeCalories * step - targetCalories) + abs(step - 1.0) * 8.0
+        } ?: 1.0
     }
 }

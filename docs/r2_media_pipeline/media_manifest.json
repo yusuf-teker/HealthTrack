@@ -1909,6 +1909,463 @@
         "Raw Cocoa",
         "Honey"
       ]
+    },
+    {
+      "id": "bf_red_pepper_herb_eggs",
+      "titleTr": "Kapya Biberli & Kekikli Göz Yumurta",
+      "titleEn": "Roasted Red Pepper & Oregano Fried Eggs",
+      "imagePath": "recipes/bf_red_pepper_herb_eggs.webp",
+      "ingredientsEn": [
+        "Eggs",
+        "Red Bell Pepper",
+        "Fresh Parsley",
+        "Olive Oil",
+        "Oregano & Chili Flakes"
+      ]
+    },
+    {
+      "id": "bf_honey_walnut_berry_yogurt",
+      "titleTr": "Ballı Cevizli & Orman Meyveli Süzme Yoğurt",
+      "titleEn": "Honey Walnut & Berry Strained Yogurt Bowl",
+      "imagePath": "recipes/bf_honey_walnut_berry_yogurt.webp",
+      "ingredientsEn": [
+        "Greek Yogurt",
+        "Mixed Berries",
+        "Walnuts",
+        "Raw Honey"
+      ]
+    },
+    {
+      "id": "bf_baked_avocado_egg_boats",
+      "titleTr": "Fırında Avokado Yatağında Yumurta",
+      "titleEn": "Baked Avocado Egg Boats",
+      "imagePath": "recipes/bf_baked_avocado_egg_boats.webp",
+      "ingredientsEn": [
+        "Ripe Avocado",
+        "Small Eggs",
+        "Cherry Tomatoes",
+        "Black Pepper & Chili Flakes"
+      ]
+    },
+    {
+      "id": "bf_cottage_dill_wrap",
+      "titleTr": "Lor Peynirli & Dereotlu Tam Buğday Dürüm",
+      "titleEn": "Cottage Cheese & Fresh Dill Whole Wheat Wrap",
+      "imagePath": "recipes/bf_cottage_dill_wrap.webp",
+      "ingredientsEn": [
+        "Whole Wheat Wrap",
+        "Cottage / Curd Cheese",
+        "Cucumber",
+        "Fresh Dill & Arugula",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "bf_cocoa_banana_oat_pancakes",
+      "titleTr": "Kakaolu & Muzlu Fit Yulaf Pankek",
+      "titleEn": "Cocoa & Banana Fit Oat Pancakes",
+      "imagePath": "recipes/bf_cocoa_banana_oat_pancakes.webp",
+      "ingredientsEn": [
+        "Rolled Oats",
+        "Ripe Banana",
+        "Eggs",
+        "Low-Fat Milk",
+        "Unsweetened Cocoa"
+      ]
+    },
+    {
+      "id": "bf_spinach_feta_crispy_toast",
+      "titleTr": "Ispanaklı & Beyaz Peynirli Çıtır Tost",
+      "titleEn": "Spinach & Feta Crispy Whole-Grain Panini",
+      "imagePath": "recipes/bf_spinach_feta_crispy_toast.webp",
+      "ingredientsEn": [
+        "Whole Wheat Bread",
+        "Reduced-Fat Feta Cheese",
+        "Fresh Spinach",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "bf_airfryer_halloumi_tomato",
+      "titleTr": "Airfryer Izgara Hellim & Kiraz Domates Tabağı",
+      "titleEn": "Airfryer Crispy Halloumi & Blistered Tomatoes",
+      "imagePath": "recipes/bf_airfryer_halloumi_tomato.webp",
+      "ingredientsEn": [
+        "Light Halloumi Cheese",
+        "Cherry Tomatoes",
+        "Cucumber",
+        "Black Olives",
+        "Dried Oregano"
+      ]
+    },
+    {
+      "id": "bf_peanut_berry_protein_smoothie",
+      "titleTr": "Fıstık Ezmeli & Orman Meyveli Protein Smoothie",
+      "titleEn": "Peanut Butter & Berry Protein Smoothie",
+      "imagePath": "recipes/bf_peanut_berry_protein_smoothie.webp",
+      "ingredientsEn": [
+        "Low-Fat Milk",
+        "Whey Protein Powder",
+        "Mixed Berries",
+        "Peanut Butter"
+      ]
+    },
+    {
+      "id": "bf_oven_veggie_egg_frittata",
+      "titleTr": "Fırında Sebzeli Yüksek Proteinli Frittata",
+      "titleEn": "Baked Mediterranean Veggie Egg Frittata",
+      "imagePath": "recipes/bf_oven_veggie_egg_frittata.webp",
+      "ingredientsEn": [
+        "Eggs",
+        "Zucchini",
+        "Red Bell Pepper",
+        "Parsley",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "bf_chickpea_vegan_omelet",
+      "titleTr": "Nohut Unlu Sebzeli Vegan Omlet",
+      "titleEn": "Savory Chickpea Flour Veggie Omelet",
+      "imagePath": "recipes/bf_chickpea_vegan_omelet.webp",
+      "ingredientsEn": [
+        "Chickpea Flour",
+        "Fresh Spinach",
+        "Tomato",
+        "Olive Oil",
+        "Turmeric & Cumin"
+      ]
+    },
+    {
+      "id": "bf_apple_cinnamon_yogurt_oats",
+      "titleTr": "Elmalı & Tarçınlı Süzme Yoğurtlu Yulaf",
+      "titleEn": "Grated Apple & Cinnamon Yogurt Oats",
+      "imagePath": "recipes/bf_apple_cinnamon_yogurt_oats.webp",
+      "ingredientsEn": [
+        "Rolled Oats",
+        "Greek Yogurt",
+        "Crisp Apple",
+        "Cinnamon"
+      ]
+    },
+    {
+      "id": "bf_salmon_avocado_sourdough",
+      "titleTr": "Somonlu & Avokadolu Ekşi Maya Tost",
+      "titleEn": "Smoked Salmon & Avocado Sourdough Toast",
+      "imagePath": "recipes/bf_salmon_avocado_sourdough.webp",
+      "ingredientsEn": [
+        "Sourdough / Whole Wheat Slice",
+        "Smoked Salmon",
+        "Avocado",
+        "Lemon",
+        "Fresh Dill"
+      ]
+    },
+    {
+      "id": "main_oven_izmir_kofte",
+      "titleTr": "Fırında Hafif İzmir Köfte & Patates",
+      "titleEn": "Light Oven-Baked Izmir Meatballs & Potatoes",
+      "imagePath": "recipes/main_oven_izmir_kofte.webp",
+      "ingredientsEn": [
+        "Lean Ground Beef",
+        "Potato",
+        "Green Pepper",
+        "Tomato",
+        "Tomato Paste",
+        "Cumin & Oregano"
+      ]
+    },
+    {
+      "id": "main_curry_chicken_basmati",
+      "titleTr": "Köri Soslu Tavuk & Basmati Pilav",
+      "titleEn": "Light Yogurt-Curry Chicken & Basmati Rice",
+      "imagePath": "recipes/main_curry_chicken_basmati.webp",
+      "ingredientsEn": [
+        "Chicken Breast",
+        "Basmati Rice",
+        "Plain Yogurt",
+        "Onion",
+        "Olive Oil",
+        "Curry Powder & Turmeric"
+      ]
+    },
+    {
+      "id": "main_fit_stuffed_peppers",
+      "titleTr": "Kıymalı Bulgurlu Fit Biber Dolması",
+      "titleEn": "Lean Beef & Bulgur Stuffed Bell Peppers",
+      "imagePath": "recipes/main_fit_stuffed_peppers.webp",
+      "ingredientsEn": [
+        "Stuffing Peppers",
+        "Lean Ground Beef",
+        "Fine Bulgur",
+        "Tomato",
+        "Parsley & Mint",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "main_airfryer_herb_seabass",
+      "titleTr": "Airfryer Kekikli Levrek & Roka Salatası",
+      "titleEn": "Airfryer Herb Sea Bass & Arugula Salad",
+      "imagePath": "recipes/main_airfryer_herb_seabass.webp",
+      "ingredientsEn": [
+        "Sea Bass Fillet",
+        "Fresh Arugula",
+        "Cherry Tomatoes",
+        "Lemon",
+        "Olive Oil",
+        "Oregano"
+      ]
+    },
+    {
+      "id": "main_fit_ali_nazik",
+      "titleTr": "Patlıcan Söğürmeli Fit Ali Nazik",
+      "titleEn": "Fit Roasted Eggplant Ali Nazik with Lean Beef",
+      "imagePath": "recipes/main_fit_ali_nazik.webp",
+      "ingredientsEn": [
+        "Eggplant",
+        "Lean Ground Beef",
+        "Greek Yogurt",
+        "Garlic",
+        "Red Bell Pepper",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "main_turkey_meatball_pasta",
+      "titleTr": "Hindi Köfteli Domates Soslu Kepekli Makarna",
+      "titleEn": "Turkey Meatballs & Tomato Sauce Whole-Wheat Pasta",
+      "imagePath": "recipes/main_turkey_meatball_pasta.webp",
+      "ingredientsEn": [
+        "Ground Turkey",
+        "Whole-Wheat Pasta",
+        "Crushed Tomatoes",
+        "Garlic",
+        "Olive Oil",
+        "Basil & Oregano"
+      ]
+    },
+    {
+      "id": "main_olive_oil_peas_carrot",
+      "titleTr": "Zeytinyağlı Havuçlu & Patatesli Taze Bezelye",
+      "titleEn": "Turkish Olive Oil Green Peas with Carrots & Potatoes",
+      "imagePath": "recipes/main_olive_oil_peas_carrot.webp",
+      "ingredientsEn": [
+        "Green Peas",
+        "Carrot",
+        "Potato",
+        "Onion",
+        "Fresh Dill",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "main_shrimp_avocado_quinoa",
+      "titleTr": "Sarımsaklı Karidesli Avokado Kinoa Kasesi",
+      "titleEn": "Garlic Shrimp, Avocado & Quinoa Power Bowl",
+      "imagePath": "recipes/main_shrimp_avocado_quinoa.webp",
+      "ingredientsEn": [
+        "Peeled Shrimp",
+        "Quinoa",
+        "Avocado",
+        "Garlic",
+        "Lemon",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "main_baked_lentil_patties_yogurt",
+      "titleTr": "Fırında Çıtır Kırmızı Mercimek Köftesi & Yoğurt",
+      "titleEn": "Baked Crispy Red Lentil Patties & Yogurt Dip",
+      "imagePath": "recipes/main_baked_lentil_patties_yogurt.webp",
+      "ingredientsEn": [
+        "Red Lentils",
+        "Onion",
+        "Fresh Parsley",
+        "Greek Yogurt",
+        "Olive Oil",
+        "Cumin & Chili Flakes"
+      ]
+    },
+    {
+      "id": "main_chicken_fajita_wrap",
+      "titleTr": "Tavuk Fajita Tam Buğday Dürüm",
+      "titleEn": "Sizzling Chicken Fajita Whole-Wheat Wrap",
+      "imagePath": "recipes/main_chicken_fajita_wrap.webp",
+      "ingredientsEn": [
+        "Chicken Breast",
+        "Whole-Wheat Tortilla",
+        "Red Bell Pepper",
+        "Onion",
+        "Olive Oil",
+        "Fajita Spice / Cumin"
+      ]
+    },
+    {
+      "id": "main_mushroom_spinach_tofu",
+      "titleTr": "Mantarlı & Ispanaklı Sote Tofu Kasesi",
+      "titleEn": "Garlic Mushroom & Spinach Tofu Rice Bowl",
+      "imagePath": "recipes/main_mushroom_spinach_tofu.webp",
+      "ingredientsEn": [
+        "Firm Tofu",
+        "Mushrooms",
+        "Fresh Spinach",
+        "Basmati Rice",
+        "Low-Sodium Soy Sauce"
+      ]
+    },
+    {
+      "id": "main_pressure_white_beans_bulgur",
+      "titleTr": "Düdüklüde Fit Kuru Fasulye & Bulgur",
+      "titleEn": "Pressure-Cooked White Beans & Bulgur Pilaf",
+      "imagePath": "recipes/main_pressure_white_beans_bulgur.webp",
+      "ingredientsEn": [
+        "White Beans",
+        "Coarse Bulgur",
+        "Onion",
+        "Tomato Paste",
+        "Olive Oil"
+      ]
+    },
+    {
+      "id": "snk_almond_cinnamon_apple",
+      "titleTr": "Çiğ Badem & Tarçınlı Yeşil Elma Dilimleri",
+      "titleEn": "Raw Almonds & Cinnamon Green Apple Slices",
+      "imagePath": "recipes/snk_almond_cinnamon_apple.webp",
+      "ingredientsEn": [
+        "Green Apple",
+        "Raw Almonds",
+        "Cinnamon"
+      ]
+    },
+    {
+      "id": "snk_turkey_cucumber_rollups",
+      "titleTr": "Hindi Füme & Peynirli Salatalık Ruloları",
+      "titleEn": "Smoked Turkey & Cream Cheese Cucumber Roll-Ups",
+      "imagePath": "recipes/snk_turkey_cucumber_rollups.webp",
+      "ingredientsEn": [
+        "Smoked Turkey Slices",
+        "Light Cream Cheese",
+        "Cucumber"
+      ]
+    },
+    {
+      "id": "snk_pb_oat_energy_bites",
+      "titleTr": "Fıstık Ezmeli & Yulaflı Enerji Topları",
+      "titleEn": "No-Bake Peanut Butter Oat Energy Bites",
+      "imagePath": "recipes/snk_pb_oat_energy_bites.webp",
+      "ingredientsEn": [
+        "Rolled Oats",
+        "Peanut Butter",
+        "Honey",
+        "Chia Seeds"
+      ]
+    },
+    {
+      "id": "snk_tuna_cucumber_canapes",
+      "titleTr": "Ton Balıklı & Limonlu Salatalık Kanepeleri",
+      "titleEn": "Lemon Tuna & Yogurt Cucumber Bites",
+      "imagePath": "recipes/snk_tuna_cucumber_canapes.webp",
+      "ingredientsEn": [
+        "Drained Tuna",
+        "Thick Cucumber",
+        "Lemon",
+        "Fresh Dill"
+      ]
+    },
+    {
+      "id": "snk_strawberry_kefir_chia",
+      "titleTr": "Çilekli & Chia Tohumlu Kefir Bardağı",
+      "titleEn": "Strawberry & Chia Probiotic Kefir Glass",
+      "imagePath": "recipes/snk_strawberry_kefir_chia.webp",
+      "ingredientsEn": [
+        "Plain Kefir",
+        "Strawberries",
+        "Chia Seeds"
+      ]
+    },
+    {
+      "id": "snk_airfryer_zucchini_chips",
+      "titleTr": "Airfryer Çıtır Kabak Cipsi & Yoğurt Dip",
+      "titleEn": "Airfryer Crispy Zucchini Chips & Yogurt Dip",
+      "imagePath": "recipes/snk_airfryer_zucchini_chips.webp",
+      "ingredientsEn": [
+        "Zucchini",
+        "Greek Yogurt",
+        "Olive Oil",
+        "Oregano & Garlic Powder"
+      ]
+    },
+    {
+      "id": "snk_avocado_tomato_toast",
+      "titleTr": "Avokadolu & Domatesli Çıtır Tost Dilimi",
+      "titleEn": "Avocado & Tomato Crisp Whole-Wheat Toast",
+      "imagePath": "recipes/snk_avocado_tomato_toast.webp",
+      "ingredientsEn": [
+        "Whole-Wheat Bread",
+        "Avocado",
+        "Cherry Tomatoes",
+        "Lemon"
+      ]
+    },
+    {
+      "id": "snk_microwave_protein_mug_cake",
+      "titleTr": "Mikrodalgada 2 Dk Kakaolu Protein Kek",
+      "titleEn": "2-Min Microwave Cocoa Protein Mug Cake",
+      "imagePath": "recipes/snk_microwave_protein_mug_cake.webp",
+      "ingredientsEn": [
+        "Egg",
+        "Chocolate Protein Powder",
+        "Oat Flour",
+        "Cocoa Powder",
+        "Milk"
+      ]
+    },
+    {
+      "id": "snk_walnut_honey_cottage",
+      "titleTr": "Cevizli & Ballı Lor Peyniri Kasesi",
+      "titleEn": "Walnut & Honey Cottage Cheese Cup",
+      "imagePath": "recipes/snk_walnut_honey_cottage.webp",
+      "ingredientsEn": [
+        "Cottage Cheese",
+        "Walnuts",
+        "Honey",
+        "Cinnamon"
+      ]
+    },
+    {
+      "id": "snk_hummus_olive_mini_wraps",
+      "titleTr": "Humuslu & Zeytinli Mini Lavaş Dilimleri",
+      "titleEn": "Hummus & Olive Pinwheel Wrap Bites",
+      "imagePath": "recipes/snk_hummus_olive_mini_wraps.webp",
+      "ingredientsEn": [
+        "Whole-Wheat Wrap",
+        "Hummus",
+        "Sliced Olives",
+        "Parsley"
+      ]
+    },
+    {
+      "id": "snk_berry_yogurt_smoothie",
+      "titleTr": "Orman Meyveli & Yoğurtlu Hızlı Smoothie",
+      "titleEn": "Berry & Greek Yogurt Refresh Smoothie",
+      "imagePath": "recipes/snk_berry_yogurt_smoothie.webp",
+      "ingredientsEn": [
+        "Greek Yogurt",
+        "Mixed Berries",
+        "Cold Milk"
+      ]
+    },
+    {
+      "id": "snk_spiced_eggs_cherry_tomato",
+      "titleTr": "Baharatlı Haşlanmış Yumurta & Kiraz Domates",
+      "titleEn": "Spiced Boiled Eggs & Cherry Tomatoes",
+      "imagePath": "recipes/snk_spiced_eggs_cherry_tomato.webp",
+      "ingredientsEn": [
+        "Eggs",
+        "Cherry Tomatoes",
+        "Paprika & Oregano"
+      ]
     }
   ]
 }

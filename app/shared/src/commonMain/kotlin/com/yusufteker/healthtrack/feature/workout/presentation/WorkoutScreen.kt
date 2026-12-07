@@ -69,6 +69,9 @@ import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.rememberDeviceHealthBridge
 import com.yusufteker.healthtrack.core.utils.rememberSpeechToTextLauncher
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
+import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutAutocompleteDropdown
+import com.yusufteker.healthtrack.feature.workout.presentation.components.applyWorkoutAutocompleteSelection
+import com.yusufteker.healthtrack.feature.workout.presentation.components.buildWorkoutAutocompleteSuggestions
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
@@ -504,6 +507,28 @@ fun WorkoutScreen(
                     }),
                     minLines = 1,
                     maxLines = 3
+                )
+
+                // Instant Past-Workout & Preset Autocomplete Dropdown
+                val workoutAutocompleteSuggestions = remember(rawTextInput, state.allWorkouts, lang) {
+                    buildWorkoutAutocompleteSuggestions(
+                        query = rawTextInput,
+                        allWorkouts = state.allWorkouts,
+                        language = lang
+                    )
+                }
+                WorkoutAutocompleteDropdown(
+                    suggestions = workoutAutocompleteSuggestions,
+                    language = lang,
+                    onSelect = { candidate ->
+                        val updated = applyWorkoutAutocompleteSelection(
+                            currentQuery = rawTextInput,
+                            selectedActivityName = candidate.activityName,
+                            language = lang
+                        )
+                        rawTextInput = updated
+                        onIntent(WorkoutIntent.OnRawTextChanged(updated))
+                    }
                 )
 
                 // Quick Logging Chips (Most recent workouts first, filled up to 4 with smart defaults)
@@ -1115,171 +1140,118 @@ private fun WorkoutStrainHeroCard(
                     }
                 }
 
-                // Right Column: Active Time · Net Calories · Efor Skoru
+                // Right Column: Unified Active Time · Efor Skoru tiles
+                val durationProgress = if (state.targetDurationMinutes > 0) {
+                    (state.totalDurationMinutes.toFloat() / state.targetDurationMinutes).coerceIn(0f, 1f)
+                } else 0f
+                val strainColor = strainAccentColor(strainScore)
+
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val trackBg = if (isDark) Color.White.copy(alpha = 0.08f) else HealthColors.SurfaceVariantLight
-                    val durationProgress = if (state.targetDurationMinutes > 0) {
-                        (state.totalDurationMinutes.toFloat() / state.targetDurationMinutes).coerceIn(0f, 1f)
-                    } else 0f
-                    val animatedDurationProgress by animateFloatAsState(
-                        targetValue = durationProgress,
-                        animationSpec = tween(durationMillis = 600)
+                    WorkoutTelemetryMetricTile(
+                        label = str("Aktif Süre", "Active Time"),
+                        valueText = str(
+                            "${state.totalDurationMinutes}/${state.targetDurationMinutes} dk",
+                            "${state.totalDurationMinutes}/${state.targetDurationMinutes}m"
+                        ),
+                        progress = durationProgress,
+                        accentColor = HealthColors.Primary,
+                        isDark = isDark
                     )
 
-                    // 1. Active Time with Progress Bar
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(HealthColors.Primary)
-                                )
-                                Text(
-                                    text = str("Aktif Süre", "Active Time"),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Text(
-                                text = str("${state.totalDurationMinutes}/${state.targetDurationMinutes} dk", "${state.totalDurationMinutes}/${state.targetDurationMinutes}m"),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(trackBg)
-                        ) {
-                            if (animatedDurationProgress > 0f) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(animatedDurationProgress)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(HealthColors.Primary)
-                                )
-                            }
-                        }
-                    }
-
-                    // 2. Net Calories (Intake - Burned)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) Color.White.copy(alpha = 0.04f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                            .padding(horizontal = 9.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = str("Net Kalori", "Net Calories"),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = str("alınan − yakılan", "intake − burned"),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text(
-                            text = "${state.netCalories} kcal",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                            fontWeight = FontWeight.Black,
-                            color = if (state.netCalories <= 0) HealthColors.Primary else MaterialTheme.colorScheme.tertiary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    // 3. Tappable Efor Skoru (Strain 0-100)
-                    val strainColor = strainAccentColor(strainScore)
-                    val animatedStrainProgress by animateFloatAsState(
-                        targetValue = (strainScore / 100f).coerceIn(0f, 1f),
-                        animationSpec = tween(durationMillis = 600)
+                    WorkoutTelemetryMetricTile(
+                        label = str("Efor Skoru", "Strain Score"),
+                        valueText = "$strainScore/100 ›",
+                        progress = (strainScore / 100f).coerceIn(0f, 1f),
+                        accentColor = strainColor,
+                        isDark = isDark,
+                        onClick = onStrainClick
                     )
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) Color.White.copy(alpha = 0.04f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                            .clickable { onStrainClick() }
-                            .bounceClick()
-                            .padding(horizontal = 9.dp, vertical = 7.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(strainColor)
-                                )
-                                Text(
-                                    text = str("Efor Skoru", "Strain Score"),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Text(
-                                text = "$strainScore/100 ›",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                fontWeight = FontWeight.Black,
-                                color = strainColor,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(trackBg)
-                        ) {
-                            if (animatedStrainProgress > 0f) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(animatedStrainProgress)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(strainColor)
-                                )
-                            }
-                        }
-                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkoutTelemetryMetricTile(
+    label: String,
+    valueText: String,
+    progress: Float,
+    accentColor: Color,
+    isDark: Boolean,
+    onClick: (() -> Unit)? = null
+) {
+    val trackBg = if (isDark) Color.White.copy(alpha = 0.08f) else HealthColors.SurfaceVariantLight
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 600)
+    )
+
+    val tileModifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(8.dp))
+        .let { base ->
+            if (onClick != null) base.clickable(onClick = onClick).bounceClick() else base
+        }
+        .padding(vertical = 3.dp)
+
+    Column(
+        modifier = tileModifier,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                fontWeight = FontWeight.Bold,
+                color = accentColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(trackBg)
+        ) {
+            if (animatedProgress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(accentColor)
+                )
             }
         }
     }
