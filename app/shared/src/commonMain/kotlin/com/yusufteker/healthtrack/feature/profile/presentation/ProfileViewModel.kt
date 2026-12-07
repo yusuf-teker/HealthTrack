@@ -172,10 +172,15 @@ class ProfileViewModel(
         goalObservationJob?.cancel()
         goalObservationJob = viewModelScope.launch {
             database.observeNutritionGoal(userId).collect { goal ->
-                val resolvedFitnessGoal = if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
+                val resolvedFitnessGoal = if (goal.updatedAt > 0L && goal.fitnessGoal.isNotBlank()) {
+                    goal.parsedFitnessGoal
+                } else if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
                     goal.parsedFitnessGoal
                 } else {
                     tokenStorage.getUserFitnessGoal()
+                }
+                if (tokenStorage.getUserFitnessGoal() != resolvedFitnessGoal) {
+                    tokenStorage.setUserFitnessGoal(resolvedFitnessGoal)
                 }
                 _state.update {
                     it.copy(
@@ -318,16 +323,34 @@ class ProfileViewModel(
             }
             is ProfileIntent.OnFitnessGoalChanged -> {
                 if (intent.goal == _state.value.fitnessGoal) return
+                val s = _state.value
+                val macros = calculateMacroTargets(s.weightKg, s.heightCm, s.age, s.gender, intent.goal)
                 tokenStorage.setUserFitnessGoal(intent.goal)
-                _state.update { it.copy(fitnessGoal = intent.goal) }
+                _state.update { current ->
+                    current.copy(
+                        fitnessGoal = intent.goal,
+                        nutritionGoal = current.nutritionGoal.copy(
+                            calories = macros.calories,
+                            proteinG = macros.proteinG,
+                            carbsG = macros.carbsG,
+                            fatG = macros.fatG,
+                            fitnessGoal = intent.goal.id
+                        )
+                    )
+                }
                 scheduleAutoSave(debounceMs = 0L)
             }
             is ProfileIntent.OnSaveNutritionGoal -> {
+                autoSaveJob?.cancel()
                 viewModelScope.launch {
                     val userId = tokenStorage.getUserId()
+                    val s = _state.value
                     val updated = intent.goal.copy(
                         userId = userId,
                         fitnessGoal = intent.fitnessGoal.id,
+                        heightCm = intent.goal.heightCm ?: s.heightCm.takeIf { it > 0.0 },
+                        age = intent.goal.age ?: s.age.takeIf { it > 0 },
+                        gender = intent.goal.gender ?: s.gender.takeIf { it.isNotBlank() },
                         updatedAt = currentTimeMillis(),
                         syncStatus = SyncStatus.PENDING
                     )

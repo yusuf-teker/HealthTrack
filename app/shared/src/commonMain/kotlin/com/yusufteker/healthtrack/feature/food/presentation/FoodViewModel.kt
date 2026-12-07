@@ -399,15 +399,23 @@ class FoodViewModel(
             is FoodIntent.OnQuickRepeatFoodItem -> quickRepeatFoodItem(intent.item)
             is FoodIntent.OnRepeatYesterdayAllMeals -> repeatYesterdayAllMeals()
             is FoodIntent.OnOpenEditGoalsDialog -> {
-                val currentFitnessGoal = if (_state.value.nutritionGoal.fitnessGoal.isNotBlank() && _state.value.nutritionGoal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
-                    _state.value.nutritionGoal.parsedFitnessGoal
+                val goal = _state.value.nutritionGoal
+                val currentFitnessGoal = if (goal.updatedAt > 0L && goal.fitnessGoal.isNotBlank()) {
+                    goal.parsedFitnessGoal
+                } else if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
+                    goal.parsedFitnessGoal
                 } else {
                     tokenStorage.getUserFitnessGoal()
                 }
                 _state.update {
                     it.copy(
                         isEditGoalsDialogOpen = true,
-                        fitnessGoal = currentFitnessGoal
+                        fitnessGoal = currentFitnessGoal,
+                        nutritionGoal = goal.copy(
+                            heightCm = goal.heightCm ?: tokenStorage.getUserHeight().takeIf { h -> h > 0.0 },
+                            age = goal.age ?: tokenStorage.getUserAge().takeIf { a -> a > 0 },
+                            gender = goal.gender ?: tokenStorage.getUserGender().takeIf { g -> g.isNotBlank() }
+                        )
                     )
                 }
             }
@@ -1023,13 +1031,18 @@ class FoodViewModel(
         goalObservationJob?.cancel()
         goalObservationJob = viewModelScope.launch {
             database.observeNutritionGoal(userId).collect { goal ->
+                val fitnessGoal = if (goal.updatedAt > 0L && goal.fitnessGoal.isNotBlank()) {
+                    goal.parsedFitnessGoal
+                } else if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
+                    goal.parsedFitnessGoal
+                } else {
+                    tokenStorage.getUserFitnessGoal()
+                }
+                if (tokenStorage.getUserFitnessGoal() != fitnessGoal) {
+                    tokenStorage.setUserFitnessGoal(fitnessGoal)
+                }
                 _state.update { current ->
                     val dayWeightInfo = resolveDayWeightAndProtein(current.selectedDate)
-                    val fitnessGoal = if (goal.fitnessGoal.isNotBlank() && goal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
-                        goal.parsedFitnessGoal
-                    } else {
-                        tokenStorage.getUserFitnessGoal()
-                    }
                     recomputeBioTelemetry(
                         current.copy(
                             nutritionGoal = goal,
@@ -1825,6 +1838,9 @@ class FoodViewModel(
             val updated = goal.copy(
                 userId = userId,
                 fitnessGoal = fitnessGoal.id,
+                heightCm = goal.heightCm ?: tokenStorage.getUserHeight().takeIf { it > 0.0 },
+                age = goal.age ?: tokenStorage.getUserAge().takeIf { it > 0 },
+                gender = goal.gender ?: tokenStorage.getUserGender().takeIf { it.isNotBlank() },
                 updatedAt = now,
                 syncStatus = SyncStatus.PENDING
             )

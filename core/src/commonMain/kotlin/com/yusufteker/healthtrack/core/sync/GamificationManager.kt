@@ -6,6 +6,8 @@ import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class GamificationManager(
     private val database: HealthDatabase,
@@ -33,6 +35,9 @@ class GamificationManager(
     private var hasSessionBaseline: Boolean = false
     private var lastTodaySnapshot: TodayActivitySnapshot = TodayActivitySnapshot()
     private var lastActiveWorkoutIds: Set<String> = emptySet()
+    private var lastGoalSignature: String? = null
+    private var lastActivityFingerprint: String? = null
+    private val evalMutex = Mutex()
 
     private data class TodayActivitySnapshot(
         val foodsCount: Int = 0,
@@ -123,7 +128,7 @@ class GamificationManager(
         )
     }
 
-    private fun applyQuietDelta(pre: QuietDbSnapshot, post: QuietDbSnapshot) {
+    private suspend fun applyQuietDelta(pre: QuietDbSnapshot, post: QuietDbSnapshot) = evalMutex.withLock {
         val userId = post.userId
         val seenBadgesKey = "ht_gamify_badges_$userId"
         val seenLevelKey = "ht_gamify_level_$userId"
@@ -252,6 +257,18 @@ class GamificationManager(
             val calTarget = goal.calories.coerceAtLeast(1000)
             val waterTarget = (todayWaterEntry?.targetMl ?: 2500).coerceAtLeast(1500)
             val workoutTarget = 300
+            val goalSignature = "${goal.fitnessGoal}|${goal.calories}|${goal.proteinG}|${goal.fiberG}"
+            val activityFingerprint = buildString {
+                append(foods.count { !it.isDeleted }).append(':')
+                append(foods.filter { !it.isDeleted }.sumOf { it.totalCalories }).append(':')
+                append(nonStepWorkouts.size).append(':')
+                append(nonStepWorkouts.sumOf { it.caloriesBurned }).append(':')
+                append(weights.count { !it.isDeleted }).append(':')
+                append(waters.size).append(':')
+                append(waters.sumOf { it.amountMl }).append(':')
+                append(hasConnectedDevice).append(':')
+                append(friendsCount)
+            }
 
             evaluateCelebrationsAndMotivation(
                 userId = userId,
@@ -261,7 +278,9 @@ class GamificationManager(
                 todaySnapshot = todaySnapshot,
                 calTarget = calTarget,
                 waterTarget = waterTarget,
-                workoutTarget = workoutTarget
+                workoutTarget = workoutTarget,
+                goalSignature = goalSignature,
+                activityFingerprint = activityFingerprint
             )
             summary
         }.distinctUntilChanged()
@@ -320,7 +339,7 @@ class GamificationManager(
         _currentMotivationalToast.value = event
     }
 
-    private fun evaluateCelebrationsAndMotivation(
+    private suspend fun evaluateCelebrationsAndMotivation(
         userId: Int,
         todayIso: String,
         summary: GamificationSummary,
@@ -328,8 +347,10 @@ class GamificationManager(
         todaySnapshot: TodayActivitySnapshot,
         calTarget: Int,
         waterTarget: Int,
-        workoutTarget: Int
-    ) {
+        workoutTarget: Int,
+        goalSignature: String,
+        activityFingerprint: String
+    ) = evalMutex.withLock {
         val initKey = "ht_gamify_init_$userId"
         val rulesV2Key = "ht_gamify_rules_v2_$userId"
         val rulesV3Key = "ht_gamify_rules_v3_tiered_$userId"
@@ -352,6 +373,8 @@ class GamificationManager(
             lastObservedUserId = userId
             lastDailyDateIso = todayIso
             hasSessionBaseline = false
+            lastGoalSignature = null
+            lastActivityFingerprint = null
             wasAllDailyDoneToday = settings.getBoolean(seenDailyDoneKey, allDailyDone)
             wasWorkoutGoalDoneToday = settings.getBoolean(seenWorkoutGoalKey, isWorkoutGoalDoneNow)
             wasWaterGoalDoneToday = settings.getBoolean(seenWaterGoalKey, isWaterGoalDoneNow)
@@ -377,12 +400,19 @@ class GamificationManager(
             wasWaterGoalDoneToday = isWaterGoalDoneNow
             lastTodaySnapshot = todaySnapshot
             lastActiveWorkoutIds = currentWorkoutIds
+            lastGoalSignature = goalSignature
+            lastActivityFingerprint = activityFingerprint
             hasSessionBaseline = true
-            return
+            return@withLock
         }
 
-        if (!hasSessionBaseline || isQuietWindowActive) {
-            // Update seen baseline silently during initial emission or background sync
+        val isGoalOnlyChange = hasSessionBaseline &&
+            lastGoalSignature != null &&
+            goalSignature != lastGoalSignature &&
+            activityFingerprint == lastActivityFingerprint
+
+        if (!hasSessionBaseline || isQuietWindowActive || isGoalOnlyChange) {
+            // Update seen baseline silently during initial emission, background sync, or goal/target switch
             val mergedBadges = settings.getString(seenBadgesKey, "")
                 .split(",")
                 .filter { it.isNotBlank() }
@@ -405,8 +435,10 @@ class GamificationManager(
             }
             lastTodaySnapshot = todaySnapshot
             lastActiveWorkoutIds = currentWorkoutIds
+            lastGoalSignature = goalSignature
+            lastActivityFingerprint = activityFingerprint
             hasSessionBaseline = true
-            return
+            return@withLock
         }
 
         // --- Active user action path (outside quiet background sync) ---
@@ -414,6 +446,8 @@ class GamificationManager(
         val prevWorkoutIds = lastActiveWorkoutIds
         lastTodaySnapshot = todaySnapshot
         lastActiveWorkoutIds = currentWorkoutIds
+        lastGoalSignature = goalSignature
+        lastActivityFingerprint = activityFingerprint
 
         val addedWorkouts = nonStepWorkouts.filter { it.id !in prevWorkoutIds }
 

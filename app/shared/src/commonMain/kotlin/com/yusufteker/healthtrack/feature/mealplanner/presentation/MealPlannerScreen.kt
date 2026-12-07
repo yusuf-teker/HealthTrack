@@ -119,35 +119,16 @@ fun MealPlannerScreen(
                     actions = {
                         when (state.mode) {
                             MealPlannerMode.WEEKLY_PLAN -> {
-                                val favCount = state.favoriteRecipeIds.size
+                                val hasFavorites = state.favoriteRecipeIds.isNotEmpty()
                                 IconButton(
                                     onClick = { onIntent(MealPlannerIntent.OnOpenFavorites) },
                                     modifier = Modifier.bounceClick()
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (favCount > 0) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                            contentDescription = str("Favori Yemekler", "Favorite Meals"),
-                                            tint = if (favCount > 0) Color(0xFFF43F5E) else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (favCount > 0) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .size(15.dp)
-                                                    .clip(CircleShape)
-                                                    .background(HealthColors.Primary),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = if (favCount > 9) "9+" else "$favCount",
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color.White
-                                                )
-                                            }
-                                        }
-                                    }
+                                    Icon(
+                                        imageVector = if (hasFavorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = str("Favori Yemekler", "Favorite Meals"),
+                                        tint = if (hasFavorites) Color(0xFFF43F5E) else MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
                             MealPlannerMode.RECIPE_DETAIL -> {

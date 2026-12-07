@@ -2081,6 +2081,9 @@ fun ProfileScreen(
             currentGoal = state.nutritionGoal,
             currentWeight = state.weightKg,
             fitnessGoal = state.fitnessGoal,
+            heightCm = state.heightCm,
+            age = state.age,
+            gender = state.gender,
             onDismiss = { showEditGoalsDialog = false },
             onSave = { updatedGoal, updatedFitnessGoal ->
                 onIntent(ProfileIntent.OnSaveNutritionGoal(updatedGoal, updatedFitnessGoal))

@@ -49,22 +49,13 @@ fun EditGoalsDialog(
     currentGoal: NutritionGoal,
     currentWeight: Double = 70.0,
     fitnessGoal: FitnessGoal = FitnessGoal.MAINTAIN,
+    heightCm: Double = currentGoal.heightCm ?: 175.0,
+    age: Int = currentGoal.age ?: 26,
+    gender: String = currentGoal.gender ?: "MALE",
     onDismiss: () -> Unit,
     onSave: (goal: NutritionGoal, fitnessGoal: FitnessGoal) -> Unit
 ) {
-    val effectiveFitnessGoal = remember(fitnessGoal, currentGoal.fitnessGoal, currentGoal.calories) {
-        if (fitnessGoal != FitnessGoal.MAINTAIN) {
-            fitnessGoal
-        } else if (currentGoal.fitnessGoal.isNotBlank() && currentGoal.fitnessGoal != FitnessGoal.MAINTAIN.id) {
-            currentGoal.parsedFitnessGoal
-        } else if (currentGoal.calories in 1700..1850) {
-            FitnessGoal.LOSE_WEIGHT
-        } else if (currentGoal.calories in 2350..2600) {
-            FitnessGoal.BUILD_MUSCLE
-        } else {
-            FitnessGoal.MAINTAIN
-        }
-    }
+    val effectiveFitnessGoal = fitnessGoal
     var selectedFitnessGoal by remember(effectiveFitnessGoal) { mutableStateOf(effectiveFitnessGoal) }
     val initialProtein = if (currentGoal.proteinG == 80.0) {
         (currentWeight * effectiveFitnessGoal.proteinMultiplier).toInt().toString()
@@ -90,9 +81,9 @@ fun EditGoalsDialog(
     val applyPreset: (FitnessGoal) -> Unit = { goal ->
         val macros = calculateMacroTargets(
             weightKg = currentWeight,
-            heightCm = currentGoal.heightCm ?: 175.0,
-            age = currentGoal.age ?: 26,
-            gender = currentGoal.gender ?: "MALE",
+            heightCm = heightCm,
+            age = age,
+            gender = gender,
             goal = goal
         )
         caloriesText = macros.calories.toString()
@@ -550,7 +541,10 @@ fun EditGoalsDialog(
                                 ironMg = ironText.toLocaleDoubleOrNull() ?: currentGoal.ironMg,
                                 calciumMg = calciumText.toLocaleDoubleOrNull() ?: currentGoal.calciumMg,
                                 magnesiumMg = magnesiumText.toLocaleDoubleOrNull() ?: currentGoal.magnesiumMg,
-                                fitnessGoal = selectedFitnessGoal.id
+                                fitnessGoal = selectedFitnessGoal.id,
+                                heightCm = heightCm.takeIf { it > 0.0 } ?: currentGoal.heightCm,
+                                age = age.takeIf { it > 0 } ?: currentGoal.age,
+                                gender = gender.takeIf { it.isNotBlank() } ?: currentGoal.gender
                             )
                             onSave(updated, selectedFitnessGoal)
                         },

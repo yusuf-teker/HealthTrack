@@ -939,5 +939,81 @@ class GamificationEngineTest {
             loudJob.cancel()
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun gamificationManager_switchingFitnessGoal_neverTriggersProteinBadgePopup() = runTest {
+        val settings = MapSettings()
+        val database = HealthDatabase(settings)
+        val today = getTodayIso()
+        val uid = 42
+
+        // 7 historical days with 95g protein each (>= 80g MAINTAIN target, < 112g BUILD_MUSCLE target)
+        database.upsertWeight(
+            WeightEntry(id = "w_$uid", userId = uid, date = today, weightKg = 80.0, targetWeightKg = 78.0)
+        )
+        for (i in 1..7) {
+            val date = shiftDateIso(today, -i)
+            database.upsertFood(
+                FoodLog(
+                    id = "f_$i",
+                    userId = uid,
+                    date = date,
+                    rawText = "Tavuk $i",
+                    totalCalories = 2100,
+                    items = listOf(
+                        FoodItem(id = "item_$i", name = "Tavuk", formattedPortion = "300g", calories = 2100, proteinG = 95.0)
+                    )
+                )
+            )
+        }
+        database.upsertNutritionGoal(
+            NutritionGoal(
+                id = "goal_$uid",
+                userId = uid,
+                calories = 2750,
+                proteinG = 112.0,
+                fitnessGoal = FitnessGoal.BUILD_MUSCLE.id,
+                updatedAt = 1000L
+            )
+        )
+
+        val manager = GamificationManager(database, settings)
+        // Two concurrent collectors (mirroring App.kt + ProfileViewModel)
+        val job1 = launch(UnconfinedTestDispatcher(testScheduler)) { manager.observeSummary(uid).collect {} }
+        val job2 = launch(UnconfinedTestDispatcher(testScheduler)) { manager.observeSummary(uid).collect {} }
+
+        assertEquals(null, manager.currentCelebration.value)
+
+        // Repeatedly toggle MAINTAIN <-> LOSE_WEIGHT <-> BUILD_MUSCLE without runQuietly
+        for (cycle in 1..3) {
+            database.upsertNutritionGoal(
+                NutritionGoal(
+                    id = "goal_$uid",
+                    userId = uid,
+                    calories = 2450,
+                    proteinG = 80.0,
+                    fitnessGoal = FitnessGoal.MAINTAIN.id,
+                    updatedAt = 2000L + cycle * 10
+                )
+            )
+            assertEquals(null, manager.currentCelebration.value, "MAINTAIN switch #$cycle should not pop badge")
+
+            database.upsertNutritionGoal(
+                NutritionGoal(
+                    id = "goal_$uid",
+                    userId = uid,
+                    calories = 2050,
+                    proteinG = 96.0,
+                    fitnessGoal = FitnessGoal.LOSE_WEIGHT.id,
+                    updatedAt = 2005L + cycle * 10
+                )
+            )
+            assertEquals(null, manager.currentCelebration.value, "LOSE_WEIGHT switch #$cycle should not pop badge")
+        }
+
+        job1.cancel()
+        job2.cancel()
+    }
 }
 
