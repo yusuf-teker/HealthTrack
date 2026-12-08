@@ -273,10 +273,12 @@ class ProfileViewModel(
             database.observeWeights(userId).collect { entries ->
                 val sorted = entries.sortedBy { it.date }
                 val latest = sorted.lastOrNull()
+                val latestBodyFat = sorted.lastOrNull { it.bodyFatPercent != null }?.bodyFatPercent
                 if (latest != null) {
                     _state.update { current ->
                         current.copy(
                             weightKg = if (!hasUserModifiedWeight) latest.weightKg else current.weightKg,
+                            latestBodyFatPercent = latestBodyFat,
                             latestWeightDate = latest.date,
                             targetWeightKg = latest.targetWeightKg ?: current.targetWeightKg
                         )
@@ -331,7 +333,7 @@ class ProfileViewModel(
             is ProfileIntent.OnFitnessGoalChanged -> {
                 if (intent.goal == _state.value.fitnessGoal) return
                 val s = _state.value
-                val macros = calculateMacroTargets(s.weightKg, s.heightCm, s.age, s.gender, intent.goal)
+                val macros = calculateMacroTargets(s.weightKg, s.heightCm, s.age, s.gender, intent.goal, bodyFatPercent = s.latestBodyFatPercent)
                 profilePrefs.setFitnessGoal(intent.goal)
                 _state.update { current ->
                     current.copy(
@@ -1054,7 +1056,7 @@ class ProfileViewModel(
             settings.putString("theme_accent", s.themeAccent.id)
 
             // Update Nutrition Goal with recalculated calories + macros (goal, weight, height, age, gender)
-            val macros = calculateMacroTargets(s.weightKg, s.heightCm, s.age, s.gender, s.fitnessGoal)
+            val macros = calculateMacroTargets(s.weightKg, s.heightCm, s.age, s.gender, s.fitnessGoal, bodyFatPercent = s.latestBodyFatPercent)
             val currentGoal = database.observeNutritionGoal(userId).firstOrNull() ?: NutritionGoal(id = "goal_$userId", userId = userId)
             val updatedGoal =
                 currentGoal.copy(

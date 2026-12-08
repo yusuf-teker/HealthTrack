@@ -8,6 +8,7 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.ExerciseWeightMode
 import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
@@ -88,10 +89,12 @@ class WorkoutPlannerViewModel(
 
             val savedPrefs = database.getWorkoutPlannerPreferencesSync(userId)
             val existingProgram = database.getActiveWorkoutProgramSync(userId)
+            val savedPrograms = database.getSavedWorkoutProgramsSync(userId)
             val todayIso = getTodayIso()
             val todayDayIndex = runCatching { LocalDate.parse(todayIso).dayOfWeek.ordinal }.getOrDefault(0)
 
             val resolvedGoal = goal?.parsedFitnessGoal ?: existingProgram?.goal ?: FitnessGoal.BUILD_MUSCLE
+            val resolvedDaysPerWeek = existingProgram?.daysPerWeek ?: savedPrefs?.defaultDaysPerWeek ?: 4
             val mergedFavorites = buildSet {
                 savedPrefs?.favoriteEquipment?.let(::addAll)
                 existingProgram?.inventory?.favoriteEquipment?.let(::addAll)
@@ -100,9 +103,16 @@ class WorkoutPlannerViewModel(
                 savedPrefs?.equipmentWeightsKg?.let(::putAll)
                 existingProgram?.inventory?.equipmentWeightsKg?.let(::putAll)
             }
-            val resolvedInventory = (existingProgram?.inventory ?: savedPrefs?.inventory ?: _state.value.inventory).copy(
+            val baseInventory = existingProgram?.inventory ?: savedPrefs?.inventory ?: _state.value.inventory
+            val resolvedRestDays = if (baseInventory.restDayIndices.isEmpty() && resolvedDaysPerWeek < 7) {
+                (0..6).toSet() - WorkoutProgramGenerator.trainingDayIndicesForCount(resolvedDaysPerWeek)
+            } else {
+                baseInventory.restDayIndices
+            }
+            val resolvedInventory = baseInventory.copy(
                 favoriteEquipment = mergedFavorites,
-                equipmentWeightsKg = mergedEquipWeights
+                equipmentWeightsKg = mergedEquipWeights,
+                restDayIndices = resolvedRestDays
             )
             val mergedLastWeights = buildMap {
                 savedPrefs?.exerciseLastWeightsKg?.let(::putAll)
@@ -120,10 +130,11 @@ class WorkoutPlannerViewModel(
                     fitnessGoal = resolvedGoal,
                     experienceLevel = existingProgram?.level ?: savedPrefs?.defaultLevel ?: WorkoutExperienceLevel.INTERMEDIATE,
                     duration = existingProgram?.duration ?: savedPrefs?.defaultDuration ?: WorkoutProgramDuration.WEEKLY,
-                    daysPerWeek = existingProgram?.daysPerWeek ?: savedPrefs?.defaultDaysPerWeek ?: 4,
+                    daysPerWeek = resolvedDaysPerWeek,
                     sessionMinutes = existingProgram?.sessionMinutes ?: savedPrefs?.defaultSessionMinutes ?: 45,
                     inventory = resolvedInventory,
                     activeProgram = existingProgram,
+                    savedPrograms = savedPrograms,
                     selectedWeekNumber = existingProgram?.activeWeekNumber ?: 1,
                     selectedDayIndex = todayDayIndex,
                     lastWeightsKg = mergedLastWeights,
@@ -148,7 +159,19 @@ class WorkoutPlannerViewModel(
                     WorkoutWizardStep.MODE_AND_GOAL -> _state.update {
                         it.copy(wizardStep = WorkoutWizardStep.ENVIRONMENT_AND_DAYS)
                     }
-                    WorkoutWizardStep.ENVIRONMENT_AND_DAYS -> _state.update {
+                    WorkoutWizardStep.ENVIRONMENT_AND_DAYS -> _state.update { current ->
+                        val activeDays = (0..6).filterNot { current.inventory.isRestDay(it) }
+                        val nextFocusDay = if (current.wizardFocusedDayIndex in activeDays) {
+                            current.wizardFocusedDayIndex
+                        } else {
+                            activeDays.firstOrNull() ?: 0
+                        }
+                        current.copy(
+                            wizardStep = WorkoutWizardStep.DAY_MUSCLE_FOCUS,
+                            wizardFocusedDayIndex = nextFocusDay
+                        )
+                    }
+                    WorkoutWizardStep.DAY_MUSCLE_FOCUS -> _state.update {
                         it.copy(wizardStep = WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS)
                     }
                     WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS -> generateOrSaveWizard()
@@ -170,7 +193,7 @@ class WorkoutPlannerViewModel(
                 it.copy(preferredSplit = intent.split)
             }
             is WorkoutPlannerIntent.OnDaysPerWeekChanged -> _state.update { current ->
-                val clamped = intent.days.coerceIn(2, 6)
+                val clamped = intent.days.coerceIn(1, 7)
                 val updatedInventory = if (current.inventory.environment == TrainingEnvironment.HYBRID) {
                     val (dayEnvs, restDays) = buildDefaultHybridSchedule(clamped)
                     current.inventory.copy(
@@ -178,7 +201,8 @@ class WorkoutPlannerViewModel(
                         restDayIndices = restDays
                     )
                 } else {
-                    current.inventory
+                    val restDays = (0..6).toSet() - WorkoutProgramGenerator.trainingDayIndicesForCount(clamped)
+                    current.inventory.copy(restDayIndices = restDays)
                 }
                 current.copy(
                     daysPerWeek = clamped,
@@ -191,10 +215,13 @@ class WorkoutPlannerViewModel(
             is WorkoutPlannerIntent.OnProgramNameChanged -> _state.update {
                 it.copy(customProgramName = intent.name)
             }
+            is WorkoutPlannerIntent.OnSmartOnlyFavoritesChanged -> _state.update {
+                it.copy(smartOnlyFavorites = intent.onlyFavorites)
+            }
 
             is WorkoutPlannerIntent.OnEnvironmentSelected -> _state.update { current ->
                 val updatedInventory = if (intent.environment == TrainingEnvironment.HYBRID) {
-                    if (current.inventory.restDayIndices.isEmpty()) {
+                    if (current.inventory.restDayIndices.isEmpty() && current.daysPerWeek < 7) {
                         val (dayEnvs, restDays) = buildDefaultHybridSchedule(current.daysPerWeek)
                         current.inventory.copy(
                             environment = intent.environment,
@@ -205,7 +232,15 @@ class WorkoutPlannerViewModel(
                         current.inventory.copy(environment = intent.environment)
                     }
                 } else {
-                    current.inventory.copy(environment = intent.environment)
+                    val restDays = if (current.inventory.restDayIndices.isEmpty() && current.daysPerWeek < 7) {
+                        (0..6).toSet() - WorkoutProgramGenerator.trainingDayIndicesForCount(current.daysPerWeek)
+                    } else {
+                        current.inventory.restDayIndices
+                    }
+                    current.inventory.copy(
+                        environment = intent.environment,
+                        restDayIndices = restDays
+                    )
                 }
                 val defaultTab = when (intent.environment) {
                     TrainingEnvironment.GYM -> TrainingEnvironment.GYM
@@ -215,6 +250,35 @@ class WorkoutPlannerViewModel(
                     inventory = updatedInventory,
                     activeEquipmentTab = defaultTab,
                     equipmentMuscleFilter = null
+                )
+            }
+            is WorkoutPlannerIntent.OnToggleTrainingDay -> _state.update { current ->
+                val inv = current.inventory
+                val currentRest = inv.restDayIndices.toMutableSet()
+                val idx = intent.dayIndex.coerceIn(0, 6)
+                if (idx in currentRest) {
+                    currentRest.remove(idx)
+                } else {
+                    val activeCount = (0..6).count { it !in currentRest }
+                    if (activeCount > 1) {
+                        currentRest.add(idx)
+                    }
+                }
+                val newActiveDays = (0..6).count { it !in currentRest }.coerceIn(1, 7)
+                val prunedFocus = inv.dayMuscleFocus.filterKeys { it !in currentRest }
+                val activeDays = (0..6).filterNot { it in currentRest }
+                val nextFocusDay = if (current.wizardFocusedDayIndex in activeDays) {
+                    current.wizardFocusedDayIndex
+                } else {
+                    activeDays.firstOrNull() ?: 0
+                }
+                current.copy(
+                    daysPerWeek = newActiveDays,
+                    wizardFocusedDayIndex = nextFocusDay,
+                    inventory = inv.copy(
+                        restDayIndices = currentRest,
+                        dayMuscleFocus = prunedFocus
+                    )
                 )
             }
             is WorkoutPlannerIntent.OnToggleHybridDayEnvironment -> _state.update { current ->
@@ -243,13 +307,45 @@ class WorkoutPlannerViewModel(
                     }
                 }
                 val newActiveDays = (0..6).count { it !in currentRest }.coerceIn(1, 7)
+                val prunedFocus = inv.dayMuscleFocus.filterKeys { it !in currentRest }
+                val activeDays = (0..6).filterNot { it in currentRest }
+                val nextFocusDay = if (current.wizardFocusedDayIndex in activeDays) {
+                    current.wizardFocusedDayIndex
+                } else {
+                    activeDays.firstOrNull() ?: 0
+                }
                 current.copy(
                     daysPerWeek = newActiveDays,
+                    wizardFocusedDayIndex = nextFocusDay,
                     inventory = inv.copy(
                         dayEnvironments = currentMap,
-                        restDayIndices = currentRest
+                        restDayIndices = currentRest,
+                        dayMuscleFocus = prunedFocus
                     )
                 )
+            }
+
+            is WorkoutPlannerIntent.OnSelectWizardFocusDay -> _state.update {
+                it.copy(wizardFocusedDayIndex = intent.dayIndex.coerceIn(0, 6))
+            }
+            is WorkoutPlannerIntent.OnToggleWizardDayMuscle -> toggleWizardDayMuscle(
+                dayIndex = intent.dayIndex,
+                muscle = intent.muscle
+            )
+            is WorkoutPlannerIntent.OnClearWizardDayFocus -> _state.update { current ->
+                current.copy(
+                    inventory = current.inventory.copy(
+                        dayMuscleFocus = current.inventory.dayMuscleFocus - intent.dayIndex
+                    )
+                )
+            }
+            WorkoutPlannerIntent.OnResetAllWizardDayFocus -> _state.update { current ->
+                current.copy(
+                    inventory = current.inventory.copy(dayMuscleFocus = emptyMap())
+                )
+            }
+            is WorkoutPlannerIntent.OnSetEquipmentGridColumns -> _state.update {
+                it.copy(equipmentGridColumns = intent.columns.coerceIn(2, 3))
             }
 
             is WorkoutPlannerIntent.OnSelectEquipmentTab -> _state.update {
@@ -296,6 +392,25 @@ class WorkoutPlannerViewModel(
                     isEditingEquipmentOnly = true
                 )
             }
+            is WorkoutPlannerIntent.OnSetSaveProgramDialogOpen -> _state.update { current ->
+                current.copy(
+                    isSaveProgramDialogOpen = intent.isOpen,
+                    saveProgramNameInput = if (intent.isOpen) {
+                        current.activeProgram?.name.orEmpty()
+                    } else {
+                        current.saveProgramNameInput
+                    }
+                )
+            }
+            is WorkoutPlannerIntent.OnSaveProgramNameInputChanged -> _state.update {
+                it.copy(saveProgramNameInput = intent.name)
+            }
+            WorkoutPlannerIntent.OnConfirmSaveCurrentProgram -> confirmSaveCurrentProgram()
+            is WorkoutPlannerIntent.OnSetSavedProgramsSheetOpen -> _state.update {
+                it.copy(isSavedProgramsSheetOpen = intent.isOpen)
+            }
+            is WorkoutPlannerIntent.OnStartSavedProgramForWeek -> startSavedProgramForWeek(intent.programId)
+            is WorkoutPlannerIntent.OnDeleteSavedProgram -> deleteSavedProgram(intent.programId)
             is WorkoutPlannerIntent.OnSelectWeek -> {
                 _state.update { it.copy(selectedWeekNumber = intent.weekNumber) }
                 val prog = _state.value.activeProgram
@@ -311,6 +426,32 @@ class WorkoutPlannerViewModel(
                 )
             }
             is WorkoutPlannerIntent.OnToggleDayRest -> toggleDayRest(intent.dayIndex)
+            is WorkoutPlannerIntent.OnSetDayFocusSheetOpen -> _state.update { current ->
+                val initialMuscles = if (intent.isOpen) {
+                    current.currentDay?.exercises
+                        ?.mapNotNull { ExerciseCatalog.byId(it.exerciseId)?.primaryMuscle }
+                        ?.toSet()
+                        .orEmpty()
+                } else {
+                    current.selectedDayFocusMuscles
+                }
+                current.copy(
+                    isDayFocusSheetOpen = intent.isOpen,
+                    selectedDayFocusMuscles = initialMuscles
+                )
+            }
+            is WorkoutPlannerIntent.OnToggleDayFocusMuscle -> _state.update { current ->
+                val next = if (intent.muscle in current.selectedDayFocusMuscles) {
+                    current.selectedDayFocusMuscles - intent.muscle
+                } else {
+                    current.selectedDayFocusMuscles + intent.muscle
+                }
+                current.copy(selectedDayFocusMuscles = next)
+            }
+            is WorkoutPlannerIntent.OnApplyDayFocusPreset -> _state.update {
+                it.copy(selectedDayFocusMuscles = intent.muscles)
+            }
+            WorkoutPlannerIntent.OnConfirmRegenerateSelectedDay -> regenerateSelectedDay()
             WorkoutPlannerIntent.OnQuickLogSelectedDay -> quickLogSelectedDay()
             WorkoutPlannerIntent.OnStartWorkoutSession -> _state.update {
                 it.copy(isWorkoutSessionActive = true, completedExerciseIds = emptySet())
@@ -381,7 +522,8 @@ class WorkoutPlannerViewModel(
             }
             snapshot.mode == WorkoutPlannerMode.WIZARD && snapshot.wizardStep != WorkoutWizardStep.MODE_AND_GOAL -> {
                 val prev = when (snapshot.wizardStep) {
-                    WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS -> WorkoutWizardStep.ENVIRONMENT_AND_DAYS
+                    WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS -> WorkoutWizardStep.DAY_MUSCLE_FOCUS
+                    WorkoutWizardStep.DAY_MUSCLE_FOCUS -> WorkoutWizardStep.ENVIRONMENT_AND_DAYS
                     WorkoutWizardStep.ENVIRONMENT_AND_DAYS -> WorkoutWizardStep.MODE_AND_GOAL
                     WorkoutWizardStep.MODE_AND_GOAL -> WorkoutWizardStep.MODE_AND_GOAL
                 }
@@ -391,6 +533,35 @@ class WorkoutPlannerViewModel(
                 it.copy(mode = WorkoutPlannerMode.DASHBOARD)
             }
             else -> _effects.trySend(WorkoutPlannerEffect.ClosePlanner)
+        }
+    }
+
+    private fun toggleWizardDayMuscle(dayIndex: Int, muscle: MuscleCategory) {
+        _state.update { current ->
+            val currentMap = current.inventory.dayMuscleFocus.toMutableMap()
+            val existing = currentMap[dayIndex].orEmpty()
+            val nextSet = if (muscle == MuscleCategory.FULL_BODY) {
+                if (MuscleCategory.FULL_BODY in existing && existing.size == 1) {
+                    emptySet()
+                } else {
+                    setOf(MuscleCategory.FULL_BODY)
+                }
+            } else {
+                val withoutFullBody = existing - MuscleCategory.FULL_BODY
+                if (muscle in withoutFullBody) {
+                    withoutFullBody - muscle
+                } else {
+                    withoutFullBody + muscle
+                }
+            }
+            if (nextSet.isEmpty()) {
+                currentMap.remove(dayIndex)
+            } else {
+                currentMap[dayIndex] = nextSet
+            }
+            current.copy(
+                inventory = current.inventory.copy(dayMuscleFocus = currentMap)
+            )
         }
     }
 
@@ -543,6 +714,21 @@ class WorkoutPlannerViewModel(
             )
             return
         }
+        if (!snapshot.isEditingEquipmentOnly &&
+            snapshot.creationMode == ProgramCreationMode.AI_SMART &&
+            snapshot.smartOnlyFavorites &&
+            snapshot.favoriteEquipment.isEmpty()
+        ) {
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn(
+                        "Sadece favoriler için en az 1 ekipmanı yıldızla (⭐) veya bu seçeneği kapat.",
+                        "Star (⭐) at least 1 favorite equipment or disable Favorites-Only mode."
+                    )
+                )
+            )
+            return
+        }
         val userId = currentUserId()
         viewModelScope.launch {
             val enrichedInventory = snapshot.inventory.copy(
@@ -595,11 +781,13 @@ class WorkoutPlannerViewModel(
                     duration = snapshot.duration,
                     daysPerWeek = snapshot.daysPerWeek,
                     sessionMinutes = snapshot.sessionMinutes,
-                    inventory = snapshot.inventory,
+                    inventory = enrichedInventory,
                     preferredSplit = snapshot.preferredSplit,
                     lastWeightsKg = snapshot.lastWeightsKg,
                     programName = snapshot.customProgramName,
-                    biometrics = snapshot.userBiometrics
+                    biometrics = snapshot.userBiometrics,
+                    onlyFavorites = snapshot.smartOnlyFavorites,
+                    dayMuscleFocus = enrichedInventory.dayMuscleFocus
                 )
                 for (step in 1..5) {
                     delay(340)
@@ -613,11 +801,12 @@ class WorkoutPlannerViewModel(
                     duration = snapshot.duration,
                     daysPerWeek = snapshot.daysPerWeek,
                     sessionMinutes = snapshot.sessionMinutes,
-                    inventory = snapshot.inventory,
+                    inventory = enrichedInventory,
                     goal = snapshot.fitnessGoal,
                     level = snapshot.experienceLevel,
                     lastWeightsKg = snapshot.lastWeightsKg,
-                    programName = snapshot.customProgramName
+                    programName = snapshot.customProgramName,
+                    dayMuscleFocus = enrichedInventory.dayMuscleFocus
                 )
             }
 
@@ -1075,6 +1264,143 @@ class WorkoutPlannerViewModel(
                 }
             }
         )
+    }
+
+    private fun regenerateSelectedDay() {
+        val snapshot = _state.value
+        val program = snapshot.activeProgram ?: return
+        val weekNum = snapshot.selectedWeekNumber
+        val dayIdx = snapshot.selectedDayIndex
+        val regeneratedDay = WorkoutProgramGenerator.regenerateDayForFocus(
+            program = program,
+            weekNumber = weekNum,
+            dayIndex = dayIdx,
+            selectedMuscles = snapshot.selectedDayFocusMuscles,
+            biometrics = snapshot.userBiometrics,
+            onlyFavorites = snapshot.smartOnlyFavorites && snapshot.favoriteEquipment.isNotEmpty()
+        )
+        val updated = updateDayInProgram(
+            program = program,
+            weekNumber = weekNum,
+            dayIndex = dayIdx
+        ) { regeneratedDay }
+        persistProgram(updated)
+        _state.update {
+            it.copy(
+                isDayFocusSheetOpen = false,
+                completedExerciseIds = emptySet()
+            )
+        }
+        val lang = LocalizationManager.currentLanguage
+        _effects.trySend(
+            WorkoutPlannerEffect.ShowToast(
+                trEn(
+                    "Gün güncellendi: ${regeneratedDay.localizedTitle(lang)} (${regeneratedDay.exercises.size} hareket)",
+                    "Day updated: ${regeneratedDay.localizedTitle(lang)} (${regeneratedDay.exercises.size} exercises)"
+                )
+            )
+        )
+    }
+
+    private fun confirmSaveCurrentProgram() {
+        val snapshot = _state.value
+        val active = snapshot.activeProgram ?: return
+        val userId = currentUserId()
+        val now = currentTimeMillis()
+        val templateName = snapshot.saveProgramNameInput.trim().ifBlank { active.name }
+        val cleanWeeks = active.weeks.map { week ->
+            week.copy(days = week.days.map { it.copy(loggedDatesIso = emptySet()) })
+        }
+        val template = active.copy(
+            id = Uuid.random().toString(),
+            userId = userId,
+            name = templateName,
+            weeks = cleanWeeks,
+            activeWeekNumber = 1,
+            isSavedTemplate = true,
+            createdAt = now,
+            updatedAt = now
+        )
+        viewModelScope.launch {
+            database.saveWorkoutProgram(template)
+            val updatedSaved = database.getSavedWorkoutProgramsSync(userId)
+            _state.update {
+                it.copy(
+                    savedPrograms = updatedSaved,
+                    isSaveProgramDialogOpen = false,
+                    saveProgramNameInput = ""
+                )
+            }
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn(
+                        "\"$templateName\" kayıtlı antrenmanlarına eklendi!",
+                        "Saved \"$templateName\" to your workout library!"
+                    )
+                )
+            )
+        }
+    }
+
+    private fun startSavedProgramForWeek(programId: String) {
+        val snapshot = _state.value
+        val template = snapshot.savedPrograms.firstOrNull { it.id == programId } ?: return
+        val userId = currentUserId()
+        val now = currentTimeMillis()
+        val freshWeeks = template.weeks.map { week ->
+            week.copy(days = week.days.map { it.copy(loggedDatesIso = emptySet()) })
+        }
+        val startedProgram = template.copy(
+            id = Uuid.random().toString(),
+            userId = userId,
+            weeks = freshWeeks,
+            activeWeekNumber = 1,
+            isSavedTemplate = false,
+            createdAt = now,
+            updatedAt = now
+        )
+        val firstTrainingDay = startedProgram.weekFor(1)?.days?.firstOrNull { !it.isRestDay }?.dayIndex ?: 0
+        val todayDayIndex = runCatching { LocalDate.parse(snapshot.todayIso).dayOfWeek.ordinal }.getOrDefault(0)
+        val initialDay = if (startedProgram.dayFor(1, todayDayIndex)?.isRestDay == false) todayDayIndex else firstTrainingDay
+
+        viewModelScope.launch {
+            database.saveWorkoutProgram(startedProgram)
+            _state.update {
+                it.copy(
+                    activeProgram = startedProgram,
+                    mode = WorkoutPlannerMode.DASHBOARD,
+                    wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                    isEditingEquipmentOnly = false,
+                    isSavedProgramsSheetOpen = false,
+                    selectedWeekNumber = 1,
+                    selectedDayIndex = initialDay,
+                    isWorkoutSessionActive = false,
+                    completedExerciseIds = emptySet()
+                )
+            }
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn(
+                        "\"${startedProgram.name}\" bu hafta için başlatıldı!",
+                        "Started \"${startedProgram.name}\" for this week!"
+                    )
+                )
+            )
+        }
+    }
+
+    private fun deleteSavedProgram(programId: String) {
+        val userId = currentUserId()
+        viewModelScope.launch {
+            database.deleteWorkoutProgram(programId)
+            val updatedSaved = database.getSavedWorkoutProgramsSync(userId)
+            _state.update { it.copy(savedPrograms = updatedSaved) }
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn("Kayıtlı program silindi.", "Saved program deleted.")
+                )
+            )
+        }
     }
 
     private fun persistProgram(

@@ -6,6 +6,8 @@ import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.model.WorkoutProgram
 import com.yusufteker.healthtrack.core.network.HealthAiQuotaDto
+import com.yusufteker.healthtrack.core.sync.WorkoutActivityRange
+import com.yusufteker.healthtrack.core.sync.WorkoutChartMetric
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 
 data class WorkoutState(
@@ -34,7 +36,11 @@ data class WorkoutState(
     val hasCustomGeminiKey: Boolean = false,
     val isGuest: Boolean = false,
     val showWatchConnectTip: Boolean = false,
-    val activeWorkoutProgram: WorkoutProgram? = null
+    val activeWorkoutProgram: WorkoutProgram? = null,
+    val activityRange: WorkoutActivityRange = WorkoutActivityRange.DAY,
+    val activityMetric: WorkoutChartMetric = WorkoutChartMetric.CALORIES,
+    val activityPeriodOffset: Int = 0,
+    val activitySportFilter: SportType? = null
 ) {
     val calorieProgress: Float
         get() = if (targetCalories > 0) (totalCaloriesBurned.toFloat() / targetCalories).coerceIn(0f, 1f) else 0f
@@ -64,6 +70,10 @@ sealed interface WorkoutIntent {
     data object OnQuickLogProgramDayClicked : WorkoutIntent
     data object OnDismissErrorMessage : WorkoutIntent
     data object OnDismissInfoMessage : WorkoutIntent
+    data class OnActivityRangeChanged(val range: WorkoutActivityRange) : WorkoutIntent
+    data class OnActivityMetricChanged(val metric: WorkoutChartMetric) : WorkoutIntent
+    data class OnActivityPeriodShifted(val delta: Int) : WorkoutIntent
+    data class OnActivitySportFilterToggled(val sport: SportType?) : WorkoutIntent
 }
 
 sealed interface WorkoutEffect {

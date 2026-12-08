@@ -1,5 +1,6 @@
 package com.yusufteker.healthtrack.feature.challenge.presentation.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,14 +16,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.Handshake
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,6 +110,14 @@ fun CreateChallengeSheetContent(
     val density = LocalDensity.current
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     var hadImeVisible by remember { mutableStateOf(false) }
+    var showOptionalDetails by remember {
+        mutableStateOf(
+            form.rewardTitle.isNotBlank() ||
+                form.penaltyTitle.isNotBlank() ||
+                form.title.isNotBlank() ||
+                form.note.isNotBlank()
+        )
+    }
 
     LaunchedEffect(Unit) {
         dismissKeyboard()
@@ -214,7 +222,11 @@ fun CreateChallengeSheetContent(
                                 maxLines = 1
                             )
                             Text(
-                                text = modeOption.localizedSubtitle(lang),
+                                text = if (modeOption == ChallengeMode.COOP) {
+                                    str("Takımca tek hedef", "Shared team target")
+                                } else {
+                                    str("Haftalık puan yarışı", "Weekly points duel")
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -223,207 +235,6 @@ fun CreateChallengeSheetContent(
                         }
                     }
                 }
-            }
-        }
-
-        // Quick Templates
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = str("Hızlı Şablonlar", "Quick Templates"),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (form.mode == ChallengeMode.COOP) {
-                    QuickTemplateChip(
-                        label = str("✈️ 100K kcal Tatil", "✈️ 100K kcal Trip"),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(ChallengeIntent.OnCoopGoalTypeSelected(CoopGoalType.CALORIES_BURNED))
-                            onIntent(ChallengeIntent.OnCoopTargetChanged("100000"))
-                            onIntent(ChallengeIntent.OnDurationPresetSelected(ChallengeDurationPreset.THREE_MONTHS))
-                            onIntent(ChallengeIntent.OnRewardEmojiSelected("✈️"))
-                            if (form.rewardTitle.isBlank()) {
-                                onIntent(ChallengeIntent.OnRewardTitleChanged(trEn("Hafta Sonu Tatili", "Weekend Trip", lang)))
-                            }
-                        }
-                    )
-                    QuickTemplateChip(
-                        label = str("🍔 25K kcal Ziyafet", "🍔 25K kcal Feast"),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(ChallengeIntent.OnCoopGoalTypeSelected(CoopGoalType.CALORIES_BURNED))
-                            onIntent(ChallengeIntent.OnCoopTargetChanged("25000"))
-                            onIntent(ChallengeIntent.OnDurationPresetSelected(ChallengeDurationPreset.ONE_MONTH))
-                            onIntent(ChallengeIntent.OnRewardEmojiSelected("🍽️"))
-                            if (form.rewardTitle.isBlank()) {
-                                onIntent(ChallengeIntent.OnRewardTitleChanged(trEn("Güzel Bir Akşam Yemeği", "Celebration Dinner", lang)))
-                            }
-                        }
-                    )
-                    QuickTemplateChip(
-                        label = str("⏱️ 1.000 dk Spor", "⏱️ 1,000m Workout"),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(ChallengeIntent.OnCoopGoalTypeSelected(CoopGoalType.WORKOUT_MINUTES))
-                            onIntent(ChallengeIntent.OnCoopTargetChanged("1000"))
-                            onIntent(ChallengeIntent.OnDurationPresetSelected(ChallengeDurationPreset.ONE_MONTH))
-                        }
-                    )
-                    QuickTemplateChip(
-                        label = str("🏋️ 30 Ortak Gün", "🏋️ 30 Team Days"),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(ChallengeIntent.OnCoopGoalTypeSelected(CoopGoalType.WORKOUT_DAYS))
-                            onIntent(ChallengeIntent.OnCoopTargetChanged("30"))
-                            onIntent(ChallengeIntent.OnDurationPresetSelected(ChallengeDurationPreset.ONE_MONTH))
-                        }
-                    )
-                } else {
-                    QuickTemplateChip(
-                        label = str("🏋️ 3 Gün Spor (20 dk)", "🏋️ 3d Workout (20m)"),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(ChallengeIntent.OnTypeSelected(ChallengeType.WORKOUT_DAYS))
-                            onIntent(ChallengeIntent.OnTargetDaysSelected(3))
-                            onIntent(ChallengeIntent.OnMinMinutesSelected(20))
-                        }
-                    )
-                    QuickTemplateChip(
-                        label = str("🥗 5 Gün Kalori (%5)", "🥗 5d Calorie (5%)"),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(ChallengeIntent.OnTypeSelected(ChallengeType.CALORIE_LIMIT))
-                            onIntent(ChallengeIntent.OnTargetDaysSelected(5))
-                            onIntent(ChallengeIntent.OnCalorieToleranceSelected(5))
-                        }
-                    )
-                    QuickTemplateChip(
-                        label = str("🔥 5 Gün Sıkı Spor (30 dk)", "🔥 5d Intense (30m)"),
-                        onClick = {
-                            dismissKeyboard()
-                            onIntent(ChallengeIntent.OnTypeSelected(ChallengeType.WORKOUT_DAYS))
-                            onIntent(ChallengeIntent.OnTargetDaysSelected(5))
-                            onIntent(ChallengeIntent.OnMinMinutesSelected(30))
-                        }
-                    )
-                }
-            }
-        }
-
-        // ── Reward & Penalty Stakes Hero Section ──
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xFFF59E0B).copy(alpha = if (isDark) 0.10f else 0.08f),
-            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = str("🏆 Ödül & Ceza (Motivasyon Vitrini)", "🏆 Reward & Stakes"),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = Color(0xFFF59E0B)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ChallengeRewardPreset.entries.forEach { preset ->
-                        val active = form.rewardEmoji == preset.emoji
-                        FilterChip(
-                            selected = active,
-                            onClick = {
-                                dismissKeyboard()
-                                onIntent(ChallengeIntent.OnRewardEmojiSelected(preset.emoji))
-                                if (form.rewardTitle.isBlank()) {
-                                    onIntent(ChallengeIntent.OnRewardTitleChanged(preset.localizedSample(lang)))
-                                }
-                            },
-                            label = {
-                                Text(
-                                    text = "${preset.emoji} ${preset.localizedLabel(lang)}",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = form.rewardTitle,
-                    onValueChange = { onIntent(ChallengeIntent.OnRewardTitleChanged(it)) },
-                    label = {
-                        Text(
-                            if (form.mode == ChallengeMode.COOP) {
-                                str("Kazanırsak Ödülümüz", "Shared Reward if We Win")
-                            } else {
-                                str("Kazananın Ödülü (isteğe bağlı)", "Winner's Reward (optional)")
-                            }
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            str(
-                                "Örn: Kapadokya tatiline gideceğiz / Burger ziyafeti",
-                                "e.g. Weekend trip / Dinner feast"
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    leadingIcon = {
-                        Text(
-                            text = form.rewardEmoji.ifBlank { "🏆" },
-                            fontSize = 18.sp
-                        )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
-
-                OutlinedTextField(
-                    value = form.penaltyTitle,
-                    onValueChange = { onIntent(ChallengeIntent.OnPenaltyTitleChanged(it)) },
-                    label = {
-                        Text(
-                            if (form.mode == ChallengeMode.COOP) {
-                                str("Başaramazsak Ceza (isteğe bağlı)", "Penalty if We Miss (optional)")
-                            } else {
-                                str("Kaybedenin Cezası (isteğe bağlı)", "Loser's Penalty (optional)")
-                            }
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            if (form.mode == ChallengeMode.COOP) {
-                                str("Örn: En az katkı yapan yemekleri ısmarlar", "e.g. Lowest contributor buys dinner")
-                            } else {
-                                str("Örn: Kaybeden akşam yemeğini öder", "e.g. Loser pays for dinner")
-                            },
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    leadingIcon = { Text("😈", fontSize = 16.sp) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
             }
         }
 
@@ -527,21 +338,33 @@ fun CreateChallengeSheetContent(
                     shape = RoundedCornerShape(14.dp)
                 )
                 val totalPeople = (selectedCount + 1).coerceAtLeast(2)
-                val totalDays = (form.effectiveDurationWeeks * 7).coerceAtLeast(7)
-                val perPersonPerDay = if (form.effectiveCoopTarget > 0) {
-                    (form.effectiveCoopTarget.toDouble() / (totalPeople * totalDays)).let {
-                        kotlin.math.ceil(it).toInt().coerceAtLeast(1)
+                val targetVal = form.effectiveCoopTarget
+                if (targetVal > 0) {
+                    val perPersonTotal = kotlin.math.ceil(targetVal.toDouble() / totalPeople).toInt().coerceAtLeast(1)
+                    val unit = form.coopGoalType.localizedUnit(lang)
+                    val explanation = when (form.coopGoalType) {
+                        CoopGoalType.WORKOUT_DAYS -> str(
+                            "🤝 $totalPeople kişinin toplam spor günü havuzu: ${formatChallengeNumber(targetVal)} gün (herkesin yaptığı günler toplanır; kişi başı ~$perPersonTotal gün).",
+                            "🤝 Shared team pool of ${formatChallengeNumber(targetVal)} workout days across $totalPeople people (~$perPersonTotal days each)."
+                        )
+                        else -> str(
+                            "🤝 $totalPeople kişinin ortak toplamı: ${formatChallengeNumber(targetVal)} $unit (herkesin katkısı toplanır; kişi başı ~${formatChallengeNumber(perPersonTotal)} $unit).",
+                            "🤝 Combined team total of ${formatChallengeNumber(targetVal)} $unit across $totalPeople people (~${formatChallengeNumber(perPersonTotal)} $unit each)."
+                        )
                     }
-                } else 0
-                if (perPersonPerDay > 0) {
-                    Text(
-                        text = str(
-                            "💡 $totalPeople kişi × $totalDays gün için kişi başı günde ~$perPersonPerDay ${form.coopGoalType.localizedUnit(lang)}",
-                            "💡 For $totalPeople people over $totalDays days: ~$perPersonPerDay ${form.coopGoalType.localizedUnit(lang)}/person/day"
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF10B981)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF10B981).copy(alpha = if (isDark) 0.12f else 0.09f),
+                        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = explanation,
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
+                            color = Color(0xFF10B981),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         } else {
@@ -969,36 +792,143 @@ fun CreateChallengeSheetContent(
             }
         }
 
-        // Optional Title & Note
-        OutlinedTextField(
-            value = form.title,
-            onValueChange = { onIntent(ChallengeIntent.OnTitleChanged(it)) },
-            label = { Text(str("Challenge Başlığı (isteğe bağlı)", "Challenge Title (optional)")) },
-            placeholder = {
-                Text(
-                    if (form.type == ChallengeType.WORKOUT_DAYS) {
-                        str("Örn: Yaz Fitliği Düellosu", "e.g. Summer Fitness Duel")
-                    } else {
-                        str("Örn: Temiz Beslenme Serisi", "e.g. Clean Nutrition Streak")
+        // Collapsible Optional Details: Reward, Penalty, Title & Note
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.25f else 0.35f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            dismissKeyboard()
+                            showOptionalDetails = !showOptionalDetails
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = str("🏆 Ödül, Ceza & Başlık (İsteğe bağlı)", "🏆 Reward, Stakes & Title (Optional)"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        val summary = listOfNotNull(
+                            form.rewardTitle.takeIf { it.isNotBlank() }?.let { "${form.rewardEmoji} $it" },
+                            form.penaltyTitle.takeIf { it.isNotBlank() }?.let { "😈 $it" },
+                            form.title.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
+                        if (summary.isNotBlank()) {
+                            Text(
+                                text = summary,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFF59E0B),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                )
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        )
+                    Icon(
+                        imageVector = if (showOptionalDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-        OutlinedTextField(
-            value = form.note,
-            onValueChange = { onIntent(ChallengeIntent.OnNoteChanged(it)) },
-            label = { Text(str("Ek Motivasyon Notu (isteğe bağlı)", "Extra Note (optional)")) },
-            placeholder = { Text(str("Örn: Akşamları yürüyüşle destekleyelim 💪", "e.g. Let's stay consistent every evening 💪")) },
-            maxLines = 2,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        )
+                AnimatedVisibility(visible = showOptionalDetails) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ChallengeRewardPreset.entries.forEach { preset ->
+                                val active = form.rewardEmoji == preset.emoji
+                                FilterChip(
+                                    selected = active,
+                                    onClick = {
+                                        dismissKeyboard()
+                                        onIntent(ChallengeIntent.OnRewardEmojiSelected(preset.emoji))
+                                        if (form.rewardTitle.isBlank()) {
+                                            onIntent(ChallengeIntent.OnRewardTitleChanged(preset.localizedSample(lang)))
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "${preset.emoji} ${preset.localizedLabel(lang)}",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = form.rewardTitle,
+                            onValueChange = { onIntent(ChallengeIntent.OnRewardTitleChanged(it)) },
+                            label = {
+                                Text(
+                                    if (form.mode == ChallengeMode.COOP) {
+                                        str("Kazanırsak Ödülümüz", "Shared Reward")
+                                    } else {
+                                        str("Kazananın Ödülü", "Winner's Reward")
+                                    }
+                                )
+                            },
+                            leadingIcon = { Text(form.rewardEmoji.ifBlank { "🏆" }, fontSize = 16.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = form.penaltyTitle,
+                            onValueChange = { onIntent(ChallengeIntent.OnPenaltyTitleChanged(it)) },
+                            label = { Text(str("Ceza", "Penalty / Stakes")) },
+                            leadingIcon = { Text("😈", fontSize = 16.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = form.title,
+                            onValueChange = { onIntent(ChallengeIntent.OnTitleChanged(it)) },
+                            label = { Text(str("Özel Başlık", "Custom Title")) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = form.note,
+                            onValueChange = { onIntent(ChallengeIntent.OnNoteChanged(it)) },
+                            label = { Text(str("Kısa Not", "Short Note")) },
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
 
         if (!errorMessage.isNullOrBlank()) {
             Surface(
@@ -1047,28 +977,5 @@ fun CreateChallengeSheetContent(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-    }
-}
-
-@Composable
-private fun QuickTemplateChip(
-    label: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .bounceClick()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
     }
 }

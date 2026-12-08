@@ -43,6 +43,19 @@ interface CameraPhotoLauncher {
     fun launchCamera(onPhotoCaptured: (CapturedPhoto) -> Unit)
 
     /**
+     * Launches the system camera ONLY (never gallery) and downscales/compresses the result
+     * into a lightweight low-resolution JPEG (e.g. 640px, ~30-55 KB) without running OCR.
+     * Used for ephemeral challenge workout proof photos.
+     */
+    fun launchCameraProof(
+        maxDimensionPx: Int = 640,
+        jpegQuality: Int = 62,
+        onPhotoCaptured: (CapturedPhoto) -> Unit
+    ) {
+        launchCamera(onPhotoCaptured)
+    }
+
+    /**
      * Launches the gallery/photo picker to select an existing picture.
      * Invokes [onPhotoCaptured] with bitmap, base64 and optional OCR text.
      */

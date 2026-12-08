@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -25,24 +27,38 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,18 +66,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutPlanGeneratingStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutProgramDashboard
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardDayFocusStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardEnvironmentStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardEquipmentStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardModeAndGoalStep
 import com.yusufteker.healthtrack.theme.HealthColors
+import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutPlannerScreen(
     state: WorkoutPlannerState,
@@ -143,7 +163,7 @@ fun WorkoutPlannerScreen(
                     }
 
                     if (state.mode == WorkoutPlannerMode.WIZARD && !state.isEditingEquipmentOnly) {
-                        val progress = state.wizardStep.stepNumber / 3f
+                        val progress = state.wizardStep.stepNumber / 4f
                         Spacer(modifier = Modifier.height(4.dp))
                         LinearProgressIndicator(
                             progress = { progress },
@@ -201,10 +221,11 @@ fun WorkoutPlannerScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
                             ) {
                                 Icon(
-                                    imageVector = if (isFinalStep) {
-                                        if (state.isEditingEquipmentOnly) Icons.Default.Check else Icons.Default.AutoAwesome
-                                    } else {
-                                        Icons.Default.Check
+                                    imageVector = when {
+                                        state.isEditingEquipmentOnly -> Icons.Default.Check
+                                        isFinalStep && state.creationMode == ProgramCreationMode.AI_SMART ->
+                                            Icons.Default.AutoAwesome
+                                        else -> Icons.AutoMirrored.Filled.ArrowForward
                                     },
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
@@ -215,8 +236,6 @@ fun WorkoutPlannerScreen(
                                         state.isEditingEquipmentOnly -> str("Ekipmanları Kaydet", "Save Equipment")
                                         isFinalStep && state.creationMode == ProgramCreationMode.AI_SMART ->
                                             str("Programı Oluştur", "Generate Program")
-                                        isFinalStep ->
-                                            str("Boş Şablonu Aç", "Create Template")
                                         else -> str("Devam Et", "Continue")
                                     },
                                     fontWeight = FontWeight.Bold
@@ -265,6 +284,10 @@ fun WorkoutPlannerScreen(
                             state = state,
                             onIntent = onIntent
                         )
+                        WorkoutWizardStep.DAY_MUSCLE_FOCUS -> WorkoutWizardDayFocusStep(
+                            state = state,
+                            onIntent = onIntent
+                        )
                         WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS -> WorkoutWizardEquipmentStep(
                             state = state,
                             onIntent = onIntent
@@ -281,6 +304,212 @@ fun WorkoutPlannerScreen(
                 else -> {
                     WorkoutWizardModeAndGoalStep(state = state, onIntent = onIntent)
                 }
+            }
+        }
+    }
+
+    if (state.isSaveProgramDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { onIntent(WorkoutPlannerIntent.OnSetSaveProgramDialogOpen(false)) },
+            modifier = Modifier.imePadding(),
+            title = {
+                Text(
+                    text = str("Haftalık Antrenmanı Kaydet", "Save Weekly Program"),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = str(
+                            "Bu programı şablon olarak kaydet; istediğin hafta tek dokunuşla yeniden başlatabilirsin.",
+                            "Save this program as a template so you can start it for any week with one tap."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = state.saveProgramNameInput,
+                        onValueChange = { onIntent(WorkoutPlannerIntent.OnSaveProgramNameInputChanged(it)) },
+                        label = { Text(str("Kayıtlı Program Adı", "Saved Program Name")) },
+                        placeholder = { Text(str("Örn: 4 Günlük Üst/Alt", "e.g. 4-Day Upper/Lower")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onIntent(WorkoutPlannerIntent.OnConfirmSaveCurrentProgram) },
+                    colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(str("Kaydet", "Save"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onIntent(WorkoutPlannerIntent.OnSetSaveProgramDialogOpen(false)) }) {
+                    Text(str("İptal", "Cancel"))
+                }
+            }
+        )
+    }
+
+    if (state.isSavedProgramsSheetOpen) {
+        val language = appLang()
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { onIntent(WorkoutPlannerIntent.OnSetSavedProgramsSheetOpen(false)) },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = str("Kayıtlı Antrenmanlarım", "My Saved Programs"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = str(
+                                "İstediğin kayıtlı programı bu hafta için tek dokunuşla başlat.",
+                                "Start any saved program for this week with a single tap."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onIntent(WorkoutPlannerIntent.OnSetSavedProgramsSheetOpen(false)) }) {
+                        Icon(Icons.Default.Close, contentDescription = null)
+                    }
+                }
+
+                if (state.savedPrograms.isEmpty()) {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bookmark,
+                                contentDescription = null,
+                                tint = HealthColors.Primary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = str("Henüz kayıtlı programın yok", "No saved programs yet"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = str(
+                                    "Mevcut haftalık antrenmanını 'Programı Kaydet' ile saklayıp istediğin hafta kolayca başlatabilirsin.",
+                                    "Use 'Save Program' on your active plan to reuse it any week."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(state.savedPrograms, key = { it.id }) { saved ->
+                            val firstWeek = saved.weeks.firstOrNull()
+                            val activeDaysCount = firstWeek?.days?.count { !it.isRestDay } ?: saved.daysPerWeek
+                            val totalExercises = firstWeek?.days?.sumOf { it.exercises.size } ?: 0
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = 3.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = saved.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = str(
+                                                    "$activeDaysCount gün/hafta • $totalExercises hareket • ${saved.inventory.environment.localizedLabel(language)}",
+                                                    "$activeDaysCount days/wk • $totalExercises exercises • ${saved.inventory.environment.localizedLabel(language)}"
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onIntent(WorkoutPlannerIntent.OnDeleteSavedProgram(saved.id)) }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DeleteOutline,
+                                                contentDescription = str("Sil", "Delete"),
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = { onIntent(WorkoutPlannerIntent.OnStartSavedProgramForWeek(saved.id)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = str("Bu Hafta Başlat", "Start for This Week"),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }

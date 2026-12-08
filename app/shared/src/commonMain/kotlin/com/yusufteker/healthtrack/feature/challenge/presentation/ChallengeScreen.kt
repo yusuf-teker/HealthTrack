@@ -54,6 +54,7 @@ fun ChallengeScreen(
     state: ChallengeState,
     onIntent: (ChallengeIntent) -> Unit,
     onOpenGuestAuth: () -> Unit = {},
+    onRequestCameraProof: (challengeId: String, date: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -77,8 +78,11 @@ fun ChallengeScreen(
             isNudging = state.isNudging,
             isLeaving = state.isLeavingChallenge,
             isClaimingReward = state.isClaimingReward,
+            isUploadingPhoto = state.isUploadingPhoto,
+            uploadingPhotoDate = state.uploadingPhotoDate,
             nudgeUnlockAtMs = state.nudgeUnlockAtByChallengeId[detail.challenge.id],
             onIntent = onIntent,
+            onRequestCameraProof = { date -> onRequestCameraProof(detail.challenge.id, date) },
             onDismiss = { onIntent(ChallengeIntent.OnDismissDetail) }
         )
     }
@@ -703,47 +707,65 @@ private fun ParticipantDuelColumn(
         // Mini day indicators (7 days: green ✓ / red ✕ / today ring / future dot)
         val days = participant?.currentRoundDays.orEmpty()
         if (days.isNotEmpty()) {
-            val todayIso = remember { getTodayIso() }
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                days.forEach { d ->
-                    val isMissedPast = !d.isFuture && !d.isQualified && d.date < todayIso
-                    val isTodayPending = !d.isFuture && !d.isQualified && d.date == todayIso
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    d.isQualified -> Color(0xFF10B981)
-                                    isMissedPast -> Color(0xFFEF4444)
-                                    d.isFuture -> if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
-                                    else -> Color.Transparent
-                                }
-                            )
-                            .then(
-                                if (isTodayPending) {
-                                    Modifier.border(1.2.dp, accent.copy(alpha = 0.7f), CircleShape)
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
+            ChallengeMiniDayIndicatorsRow(
+                days = days,
+                accent = accent,
+                isDark = isDark
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChallengeMiniDayIndicatorsRow(
+    days: List<ChallengeDayProgressDto>,
+    accent: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val todayIso = remember { getTodayIso() }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        days.take(7).forEach { d ->
+            val isMissedPast = !d.isFuture && !d.isQualified && d.date < todayIso
+            val isTodayPending = !d.isFuture && !d.isQualified && d.date == todayIso
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(
                         when {
-                            d.isQualified -> Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(9.dp)
-                            )
-                            isMissedPast -> Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(9.dp)
-                            )
+                            d.isQualified -> Color(0xFF10B981)
+                            isMissedPast -> Color(0xFFEF4444)
+                            d.isFuture -> if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+                            else -> Color.Transparent
                         }
-                    }
+                    )
+                    .then(
+                        if (isTodayPending) {
+                            Modifier.border(1.2.dp, accent.copy(alpha = 0.7f), CircleShape)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    d.isQualified -> Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(9.dp)
+                    )
+                    isMissedPast -> Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(9.dp)
+                    )
                 }
             }
         }
@@ -760,9 +782,9 @@ private fun GroupChallengeCard(
     val isWorkout = challenge.typeEnum == ChallengeType.WORKOUT_DAYS
     val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
     val accepted = challenge.participants.filter { it.inviteStatus == "ACCEPTED" }
-    val displayRows = accepted.take(3).let { top3 ->
+    val displayRows = accepted.take(5).let { top5 ->
         val me = accepted.firstOrNull { it.isCurrentUser }
-        if (me != null && top3.none { it.userId == me.userId }) top3 + me else top3
+        if (me != null && top5.none { it.userId == me.userId }) top5 + me else top5
     }
 
     GlassCard(
@@ -861,13 +883,24 @@ private fun GroupChallengeCard(
                                 fallbackInitial = p.name,
                                 modifier = Modifier.size(28.dp)
                             )
-                            Text(
-                                text = if (p.isCurrentUser) "${p.name} (${str("Sen", "You")})" else p.name,
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            Column(
                                 modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = if (p.isCurrentUser) "${p.name} (${str("Sen", "You")})" else p.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (p.currentRoundDays.isNotEmpty()) {
+                                    ChallengeMiniDayIndicatorsRow(
+                                        days = p.currentRoundDays,
+                                        accent = accent,
+                                        isDark = isDark
+                                    )
+                                }
+                            }
                             Text(
                                 text = "${p.currentRoundQualifiedDays}/${challenge.targetDaysPerWeek} ${str("gün", "d")}",
                                 style = MaterialTheme.typography.labelSmall,

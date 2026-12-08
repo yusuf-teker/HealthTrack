@@ -52,6 +52,7 @@ class IosCameraPhotoLauncher : CameraPhotoLauncher {
         get() = _isScanning
 
     private var callback: ((CapturedPhoto) -> Unit)? = null
+    private var pendingProofConfig: Pair<Int, Int>? = null
     private var lastCapturedPhoto: CapturedPhoto? = null
     private var lastUiImage: UIImage? = null
 
@@ -69,6 +70,7 @@ class IosCameraPhotoLauncher : CameraPhotoLauncher {
 
         override fun imagePickerControllerDidCancel(picker: UIImagePickerController) {
             picker.dismissViewControllerAnimated(true, completion = null)
+            pendingProofConfig = null
             _isScanning = false
         }
     }
@@ -125,7 +127,53 @@ class IosCameraPhotoLauncher : CameraPhotoLauncher {
         }
     }
 
+    private fun resizeUiImage(image: UIImage, maxDim: Double): UIImage {
+        val origWidth = image.size.useContents { width }
+        val origHeight = image.size.useContents { height }
+        val maxOrig = maxOf(origWidth, origHeight)
+        if (maxOrig <= maxDim || maxOrig <= 0.0) return image
+        val ratio = maxDim / maxOrig
+        val newSize = CGSizeMake(origWidth * ratio, origHeight * ratio)
+        UIGraphicsBeginImageContextWithOptions(newSize, false, 1.0)
+        image.drawInRect(CGRectMake(0.0, 0.0, origWidth * ratio, origHeight * ratio))
+        val resized = UIGraphicsGetImageFromCurrentImageContext()
+        UIGraphicsEndImageContext()
+        return resized ?: image
+    }
+
     private fun processImage(image: UIImage, isCropped: Boolean, onDone: ((CapturedPhoto) -> Unit)? = null) {
+        val proofConfig = pendingProofConfig
+        pendingProofConfig = null
+        if (proofConfig != null && !isCropped) {
+            val (maxDim, qualityPct) = proofConfig
+            val resized = resizeUiImage(image, maxDim.toDouble())
+            val jpegData = UIImageJPEGRepresentation(resized, qualityPct.toDouble() / 100.0)
+            if (jpegData != null) {
+                val bytes = jpegData.bytes?.readBytes(jpegData.length.toInt())
+                val base64 = jpegData.base64EncodedStringWithOptions(0u)
+                val imageBitmap = bytes?.let {
+                    try {
+                        Image.makeFromEncoded(it).toComposeImageBitmap()
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                val result = CapturedPhoto(
+                    imageBitmap = imageBitmap,
+                    base64 = base64,
+                    extractedText = null,
+                    detectedBarcode = null,
+                    isCropped = false
+                )
+                lastCapturedPhoto = result
+                _isScanning = false
+                (onDone ?: callback)?.invoke(result)
+            } else {
+                _isScanning = false
+            }
+            return
+        }
+
         val jpegData = UIImageJPEGRepresentation(image, 0.85)
         if (jpegData != null) {
             val bytes = jpegData.bytes?.readBytes(jpegData.length.toInt())
@@ -206,7 +254,21 @@ class IosCameraPhotoLauncher : CameraPhotoLauncher {
         topVc.presentViewController(alert, animated = true, completion = null)
     }
 
+    override fun launchCameraProof(
+        maxDimensionPx: Int,
+        jpegQuality: Int,
+        onPhotoCaptured: (CapturedPhoto) -> Unit
+    ) {
+        this.pendingProofConfig = maxDimensionPx.coerceIn(320, 1024) to jpegQuality.coerceIn(40, 85)
+        launchCameraInternal(onPhotoCaptured)
+    }
+
     override fun launchCamera(onPhotoCaptured: (CapturedPhoto) -> Unit) {
+        this.pendingProofConfig = null
+        launchCameraInternal(onPhotoCaptured)
+    }
+
+    private fun launchCameraInternal(onPhotoCaptured: (CapturedPhoto) -> Unit) {
         this.callback = onPhotoCaptured
         this._isScanning = true
 

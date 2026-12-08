@@ -4,11 +4,18 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.*
+import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
@@ -31,8 +38,42 @@ class SyncEngine(
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val isoDateRegex = Regex("""^\d{4}-\d{2}-\d{2}$""")
     private val syncMutex = Mutex()
+    private val deferredSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var deferredWorkoutSyncJob: Job? = null
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
+
+    companion object {
+        /**
+         * 1-minute grace window before pushing a newly logged workout to the backend
+         * so accidental entries deleted within 60 seconds never trigger push notifications.
+         */
+        const val WORKOUT_NOTIFICATION_GRACE_MS = 60_000L
+
+        fun remainingWorkoutGraceMs(workout: WorkoutLog, nowMs: Long): Long {
+            if (workout.isDeleted || workout.syncStatus != SyncStatus.PENDING) return 0L
+            if (workout.createdAt <= 0L) return 0L
+            val ageMs = nowMs - workout.createdAt
+            return if (ageMs in 0L until WORKOUT_NOTIFICATION_GRACE_MS) {
+                WORKOUT_NOTIFICATION_GRACE_MS - ageMs
+            } else {
+                0L
+            }
+        }
+
+        fun isWorkoutInGraceWindow(workout: WorkoutLog, nowMs: Long): Boolean =
+            remainingWorkoutGraceMs(workout, nowMs) > 0L
+    }
+
+    private fun scheduleDeferredWorkoutSync(delayMs: Long) {
+        val safeDelay = (delayMs + 1000L).coerceIn(2_000L, WORKOUT_NOTIFICATION_GRACE_MS + 2_000L)
+        deferredWorkoutSyncJob?.cancel()
+        deferredWorkoutSyncJob = deferredSyncScope.launch {
+            Napier.d("SYNC: Yeni egzersiz için ${safeDelay / 1000}sn bekleme planlandı (silinirse bildirim gitmez).", tag = "SYNC_LOG")
+            delay(safeDelay)
+            sync(forceFullPull = false)
+        }
+    }
 
     suspend fun sync(forceFullPull: Boolean = false): Boolean = performSync(forceFullPull)
 
@@ -55,11 +96,15 @@ class SyncEngine(
             database.deduplicateAndSanitizeLocalData(userId, isoDateRegex)
 
             // ── 1. GATHER LOCAL CHANGES TO PUSH ──
+            val nowMs = currentTimeMillis()
             val foodsToPush = (if (forceFullPull) database.getAllFoodsForSync(userId) else database.getPendingFoods(userId))
                 .filter { isoDateRegex.matches(it.date) }
             val goalToPush = if (forceFullPull) database.getNutritionGoalForSync(userId) else database.getPendingNutritionGoal(userId)
-            val workoutsToPush = (if (forceFullPull) database.getAllWorkoutsForSync(userId) else database.getPendingWorkouts(userId))
+            val allCandidateWorkouts = (if (forceFullPull) database.getAllWorkoutsForSync(userId) else database.getPendingWorkouts(userId))
                 .filter { isoDateRegex.matches(it.date) }
+            val deferredWorkouts = allCandidateWorkouts.filter { isWorkoutInGraceWindow(it, nowMs) }
+            val workoutsToPush = allCandidateWorkouts.filterNot { isWorkoutInGraceWindow(it, nowMs) }
+            var minDeferredGraceMs: Long? = deferredWorkouts.minOfOrNull { remainingWorkoutGraceMs(it, nowMs) }
             val weightsToPush = (if (forceFullPull) database.getAllWeightsForSync(userId) else database.getPendingWeights(userId))
                 .filter { isoDateRegex.matches(it.date) }
             val watersToPush = (if (forceFullPull) database.getAllWatersForSync(userId) else database.getPendingWaters(userId))
@@ -312,12 +357,18 @@ class SyncEngine(
                     (!local.isDeleted && (remoteWeightMap[local.id] == null || local.updatedAt > (remoteWeightMap[local.id]?.updatedAt ?: 0L)))
                 )
             }
-            val reconcileWorkouts = database.getAllWorkoutsForSync(userId).filter { local ->
+            val reconcileNowMs = currentTimeMillis()
+            val allReconcileWorkouts = database.getAllWorkoutsForSync(userId).filter { local ->
                 isoDateRegex.matches(local.date) && (
                     local.syncStatus == SyncStatus.PENDING ||
                     (!local.isDeleted && (remoteWorkoutMap[local.id] == null || local.updatedAt > (remoteWorkoutMap[local.id]?.updatedAt ?: 0L)))
                 )
             }
+            val reconcileDeferred = allReconcileWorkouts.filter { isWorkoutInGraceWindow(it, reconcileNowMs) }
+            reconcileDeferred.minOfOrNull { remainingWorkoutGraceMs(it, reconcileNowMs) }?.let { rem ->
+                minDeferredGraceMs = minOf(minDeferredGraceMs ?: rem, rem)
+            }
+            val reconcileWorkouts = allReconcileWorkouts.filterNot { isWorkoutInGraceWindow(it, reconcileNowMs) }
             val localGoalAfterMerge = database.getNutritionGoalForSync(userId)
             val reconcileGoal = localGoalAfterMerge?.takeIf { local ->
                 local.syncStatus == SyncStatus.PENDING ||
@@ -348,6 +399,10 @@ class SyncEngine(
 
             if (pullData.serverTimestamp > 0) {
                 tokenStorage.setLastSyncTimestamp(pullData.serverTimestamp)
+            }
+
+            minDeferredGraceMs?.let { waitMs ->
+                scheduleDeferredWorkoutSync(waitMs)
             }
 
             if (pushError != null) {

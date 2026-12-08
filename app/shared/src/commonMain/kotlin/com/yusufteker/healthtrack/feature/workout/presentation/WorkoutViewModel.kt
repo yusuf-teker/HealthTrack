@@ -208,6 +208,23 @@ class WorkoutViewModel(
             is WorkoutIntent.OnQuickLogProgramDayClicked -> quickLogProgramDay()
             is WorkoutIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
             is WorkoutIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
+            is WorkoutIntent.OnActivityRangeChanged -> _state.update {
+                it.copy(
+                    activityRange = intent.range,
+                    activityPeriodOffset = 0,
+                    activitySportFilter = null
+                )
+            }
+            is WorkoutIntent.OnActivityMetricChanged -> _state.update {
+                it.copy(activityMetric = intent.metric)
+            }
+            is WorkoutIntent.OnActivityPeriodShifted -> _state.update {
+                it.copy(activityPeriodOffset = (it.activityPeriodOffset + intent.delta).coerceAtMost(0))
+            }
+            is WorkoutIntent.OnActivitySportFilterToggled -> _state.update {
+                val next = if (it.activitySportFilter == intent.sport) null else intent.sport
+                it.copy(activitySportFilter = next)
+            }
         }
     }
 

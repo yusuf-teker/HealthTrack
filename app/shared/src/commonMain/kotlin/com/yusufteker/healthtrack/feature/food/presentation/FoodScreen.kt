@@ -987,6 +987,7 @@ fun FoodScreen(
                 currentGoal = state.nutritionGoal,
                 currentWeight = state.selectedDateWeightKg ?: state.latestWeightKg ?: 70.0,
                 fitnessGoal = state.fitnessGoal,
+                bodyFatPercent = state.latestBodyFatPercent,
                 onDismiss = { onIntent(FoodIntent.OnCloseEditGoalsDialog) },
                 onSave = { updatedGoal, updatedFitnessGoal ->
                     onIntent(FoodIntent.OnSaveGoals(updatedGoal, updatedFitnessGoal))

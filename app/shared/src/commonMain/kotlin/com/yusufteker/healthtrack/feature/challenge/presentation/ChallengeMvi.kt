@@ -63,6 +63,8 @@ data class ChallengeState(
     val isNudging: Boolean = false,
     val isLeavingChallenge: Boolean = false,
     val isClaimingReward: Boolean = false,
+    val isUploadingPhoto: Boolean = false,
+    val uploadingPhotoDate: String? = null,
     val nudgeUnlockAtByChallengeId: Map<String, Long> = emptyMap(),
 
     // Create Sheet
@@ -120,6 +122,11 @@ sealed interface ChallengeIntent {
     data class OnLeaveOrCancelChallenge(val challengeId: String) : ChallengeIntent
     data class OnNudgeChallenge(val challengeId: String) : ChallengeIntent
     data class OnClaimReward(val challengeId: String) : ChallengeIntent
+    data class OnUploadChallengePhoto(
+        val challengeId: String,
+        val date: String,
+        val imageBase64: String
+    ) : ChallengeIntent
 
     data object OnDismissInfoMessage : ChallengeIntent
     data object OnDismissErrorMessage : ChallengeIntent

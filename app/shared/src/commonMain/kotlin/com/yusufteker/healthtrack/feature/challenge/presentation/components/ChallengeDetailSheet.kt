@@ -3,6 +3,8 @@ package com.yusufteker.healthtrack.feature.challenge.presentation.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
@@ -22,10 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import coil3.compose.AsyncImage
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
@@ -39,6 +45,11 @@ import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
 import kotlinx.coroutines.delay
 
+private data class ChallengeProofPhotoViewerState(
+    val participant: ChallengeParticipantDto,
+    val day: ChallengeDayProgressDto
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChallengeDetailSheet(
@@ -46,8 +57,11 @@ fun ChallengeDetailSheet(
     isNudging: Boolean,
     isLeaving: Boolean,
     isClaimingReward: Boolean = false,
+    isUploadingPhoto: Boolean = false,
+    uploadingPhotoDate: String? = null,
     nudgeUnlockAtMs: Long? = null,
     onIntent: (ChallengeIntent) -> Unit,
+    onRequestCameraProof: (date: String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -62,8 +76,11 @@ fun ChallengeDetailSheet(
             isNudging = isNudging,
             isLeaving = isLeaving,
             isClaimingReward = isClaimingReward,
+            isUploadingPhoto = isUploadingPhoto,
+            uploadingPhotoDate = uploadingPhotoDate,
             nudgeUnlockAtMs = nudgeUnlockAtMs,
             onIntent = onIntent,
+            onRequestCameraProof = onRequestCameraProof,
             onDismiss = onDismiss
         )
     }
@@ -75,8 +92,11 @@ fun ChallengeDetailSheetContent(
     isNudging: Boolean,
     isLeaving: Boolean,
     isClaimingReward: Boolean = false,
+    isUploadingPhoto: Boolean = false,
+    uploadingPhotoDate: String? = null,
     nudgeUnlockAtMs: Long? = null,
     onIntent: (ChallengeIntent) -> Unit,
+    onRequestCameraProof: (date: String) -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -86,12 +106,22 @@ fun ChallengeDetailSheetContent(
     val ch = detail.challenge
     val isCoop = ch.isCoop
     val isWorkout = ch.typeEnum == ChallengeType.WORKOUT_DAYS
+    val supportsProofPhotos = isWorkout || isCoop
     val accent = when {
         isCoop -> Color(0xFF10B981)
         isWorkout -> Color(0xFFF59E0B)
         else -> Color(0xFF10B981)
     }
     var showLeaveConfirm by remember { mutableStateOf(false) }
+    var viewingProof by remember { mutableStateOf<ChallengeProofPhotoViewerState?>(null) }
+
+    viewingProof?.let { proof ->
+        ChallengeProofPhotoDialog(
+            participant = proof.participant,
+            day = proof.day,
+            onDismiss = { viewingProof = null }
+        )
+    }
 
     var nowMs by remember(nudgeUnlockAtMs) { mutableStateOf(currentTimeMillis()) }
     LaunchedEffect(nudgeUnlockAtMs) {
@@ -345,6 +375,11 @@ fun ChallengeDetailSheetContent(
                     ) {
                         Column {
                             Text(
+                                text = str("Takım Toplamı", "Team Total"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
                                 text = "${formatChallengeNumber(ch.coopCurrentValue)} / ${formatChallengeNumber(ch.coopTargetValue)} $unit",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
                                 color = MaterialTheme.colorScheme.onSurface
@@ -441,12 +476,24 @@ fun ChallengeDetailSheetContent(
             }
         }
 
-        // Current Round 7-Day Matrix (Active competitive challenges)
-        if (!isCoop && ch.statusEnum == ChallengeStatus.ACTIVE && acceptedParticipants.any { it.currentRoundDays.isNotEmpty() }) {
-            Text(
-                text = str("Bu Haftanın Günlük Takibi", "This Week's 7-Day Tracker"),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-            )
+        // Current Round 7-Day Matrix (Both Competitive & Co-op active challenges)
+        if (ch.statusEnum == ChallengeStatus.ACTIVE && acceptedParticipants.any { it.currentRoundDays.isNotEmpty() }) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = str("Bu Haftanın Günlük Takibi", "This Week's 7-Day Tracker"),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                )
+                if (supportsProofPhotos) {
+                    Text(
+                        text = str(
+                            "📸 Günlük tik için spor + anlık kamera fotoğrafı gerekir. Güne dokunup ekleyebilir veya fotoyu görebilirsin.",
+                            "📸 Both a workout and a live camera photo are required. Tap a day to snap or view the photo."
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             acceptedParticipants.forEach { p ->
                 GlassCard(
@@ -478,15 +525,22 @@ fun ChallengeDetailSheetContent(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = str(
-                                        "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} gün • Toplam ${p.roundPoints} tur puanı",
-                                        "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} days • ${p.roundPoints} round pts"
-                                    ),
+                                    text = if (isCoop) {
+                                        str(
+                                            "Bu hafta ${p.currentRoundQualifiedDays} tikli gün",
+                                            "${p.currentRoundQualifiedDays} checked days this week"
+                                        )
+                                    } else {
+                                        str(
+                                            "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} gün • Toplam ${p.roundPoints} tur puanı",
+                                            "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} days • ${p.roundPoints} round pts"
+                                        )
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (p.hasMetCurrentRoundTarget) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (p.hasMetCurrentRoundTarget && !isCoop) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (p.hasMetCurrentRoundTarget) {
+                            if (!isCoop && p.hasMetCurrentRoundTarget) {
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = Color(0xFF10B981).copy(alpha = 0.18f)
@@ -506,12 +560,19 @@ fun ChallengeDetailSheetContent(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             p.currentRoundDays.forEach { day ->
+                                val isToday = !day.isFuture && day.date == todayIso
                                 val isMissedPast = !day.isFuture && !day.isQualified && day.date < todayIso
-                                val isTodayPending = !day.isFuture && !day.isQualified && day.date == todayIso
+                                val isPartialProgress = supportsProofPhotos && !day.isFuture && !day.isQualified && (day.hasWorkout || day.hasPhoto)
+                                val isTodayActionable = p.isCurrentUser && supportsProofPhotos && isToday
+                                val hasViewablePhoto = day.hasPhoto && !day.photoUrl.isNullOrBlank()
+                                val isUploadingThisDay = p.isCurrentUser && isUploadingPhoto && uploadingPhotoDate == day.date
+                                val isClickable = !isUploadingThisDay && (hasViewablePhoto || isTodayActionable)
+
                                 val bg = when {
                                     day.isQualified -> Color(0xFF10B981).copy(alpha = 0.20f)
+                                    isPartialProgress -> Color(0xFFF59E0B).copy(alpha = 0.18f)
                                     isMissedPast -> Color(0xFFEF4444).copy(alpha = 0.14f)
-                                    isTodayPending -> accent.copy(alpha = 0.12f)
+                                    isToday -> accent.copy(alpha = 0.14f)
                                     else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
                                 }
                                 Column(
@@ -519,6 +580,33 @@ fun ChallengeDetailSheetContent(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(bg)
+                                        .then(
+                                            if (isTodayActionable && !day.isQualified) {
+                                                Modifier.border(
+                                                    width = 1.dp,
+                                                    color = accent.copy(alpha = 0.65f),
+                                                    shape = RoundedCornerShape(10.dp)
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .then(
+                                            if (isClickable) {
+                                                Modifier.clickable {
+                                                    if (hasViewablePhoto) {
+                                                        viewingProof = ChallengeProofPhotoViewerState(
+                                                            participant = p,
+                                                            day = day
+                                                        )
+                                                    } else if (isTodayActionable) {
+                                                        onRequestCameraProof(day.date)
+                                                    }
+                                                }
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .padding(vertical = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -529,45 +617,104 @@ fun ChallengeDetailSheetContent(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Box(
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                when {
-                                                    day.isQualified -> Color(0xFF10B981)
-                                                    isMissedPast -> Color(0xFFEF4444)
-                                                    day.isFuture -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                                                    else -> Color.Transparent
-                                                }
-                                            )
-                                            .then(
-                                                if (isTodayPending) {
-                                                    Modifier.border(1.5.dp, accent.copy(alpha = 0.7f), CircleShape)
-                                                } else {
-                                                    Modifier
-                                                }
-                                            ),
+                                        modifier = Modifier.size(30.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         when {
-                                            day.isQualified -> Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            isMissedPast -> Icon(
-                                                imageVector = Icons.Rounded.Close,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(13.dp)
-                                            )
+                                            isUploadingThisDay -> {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(18.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = accent
+                                                )
+                                            }
+                                            hasViewablePhoto -> {
+                                                Box(modifier = Modifier.size(30.dp)) {
+                                                    AsyncImage(
+                                                        model = day.photoUrl,
+                                                        contentDescription = str("Antrenman fotoğrafı", "Workout proof photo"),
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .border(
+                                                                width = 1.5.dp,
+                                                                color = if (day.isQualified) Color(0xFF10B981) else Color(0xFFF59E0B),
+                                                                shape = RoundedCornerShape(8.dp)
+                                                            )
+                                                    )
+                                                    if (day.isQualified) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(13.dp)
+                                                                .align(Alignment.BottomEnd)
+                                                                .clip(CircleShape)
+                                                                .background(Color(0xFF10B981)),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Check,
+                                                                contentDescription = null,
+                                                                tint = Color.White,
+                                                                modifier = Modifier.size(9.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            else -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            when {
+                                                                day.isQualified -> Color(0xFF10B981)
+                                                                isPartialProgress -> Color(0xFFF59E0B).copy(alpha = 0.25f)
+                                                                isMissedPast -> Color(0xFFEF4444)
+                                                                day.isFuture -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                                                else -> Color.Transparent
+                                                            }
+                                                        )
+                                                        .then(
+                                                            if (isToday && !day.isQualified) {
+                                                                Modifier.border(1.5.dp, accent.copy(alpha = 0.75f), CircleShape)
+                                                            } else {
+                                                                Modifier
+                                                            }
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    when {
+                                                        day.isQualified -> Icon(
+                                                            imageVector = Icons.Rounded.Check,
+                                                            contentDescription = null,
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                        isTodayActionable -> Icon(
+                                                            imageVector = Icons.Rounded.PhotoCamera,
+                                                            contentDescription = str("Fotoğraf çek", "Take photo"),
+                                                            tint = if (day.hasWorkout) Color(0xFFF59E0B) else accent,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                        isMissedPast -> Icon(
+                                                            imageVector = Icons.Rounded.Close,
+                                                            contentDescription = null,
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                     Text(
                                         text = when {
                                             day.isFuture -> "·"
-                                            isWorkout -> "${day.actualValue}${str("dk", "m")}"
+                                            supportsProofPhotos && isTodayActionable && !day.hasPhoto && day.hasWorkout -> str("Foto!", "Snap!")
+                                            supportsProofPhotos && day.hasPhoto && !day.hasWorkout && !isMissedPast -> str("Spor!", "Log!")
+                                            supportsProofPhotos -> "${day.actualValue}${str("dk", "m")}"
                                             day.actualValue > 0 -> "${day.actualValue}"
                                             else -> "0"
                                         },
@@ -577,6 +724,7 @@ fun ChallengeDetailSheetContent(
                                         ),
                                         color = when {
                                             day.isQualified -> Color(0xFF10B981)
+                                            isPartialProgress -> Color(0xFFF59E0B)
                                             isMissedPast -> Color(0xFFEF4444)
                                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                                         },
@@ -722,5 +870,99 @@ fun ChallengeDetailSheetContent(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ChallengeProofPhotoDialog(
+    participant: ChallengeParticipantDto,
+    day: ChallengeDayProgressDto,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AvatarImage(
+                        profileImageUrl = participant.profileImageUrl,
+                        fallbackInitial = participant.name,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (participant.isCurrentUser) {
+                                "${participant.name} (${str("Sen", "You")})"
+                            } else {
+                                participant.name
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${day.date} • ${day.actualValue}/${day.targetValue} ${str("dk", "min")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = str("Kapat", "Close"))
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(3f / 4f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = day.photoUrl,
+                        contentDescription = str("Antrenman kanıt fotoğrafı", "Workout proof photo"),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (day.isQualified) {
+                            Color(0xFF10B981).copy(alpha = 0.92f)
+                        } else {
+                            Color(0xFFF59E0B).copy(alpha = 0.92f)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = if (day.isQualified) {
+                                str("Spor + Foto ✓", "Workout + Photo ✓")
+                            } else {
+                                str("Spor kaydı bekleniyor", "Waiting for workout log")
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (day.isQualified) Color.White else Color.Black,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }

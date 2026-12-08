@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.utils.rememberCameraPhotoLauncher
 import kotlinx.coroutines.Dispatchers
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -20,6 +22,7 @@ fun ChallengeScreenRoot(
     viewModel: ChallengeViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
+    val cameraLauncher = rememberCameraPhotoLauncher()
 
     LaunchedEffect(pendingFriendIdToChallenge) {
         if (pendingFriendIdToChallenge != null && !state.isGuest) {
@@ -53,6 +56,39 @@ fun ChallengeScreenRoot(
         state = state,
         onIntent = viewModel::onIntent,
         onOpenGuestAuth = onOpenGuestAuth,
+        onRequestCameraProof = { challengeId, date ->
+            if (!cameraLauncher.isCameraAvailable) {
+                onShowToast(
+                    trEn(
+                        "Bu cihazda kamera kullanılamıyor.",
+                        "Camera is not available on this device."
+                    )
+                )
+            } else {
+                cameraLauncher.launchCameraProof(
+                    maxDimensionPx = 640,
+                    jpegQuality = 62
+                ) { captured ->
+                    val base64 = captured.base64
+                    if (!base64.isNullOrBlank()) {
+                        viewModel.onIntent(
+                            ChallengeIntent.OnUploadChallengePhoto(
+                                challengeId = challengeId,
+                                date = date,
+                                imageBase64 = base64
+                            )
+                        )
+                    } else {
+                        onShowToast(
+                            trEn(
+                                "Fotoğraf işlenemedi, lütfen tekrar dene.",
+                                "Could not process photo, please try again."
+                            )
+                        )
+                    }
+                }
+            }
+        },
         modifier = modifier
     )
 }

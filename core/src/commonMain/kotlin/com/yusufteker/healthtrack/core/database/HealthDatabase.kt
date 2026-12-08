@@ -1267,14 +1267,25 @@ class HealthDatabase(
 
     fun observeActiveWorkoutProgram(userId: Int): Flow<WorkoutProgram?> =
         _workoutProgramsFlow.map { list ->
-            list.filter { it.userId == userId }
+            list.filter { it.userId == userId && !it.isSavedTemplate }
                 .maxByOrNull { maxOf(it.updatedAt, it.createdAt) }
         }
 
     fun getActiveWorkoutProgramSync(userId: Int): WorkoutProgram? =
         _workoutProgramsFlow.value
-            .filter { it.userId == userId }
+            .filter { it.userId == userId && !it.isSavedTemplate }
             .maxByOrNull { maxOf(it.updatedAt, it.createdAt) }
+
+    fun observeSavedWorkoutPrograms(userId: Int): Flow<List<WorkoutProgram>> =
+        _workoutProgramsFlow.map { list ->
+            list.filter { it.userId == userId && it.isSavedTemplate }
+                .sortedByDescending { maxOf(it.updatedAt, it.createdAt) }
+        }
+
+    fun getSavedWorkoutProgramsSync(userId: Int): List<WorkoutProgram> =
+        _workoutProgramsFlow.value
+            .filter { it.userId == userId && it.isSavedTemplate }
+            .sortedByDescending { maxOf(it.updatedAt, it.createdAt) }
 
     suspend fun saveWorkoutProgram(program: WorkoutProgram) = dbMutex.withLock {
         val current = _workoutProgramsFlow.value.toMutableList()
@@ -1289,9 +1300,14 @@ class HealthDatabase(
         } else {
             current.add(stamped)
         }
-        val userPrograms = current.filter { it.userId == stamped.userId }
+        val activeUserPrograms = current.filter { it.userId == stamped.userId && !it.isSavedTemplate }
             .sortedByDescending { maxOf(it.updatedAt, it.createdAt) }
-        val toEvict = if (userPrograms.size > 4) userPrograms.drop(4).map { it.id } else emptyList()
+        val savedUserTemplates = current.filter { it.userId == stamped.userId && it.isSavedTemplate }
+            .sortedByDescending { maxOf(it.updatedAt, it.createdAt) }
+        val toEvict = buildList {
+            if (activeUserPrograms.size > 4) addAll(activeUserPrograms.drop(4).map { it.id })
+            if (savedUserTemplates.size > 20) addAll(savedUserTemplates.drop(20).map { it.id })
+        }
         if (toEvict.isNotEmpty()) {
             current.removeAll { it.id in toEvict }
         }

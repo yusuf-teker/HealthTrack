@@ -24,6 +24,7 @@ data class ProfileState(
     val username: String = "",
     val profileImageUrl: String? = null,
     val weightKg: Double = 72.0,
+    val latestBodyFatPercent: Double? = null,
     val targetWeightKg: Double = 70.0,
     val heightCm: Double = 175.0,
     val age: Int = 26,
@@ -83,7 +84,7 @@ data class ProfileState(
     val errorMessage: String? = null
 ) {
     val targetProteinG: Double
-        get() = calculateProteinTarget(weightKg, fitnessGoal)
+        get() = calculateProteinTarget(weightKg, fitnessGoal, latestBodyFatPercent)
 
     val bmi: Double
         get() {

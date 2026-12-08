@@ -4,10 +4,13 @@ import com.russhwolf.settings.MapSettings
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.SyncStatus
+import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.sync.SyncEngine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SyncEngineLogicTest {
@@ -85,5 +88,34 @@ class SyncEngineLogicTest {
         assertEquals("Daha yeni sunucu verisi", current?.rawText)
         assertEquals(250, current?.totalCalories)
         assertEquals(SyncStatus.SYNCED, current?.syncStatus)
+    }
+
+    @Test
+    fun testWorkoutOneMinuteGraceWindowDefersNewAndAllowsDeletedOrExpired() {
+        val createdAt = 1_000_000L
+        val freshWorkout = WorkoutLog(
+            id = "workout_grace_1",
+            userId = 1,
+            date = "2026-12-07",
+            rawText = "Koşu 30 dk",
+            caloriesBurned = 280,
+            durationMinutes = 30,
+            createdAt = createdAt,
+            updatedAt = createdAt,
+            syncStatus = SyncStatus.PENDING,
+            isDeleted = false
+        )
+
+        // 10 seconds after creation: still inside 1-minute grace window
+        assertTrue(SyncEngine.isWorkoutInGraceWindow(freshWorkout, createdAt + 10_000L))
+        assertEquals(50_000L, SyncEngine.remainingWorkoutGraceMs(freshWorkout, createdAt + 10_000L))
+
+        // If user deletes within 1 minute: no longer deferred (tombstone never notifies)
+        val deletedWithinGrace = freshWorkout.copy(isDeleted = true)
+        assertFalse(SyncEngine.isWorkoutInGraceWindow(deletedWithinGrace, createdAt + 15_000L))
+
+        // After 60 seconds: grace window expired -> ready to push and notify
+        assertFalse(SyncEngine.isWorkoutInGraceWindow(freshWorkout, createdAt + 60_000L))
+        assertEquals(0L, SyncEngine.remainingWorkoutGraceMs(freshWorkout, createdAt + 60_000L))
     }
 }

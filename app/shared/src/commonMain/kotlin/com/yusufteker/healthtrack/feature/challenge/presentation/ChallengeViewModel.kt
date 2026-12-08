@@ -243,6 +243,11 @@ class ChallengeViewModel(
             is ChallengeIntent.OnLeaveOrCancelChallenge -> leaveOrCancel(intent.challengeId)
             is ChallengeIntent.OnNudgeChallenge -> nudgeChallenge(intent.challengeId)
             is ChallengeIntent.OnClaimReward -> claimReward(intent.challengeId)
+            is ChallengeIntent.OnUploadChallengePhoto -> uploadChallengePhoto(
+                challengeId = intent.challengeId,
+                date = intent.date,
+                imageBase64 = intent.imageBase64
+            )
             is ChallengeIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
             is ChallengeIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
         }
@@ -581,6 +586,57 @@ class ChallengeViewModel(
                                 error = err,
                                 operationTr = "Ödül işaretlenemedi",
                                 operationEn = "Could not mark reward"
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun uploadChallengePhoto(challengeId: String, date: String, imageBase64: String) {
+        if (_state.value.isUploadingPhoto) return
+        viewModelScope.launch {
+            _state.update { it.copy(isUploadingPhoto = true, uploadingPhotoDate = date) }
+            apiClient.uploadChallengePhoto(
+                challengeId = challengeId,
+                date = date,
+                imageBase64 = imageBase64
+            )
+                .onSuccess { updatedDetail ->
+                    val myToday = updatedDetail.challenge.participants
+                        .firstOrNull { it.isCurrentUser }
+                        ?.currentRoundDays
+                        ?.firstOrNull { it.date == date }
+                    val message = if (myToday?.isQualified == true) {
+                        trEn(
+                            "Fotoğraf eklendi — bugünün tiki tamamlandı! ✓📸",
+                            "Photo added — today is checked off! ✓📸"
+                        )
+                    } else {
+                        trEn(
+                            "Fotoğraf eklendi! Bugünün tiki için antrenmanını da kaydet 📸",
+                            "Photo added! Log your workout too to complete today 📸"
+                        )
+                    }
+                    _state.update {
+                        it.copy(
+                            isUploadingPhoto = false,
+                            uploadingPhotoDate = null,
+                            selectedDetail = updatedDetail,
+                            infoMessage = message
+                        )
+                    }
+                    challengeRepository.refresh(force = true)
+                }
+                .onFailure { err ->
+                    _state.update {
+                        it.copy(
+                            isUploadingPhoto = false,
+                            uploadingPhotoDate = null,
+                            errorMessage = formatActionableApiError(
+                                error = err,
+                                operationTr = "Fotoğraf yüklenemedi",
+                                operationEn = "Could not upload photo"
                             )
                         )
                     }

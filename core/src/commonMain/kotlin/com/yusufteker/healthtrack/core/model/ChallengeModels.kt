@@ -212,7 +212,16 @@ data class ChallengeDayProgressDto(
     val isQualified: Boolean,
     val isFuture: Boolean,
     val actualValue: Int,
-    val targetValue: Int
+    val targetValue: Int,
+    val hasWorkout: Boolean = false,
+    val hasPhoto: Boolean = false,
+    val photoUrl: String? = null
+)
+
+@Serializable
+data class UploadChallengePhotoRequestDto(
+    val date: String,
+    val imageBase64: String
 )
 
 @Serializable

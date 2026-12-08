@@ -1,5 +1,7 @@
 package com.yusufteker.healthtrack.core.sync
 
+import com.russhwolf.settings.MapSettings
+import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.model.BreathingPattern
 import com.yusufteker.healthtrack.core.model.EquipmentInventory
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
@@ -10,6 +12,7 @@ import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
 import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
 import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -340,5 +343,229 @@ class WorkoutProgramGeneratorTest {
         val highFatBurn = sampleDay.estimatedCalories(85.0, biometrics = higherFatBio)
         assertTrue(heavyBurn > lightBurn, "Heavier load ($heavyBurn kcal) should burn more than lighter load ($lightBurn kcal)")
         assertTrue(heavyBurn > highFatBurn, "Leaner 85kg athlete ($heavyBurn kcal) should burn more than 32% fat 85kg ($highFatBurn kcal)")
+    }
+
+    @Test
+    fun customSelectedDaysAreRespectedInGymAndHomeEnvironments() {
+        val customRest = setOf(0, 2, 4, 6) // Active: Tue (1), Thu (3), Sat (5)
+        val gymInv = EquipmentInventory(
+            environment = TrainingEnvironment.GYM,
+            gymEquipment = WorkoutEquipment.fullGymEquipment,
+            restDayIndices = customRest
+        )
+        val program = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 1,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = gymInv
+        )
+        val weekDays = program.weeks.first().days
+        val activeIndices = weekDays.filterNot { it.isRestDay }.map { it.dayIndex }
+        val restIndices = weekDays.filter { it.isRestDay }.map { it.dayIndex }.toSet()
+        assertEquals(listOf(1, 3, 5), activeIndices)
+        assertEquals(customRest, restIndices)
+    }
+
+    @Test
+    fun smartProgramOnlyFavoritesRestrictsToFavoriteEquipment() {
+        val favGear = setOf(WorkoutEquipment.DUMBBELL, WorkoutEquipment.ADJUSTABLE_BENCH)
+        val gymInv = EquipmentInventory(
+            environment = TrainingEnvironment.GYM,
+            gymEquipment = WorkoutEquipment.fullGymEquipment,
+            favoriteEquipment = favGear
+        )
+        val program = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 1,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = gymInv,
+            onlyFavorites = true
+        )
+        val allPlanned = program.weeks.first().days.flatMap { it.exercises }
+        assertTrue(allPlanned.isNotEmpty(), "Favorites-only smart program should generate exercises")
+        allPlanned.forEach { planned ->
+            val def = ExerciseCatalog.byId(planned.exerciseId)
+            assertTrue(
+                def != null && def.requiredEquipment.any { it in favGear },
+                "Exercise ${planned.exerciseId} should use at least one favorite equipment"
+            )
+        }
+    }
+
+    @Test
+    fun savedWorkoutTemplatesStaySeparateFromActiveProgram() = runTest {
+        val db = HealthDatabase(MapSettings())
+        val active = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 7,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = EquipmentInventory(),
+            programName = "Aktif Haftam"
+        )
+        val savedTemplate = active.copy(
+            id = "saved_tpl_1",
+            name = "Kayıtlı Favori Haftam",
+            isSavedTemplate = true
+        )
+        db.saveWorkoutProgram(active)
+        db.saveWorkoutProgram(savedTemplate)
+
+        assertEquals(active.id, db.getActiveWorkoutProgramSync(7)?.id)
+        val savedList = db.getSavedWorkoutProgramsSync(7)
+        assertEquals(1, savedList.size)
+        assertEquals("Kayıtlı Favori Haftam", savedList.first().name)
+    }
+
+    @Test
+    fun regenerateDayForFocusBuildsLegsOnlyOrChestOnlyOnChosenDay() {
+        val gymInv = EquipmentInventory(
+            environment = TrainingEnvironment.GYM,
+            gymEquipment = WorkoutEquipment.fullGymEquipment
+        )
+        val program = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 1,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 4,
+            sessionMinutes = 45,
+            inventory = gymInv
+        )
+
+        // Thursday (3) -> Legs only
+        val legsDay = WorkoutProgramGenerator.regenerateDayForFocus(
+            program = program,
+            weekNumber = 1,
+            dayIndex = 3,
+            selectedMuscles = setOf(MuscleCategory.LEGS)
+        )
+        assertFalse(legsDay.isRestDay)
+        assertEquals("Bacak Odaklı", legsDay.titleTr)
+        assertEquals(5, legsDay.exercises.size)
+        legsDay.exercises.forEach { ex ->
+            val def = ExerciseCatalog.byId(ex.exerciseId)
+            assertTrue(
+                def != null && (def.primaryMuscle == MuscleCategory.LEGS || MuscleCategory.LEGS in def.secondaryMuscles),
+                "Expected leg exercise, got ${ex.exerciseId}"
+            )
+        }
+
+        // Tuesday (1) -> Chest + Triceps
+        val chestTriDay = WorkoutProgramGenerator.regenerateDayForFocus(
+            program = program,
+            weekNumber = 1,
+            dayIndex = 1,
+            selectedMuscles = setOf(MuscleCategory.CHEST, MuscleCategory.TRICEPS)
+        )
+        assertEquals("${MuscleCategory.CHEST.labelTr} & ${MuscleCategory.TRICEPS.labelTr}", chestTriDay.titleTr)
+        assertEquals(5, chestTriDay.exercises.size)
+        chestTriDay.exercises.forEach { ex ->
+            val def = ExerciseCatalog.byId(ex.exerciseId)
+            assertTrue(
+                def != null && (def.primaryMuscle == MuscleCategory.CHEST || def.primaryMuscle == MuscleCategory.TRICEPS),
+                "Expected chest or triceps exercise, got ${ex.exerciseId}"
+            )
+        }
+    }
+
+    @Test
+    fun customPerDayMuscleFocusGeneratesRequestedMusclesPerDay() {
+        val customFocus = mapOf(
+            1 to setOf(MuscleCategory.SHOULDERS), // Tue
+            3 to setOf(MuscleCategory.LEGS),      // Thu
+            5 to setOf(MuscleCategory.CHEST, MuscleCategory.TRICEPS), // Sat
+            6 to setOf(MuscleCategory.FULL_BODY)  // Sun
+        )
+        val gymInv = EquipmentInventory(
+            environment = TrainingEnvironment.GYM,
+            gymEquipment = WorkoutEquipment.fullGymEquipment,
+            restDayIndices = setOf(0, 2, 4),
+            dayMuscleFocus = customFocus
+        )
+        val program = WorkoutProgramGenerator.generateSmartProgram(
+            userId = 1,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 4,
+            sessionMinutes = 45,
+            inventory = gymInv
+        )
+
+        val tue = program.dayFor(1, 1)!!
+        assertFalse(tue.isRestDay)
+        assertEquals("Omuz Odaklı", tue.titleTr)
+        assertTrue(tue.exercises.isNotEmpty())
+        tue.exercises.forEach { ex ->
+            val def = ExerciseCatalog.byId(ex.exerciseId)!!
+            assertTrue(
+                def.primaryMuscle == MuscleCategory.SHOULDERS || MuscleCategory.SHOULDERS in def.secondaryMuscles,
+                "Expected shoulder exercise on Tue, got ${ex.exerciseId}"
+            )
+        }
+
+        val thu = program.dayFor(1, 3)!!
+        assertFalse(thu.isRestDay)
+        assertEquals("Bacak Odaklı", thu.titleTr)
+        thu.exercises.forEach { ex ->
+            val def = ExerciseCatalog.byId(ex.exerciseId)!!
+            assertTrue(
+                def.primaryMuscle == MuscleCategory.LEGS || MuscleCategory.LEGS in def.secondaryMuscles,
+                "Expected leg exercise on Thu, got ${ex.exerciseId}"
+            )
+        }
+
+        val sat = program.dayFor(1, 5)!!
+        assertFalse(sat.isRestDay)
+        assertEquals("${MuscleCategory.CHEST.labelTr} & ${MuscleCategory.TRICEPS.labelTr}", sat.titleTr)
+        sat.exercises.forEach { ex ->
+            val def = ExerciseCatalog.byId(ex.exerciseId)!!
+            assertTrue(
+                def.primaryMuscle == MuscleCategory.CHEST || def.primaryMuscle == MuscleCategory.TRICEPS,
+                "Expected chest or triceps exercise on Sat, got ${ex.exerciseId}"
+            )
+        }
+
+        val sun = program.dayFor(1, 6)!!
+        assertFalse(sun.isRestDay)
+        assertEquals("Tüm Vücut", sun.titleTr)
+        assertTrue(sun.exercises.isNotEmpty())
+    }
+
+    @Test
+    fun blankManualProgramAppliesCustomDayFocusTitles() {
+        val customFocus = mapOf(
+            1 to setOf(MuscleCategory.SHOULDERS),
+            3 to setOf(MuscleCategory.LEGS),
+            5 to setOf(MuscleCategory.CHEST)
+        )
+        val inv = EquipmentInventory(
+            environment = TrainingEnvironment.GYM,
+            restDayIndices = setOf(0, 2, 4, 6),
+            dayMuscleFocus = customFocus
+        )
+        val program = WorkoutProgramGenerator.createBlankManualProgram(
+            userId = 1,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = inv,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE
+        )
+
+        assertEquals("Omuz Odaklı", program.dayFor(1, 1)!!.titleTr)
+        assertEquals("Bacak Odaklı", program.dayFor(1, 3)!!.titleTr)
+        assertEquals("Göğüs Odaklı", program.dayFor(1, 5)!!.titleTr)
+        assertTrue(program.dayFor(1, 0)!!.isRestDay)
     }
 }

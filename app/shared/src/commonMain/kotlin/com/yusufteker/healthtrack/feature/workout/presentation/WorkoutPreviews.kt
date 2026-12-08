@@ -5,6 +5,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.sync.WorkoutActivityRange
+import com.yusufteker.healthtrack.core.sync.WorkoutChartMetric
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
 
 private val sampleWorkouts = listOf(
@@ -55,6 +57,46 @@ private val pastWorkouts = listOf(
         caloriesBurned = 345,
         durationMinutes = 84,
         aiAnalysis = "⌚ Huawei Health • 6.3 km • 8420 adım • MET kalori hesabı"
+    ),
+    WorkoutLog(
+        id = "wk_past_1",
+        userId = 1,
+        date = "2026-11-04",
+        rawText = "35 dk Tempolu Koşu",
+        caloriesBurned = 360,
+        durationMinutes = 35
+    ),
+    WorkoutLog(
+        id = "wk_past_2",
+        userId = 1,
+        date = "2026-11-03",
+        rawText = "50 dk Fitness & Ağırlık",
+        caloriesBurned = 290,
+        durationMinutes = 50
+    ),
+    WorkoutLog(
+        id = "wk_past_3",
+        userId = 1,
+        date = "2026-11-02",
+        rawText = "40 dk Bisiklet",
+        caloriesBurned = 310,
+        durationMinutes = 40
+    ),
+    WorkoutLog(
+        id = "wk_past_4",
+        userId = 1,
+        date = "2026-10-18",
+        rawText = "45 dk Yüzme",
+        caloriesBurned = 410,
+        durationMinutes = 45
+    ),
+    WorkoutLog(
+        id = "wk_past_5",
+        userId = 1,
+        date = "2026-09-22",
+        rawText = "60 dk Futbol",
+        caloriesBurned = 480,
+        durationMinutes = 60
     )
 )
 
@@ -132,6 +174,34 @@ fun WorkoutScreenEnglishPreview() {
     HealthTrackTheme(darkTheme = true, language = AppLanguage.EN) {
         WorkoutScreen(
             state = populatedWorkoutState,
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutScreenWeeklyChartDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutScreen(
+            state = populatedWorkoutState.copy(
+                activityRange = WorkoutActivityRange.WEEK,
+                activityMetric = WorkoutChartMetric.CALORIES
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutScreenYearlyChartLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutScreen(
+            state = populatedWorkoutState.copy(
+                activityRange = WorkoutActivityRange.YEAR,
+                activityMetric = WorkoutChartMetric.DURATION
+            ),
             onIntent = {}
         )
     }

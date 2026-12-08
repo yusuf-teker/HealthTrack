@@ -156,7 +156,8 @@ fun calculateProteinTarget(
  * - Uses Katch-McArdle BMR (370 + 21.6 × LBM) when bodyFatPercent is known (more accurate for
  *   differing muscle/fat compositions at the same body weight).
  * - Falls back to Mifflin-St Jeor BMR when bodyFatPercent is unknown.
- * - Multiplied by light activity (1.375) + goal offset (with body-fat-aware Body Recomp deficit).
+ * - Multiplied by sedentary baseline (1.2) because explicit workouts and step calories are already
+ *   tracked and added separately to daily calorie balance, plus goal offset (with body-fat-aware Body Recomp deficit).
  * Rounded to the nearest 50 kcal.
  */
 fun calculateCalorieTarget(
@@ -177,7 +178,7 @@ fun calculateCalorieTarget(
     } else {
         10.0 * w + 6.25 * h - 5.0 * a + if (isFemale) -161.0 else 5.0
     }
-    val tdee = bmr * 1.375
+    val tdee = bmr * 1.2
     val offset = when (goal) {
         FitnessGoal.LOSE_WEIGHT -> -400
         FitnessGoal.BODY_RECOMP -> when {

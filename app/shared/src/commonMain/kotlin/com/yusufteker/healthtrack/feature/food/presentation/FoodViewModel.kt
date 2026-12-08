@@ -172,9 +172,14 @@ class FoodViewModel(
 
     private fun resolveDayWeightAndProtein(date: String): DayWeightInfo {
         val fitnessGoal = profilePrefs.getFitnessGoal()
+        val fallbackBodyFat = cachedWeights
+            .filter { it.date <= date && it.bodyFatPercent != null }
+            .maxByOrNull { it.date }
+            ?.bodyFatPercent
+            ?: cachedWeights.filter { it.bodyFatPercent != null }.maxByOrNull { it.date }?.bodyFatPercent
         val exactEntry = cachedWeights.firstOrNull { it.date == date }
         if (exactEntry != null) {
-            val targetProtein = calculateProteinTarget(exactEntry.weightKg, fitnessGoal)
+            val targetProtein = calculateProteinTarget(exactEntry.weightKg, fitnessGoal, exactEntry.bodyFatPercent ?: fallbackBodyFat)
             return DayWeightInfo(
                 weightKg = exactEntry.weightKg,
                 isExactForDate = true,
@@ -185,7 +190,7 @@ class FoodViewModel(
 
         val pastEntry = cachedWeights.filter { it.date <= date }.maxByOrNull { it.date }
         if (pastEntry != null) {
-            val targetProtein = calculateProteinTarget(pastEntry.weightKg, fitnessGoal)
+            val targetProtein = calculateProteinTarget(pastEntry.weightKg, fitnessGoal, pastEntry.bodyFatPercent ?: fallbackBodyFat)
             return DayWeightInfo(
                 weightKg = pastEntry.weightKg,
                 isExactForDate = false,
@@ -196,7 +201,7 @@ class FoodViewModel(
 
         val anyEntry = cachedWeights.minByOrNull { it.date } ?: cachedWeights.maxByOrNull { it.date }
         if (anyEntry != null) {
-            val targetProtein = calculateProteinTarget(anyEntry.weightKg, fitnessGoal)
+            val targetProtein = calculateProteinTarget(anyEntry.weightKg, fitnessGoal, anyEntry.bodyFatPercent ?: fallbackBodyFat)
             return DayWeightInfo(
                 weightKg = anyEntry.weightKg,
                 isExactForDate = false,
@@ -207,7 +212,7 @@ class FoodViewModel(
 
         val profileWeight = profilePrefs.getWeight().takeIf { it > 0.0 }
         val effectiveWeight = profileWeight ?: 70.0
-        val targetProtein = calculateProteinTarget(effectiveWeight, fitnessGoal)
+        val targetProtein = calculateProteinTarget(effectiveWeight, fitnessGoal, fallbackBodyFat)
         return DayWeightInfo(
             weightKg = profileWeight,
             isExactForDate = false,
@@ -1072,6 +1077,7 @@ class FoodViewModel(
                 val sorted = entries.sortedBy { it.date }
                 val profileWeight = profilePrefs.getWeight().takeIf { it > 0.0 }
                 val latest = sorted.lastOrNull()?.weightKg ?: profileWeight
+                val latestBodyFat = sorted.lastOrNull { it.bodyFatPercent != null }?.bodyFatPercent
                 val recentEntries = sorted.takeLast(7)
                 val diff = if (recentEntries.size >= 2) {
                     val first = recentEntries.first().weightKg
@@ -1090,6 +1096,7 @@ class FoodViewModel(
                     recomputeBioTelemetry(
                         current.copy(
                             latestWeightKg = latest,
+                            latestBodyFatPercent = latestBodyFat,
                             weightDifferenceKg = diff,
                             recentWeights = recentWeights,
                             fitnessGoal = fitnessGoal,

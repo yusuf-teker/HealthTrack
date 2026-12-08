@@ -36,6 +36,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.NutritionGoal
 import com.yusufteker.healthtrack.core.model.calculateMacroTargets
+import com.yusufteker.healthtrack.core.model.calculateProteinTarget
 import com.yusufteker.healthtrack.core.utils.toLocaleDoubleOrNull
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
@@ -52,13 +53,14 @@ fun EditGoalsDialog(
     heightCm: Double = currentGoal.heightCm ?: 175.0,
     age: Int = currentGoal.age ?: 26,
     gender: String = currentGoal.gender ?: "MALE",
+    bodyFatPercent: Double? = null,
     onDismiss: () -> Unit,
     onSave: (goal: NutritionGoal, fitnessGoal: FitnessGoal) -> Unit
 ) {
     val effectiveFitnessGoal = fitnessGoal
     var selectedFitnessGoal by remember(effectiveFitnessGoal) { mutableStateOf(effectiveFitnessGoal) }
     val initialProtein = if (currentGoal.proteinG == 80.0) {
-        (currentWeight * effectiveFitnessGoal.proteinMultiplier).toInt().toString()
+        calculateProteinTarget(currentWeight, effectiveFitnessGoal, bodyFatPercent).toInt().toString()
     } else {
         currentGoal.proteinG.toInt().toString()
     }
@@ -84,7 +86,8 @@ fun EditGoalsDialog(
             heightCm = heightCm,
             age = age,
             gender = gender,
-            goal = goal
+            goal = goal,
+            bodyFatPercent = bodyFatPercent
         )
         caloriesText = macros.calories.toString()
         proteinText = macros.proteinG.toInt().toString()

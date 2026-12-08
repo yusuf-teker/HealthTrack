@@ -750,4 +750,24 @@ class HealthApiClient(
             )
         }
     }
+
+    suspend fun uploadChallengePhoto(
+        challengeId: String,
+        date: String,
+        imageBase64: String
+    ): Result<ChallengeDetailDto> = safeApiCall {
+        val response = httpClient.post("/health/challenges/$challengeId/photos") {
+            contentType(ContentType.Application.Json)
+            setBody(UploadChallengePhotoRequestDto(date = date, imageBase64 = imageBase64))
+        }
+        if (response.status.isSuccess()) {
+            response.body<ChallengeDetailDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Kanıt fotoğrafı yüklenemedi",
+                "Could not upload workout proof photo",
+                json
+            )
+        }
+    }
 }

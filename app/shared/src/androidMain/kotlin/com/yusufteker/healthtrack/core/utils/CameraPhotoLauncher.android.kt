@@ -33,6 +33,7 @@ class AndroidCameraPhotoLauncher(
     private val takePictureLauncher: androidx.activity.result.ActivityResultLauncher<Uri>,
     private val pickGalleryLauncher: androidx.activity.result.ActivityResultLauncher<String>,
     private val setCallback: ((CapturedPhoto) -> Unit) -> Unit,
+    private val setProofConfig: (Pair<Int, Int>?) -> Unit,
     private val setScanning: (Boolean) -> Unit,
     private val cropAndScanHandler: (CropRect, Int, (CapturedPhoto) -> Unit) -> Unit,
     private val isScanningState: State<Boolean>
@@ -49,8 +50,23 @@ class AndroidCameraPhotoLauncher(
         }
 
     override fun launchCamera(onPhotoCaptured: (CapturedPhoto) -> Unit) {
+        setProofConfig(null)
+        launchCameraInternal(onPhotoCaptured)
+    }
+
+    override fun launchCameraProof(
+        maxDimensionPx: Int,
+        jpegQuality: Int,
+        onPhotoCaptured: (CapturedPhoto) -> Unit
+    ) {
+        setProofConfig(maxDimensionPx.coerceIn(320, 1024) to jpegQuality.coerceIn(40, 85))
+        launchCameraInternal(onPhotoCaptured)
+    }
+
+    private fun launchCameraInternal(onPhotoCaptured: (CapturedPhoto) -> Unit) {
         if (tempCameraUri == Uri.EMPTY) {
             Napier.e("launchCamera aborted: tempCameraUri is EMPTY", tag = "CameraPhotoLauncher")
+            setProofConfig(null)
             setScanning(false)
             return
         }
@@ -63,11 +79,13 @@ class AndroidCameraPhotoLauncher(
             takePictureLauncher.launch(tempCameraUri)
         } catch (e: Exception) {
             Napier.e("launchCamera failed", e, tag = "CameraPhotoLauncher")
+            setProofConfig(null)
             setScanning(false)
         }
     }
 
     override fun launchGallery(onPhotoCaptured: (CapturedPhoto) -> Unit) {
+        setProofConfig(null)
         setCallback(onPhotoCaptured)
         setScanning(true)
         try {
@@ -123,6 +141,15 @@ private fun rotateBitmapByExif(bitmap: Bitmap, path: String): Bitmap {
     } catch (_: Exception) {
         bitmap
     }
+}
+
+private fun downscaleBitmapToMaxDim(bitmap: Bitmap, maxDim: Int): Bitmap {
+    val maxOriginal = maxOf(bitmap.width, bitmap.height)
+    if (maxOriginal <= maxDim) return bitmap
+    val ratio = maxDim.toFloat() / maxOriginal.toFloat()
+    val newWidth = (bitmap.width * ratio).toInt().coerceAtLeast(1)
+    val newHeight = (bitmap.height * ratio).toInt().coerceAtLeast(1)
+    return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
 }
 
 private fun optimizeBitmapForOcr(bitmap: Bitmap, targetDim: Int = 1800): Bitmap {
@@ -376,18 +403,42 @@ actual fun rememberCameraPhotoLauncher(): CameraPhotoLauncher {
         }
     }
 
+    val pendingProofConfigState = remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
     // High-resolution camera contract: writes to tempCameraFile via FileProvider Uri
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
+        val proofConfig = pendingProofConfigState.value
+        pendingProofConfigState.value = null
         if (success && tempCameraFile.exists() && tempCameraFile.length() > 0L) {
             coroutineScope.launch {
                 try {
-                    val fullBitmap = withContext(Dispatchers.IO) {
-                        decodeSampledBitmapFromFile(tempCameraFile.absolutePath, 2048)
+                    if (proofConfig != null) {
+                        val (maxDim, quality) = proofConfig
+                        val (imageBitmap, base64) = withContext(Dispatchers.IO) {
+                            val sampled = decodeSampledBitmapFromFile(tempCameraFile.absolutePath, maxDim)
+                            val scaled = downscaleBitmapToMaxDim(sampled, maxDim)
+                            val b64 = bitmapToBase64(scaled, quality)
+                            scaled.asImageBitmap() to b64
+                        }
+                        isScanningState.value = false
+                        onResultCallbackState.value?.invoke(
+                            CapturedPhoto(
+                                imageBitmap = imageBitmap,
+                                base64 = base64,
+                                extractedText = null,
+                                detectedBarcode = null,
+                                isCropped = false
+                            )
+                        )
+                    } else {
+                        val fullBitmap = withContext(Dispatchers.IO) {
+                            decodeSampledBitmapFromFile(tempCameraFile.absolutePath, 2048)
+                        }
+                        currentSourceBitmapState.value = fullBitmap
+                        processBitmap(fullBitmap, runOcr = true, isCropped = false)
                     }
-                    currentSourceBitmapState.value = fullBitmap
-                    processBitmap(fullBitmap, runOcr = true, isCropped = false)
                 } catch (e: Exception) {
                     Napier.e("takePicture decode/process failed", e, tag = "CameraPhotoLauncher")
                     isScanningState.value = false
@@ -437,6 +488,7 @@ actual fun rememberCameraPhotoLauncher(): CameraPhotoLauncher {
             takePictureLauncher = takePictureLauncher,
             pickGalleryLauncher = pickGalleryLauncher,
             setCallback = { onResultCallbackState.value = it },
+            setProofConfig = { pendingProofConfigState.value = it },
             setScanning = { isScanningState.value = it },
             cropAndScanHandler = ::handleCropAndScan,
             isScanningState = isScanningState

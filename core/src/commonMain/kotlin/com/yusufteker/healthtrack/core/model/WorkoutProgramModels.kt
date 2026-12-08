@@ -954,7 +954,8 @@ data class EquipmentInventory(
     ),
     val restDayIndices: Set<Int> = emptySet(),
     val favoriteEquipment: Set<WorkoutEquipment> = emptySet(),
-    val equipmentWeightsKg: Map<String, Double> = emptyMap()
+    val equipmentWeightsKg: Map<String, Double> = emptyMap(),
+    val dayMuscleFocus: Map<Int, Set<MuscleCategory>> = emptyMap()
 ) {
     fun isRestDay(dayIndex: Int): Boolean = dayIndex in restDayIndices
 
@@ -1157,6 +1158,7 @@ data class WorkoutProgram(
     val weeks: List<WorkoutProgramWeek> = emptyList(),
     val exerciseLastWeightsKg: Map<String, Double> = emptyMap(),
     val activeWeekNumber: Int = 1,
+    val isSavedTemplate: Boolean = false,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L
 ) {

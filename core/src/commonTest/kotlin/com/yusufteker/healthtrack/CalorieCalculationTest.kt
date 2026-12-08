@@ -78,16 +78,42 @@ class CalorieCalculationTest {
 
     @Test
     fun testCalorieTargetChangesWithFitnessGoal() {
-        // 80kg, 180cm, 30y male: BMR = 800 + 1125 - 150 + 5 = 1780; TDEE = 2447.5
+        // 80kg, 180cm, 30y male: BMR = 800 + 1125 - 150 + 5 = 1780; sedentary baseline TDEE = 1780 * 1.2 = 2136
         val maintain = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.MAINTAIN)
         val lose = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.LOSE_WEIGHT)
         val recomp = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.BODY_RECOMP)
         val gain = calculateCalorieTarget(80.0, 180.0, 30, "MALE", FitnessGoal.BUILD_MUSCLE)
-        assertEquals(2450, maintain)
-        assertEquals(2050, lose)
-        assertEquals(2250, recomp)
-        assertEquals(2750, gain)
+        assertEquals(2150, maintain)
+        assertEquals(1750, lose)
+        assertEquals(1950, recomp)
+        assertEquals(2450, gain)
         assertTrue(lose < recomp && recomp < maintain && maintain < gain)
+    }
+
+    @Test
+    fun testHundredKgWithBodyFatUsesKatchMcArdleAndSedentaryBaseline() {
+        // 100kg, 30% body fat -> 70kg LBM -> Katch-McArdle BMR = 370 + 21.6 * 70 = 1882
+        // Sedentary baseline TDEE = 1882 * 1.2 = 2258.4 -> rounded to 2250
+        val maintainWithBodyFat = calculateCalorieTarget(
+            weightKg = 100.0,
+            heightCm = 178.0,
+            age = 30,
+            gender = "MALE",
+            goal = FitnessGoal.MAINTAIN,
+            bodyFatPercent = 30.0
+        )
+        assertEquals(2250, maintainWithBodyFat)
+
+        // Higher body fat (35% -> 65kg LBM -> BMR = 1774 -> 2128.8 -> 2150) should be lower
+        val maintainHigherFat = calculateCalorieTarget(
+            weightKg = 100.0,
+            heightCm = 178.0,
+            age = 30,
+            gender = "MALE",
+            goal = FitnessGoal.MAINTAIN,
+            bodyFatPercent = 35.0
+        )
+        assertEquals(2150, maintainHigherFat)
     }
 
     @Test

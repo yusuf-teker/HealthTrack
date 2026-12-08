@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.feature.workoutplanner.presentation.component
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +58,8 @@ import com.yusufteker.healthtrack.core.model.BreathingPattern
 import com.yusufteker.healthtrack.core.model.ExerciseDefinition
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
 import com.yusufteker.healthtrack.core.model.WorkoutMediaConfig
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.GymMachineAnimations
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
@@ -71,7 +74,8 @@ data class RepBreathState(
     val frameCount: Int,
     val breathFill: Float,
     val isInhaling: Boolean,
-    val activePhaseDurationMs: Int = 2400
+    val activePhaseDurationMs: Int = 2400,
+    val motionProgress: Float = 0f
 )
 
 fun computeRepBreathState(
@@ -142,13 +146,17 @@ fun computeRepBreathState(
         }
     }
 
+    val rawMotion = if (inFirstPhase) phaseProgress else (1f - phaseProgress)
+    val easedMotion = KinematicsEngine.easeInOutSine(rawMotion)
+
     return RepBreathState(
         cycleProgress = p,
         frameIndex = frameIndex,
         frameCount = frameCount,
         breathFill = breathFill.coerceIn(0f, 1f),
         isInhaling = isInhaling,
-        activePhaseDurationMs = if (isInhaling) safeInhale else safeExhale
+        activePhaseDurationMs = if (isInhaling) safeInhale else safeExhale,
+        motionProgress = easedMotion
     )
 }
 
@@ -241,22 +249,24 @@ fun ExerciseAnimationBox(
     showPlayPauseControl: Boolean = false,
     showCompactBreathingBar: Boolean = true,
     initiallyPlaying: Boolean = true,
+    forcedMotionProgress: Float? = null,
     onClick: (() -> Unit)? = null,
     onRepCycleUpdate: ((RepBreathState) -> Unit)? = null
 ) {
     val language = appLang()
     val isDark = LocalIsDarkTheme.current
     val accent = Color(exercise.primaryMuscle.accentHex)
-    val remoteUrl = remember(exercise.spritePath, WorkoutMediaConfig.mediaVersion) {
-        WorkoutMediaConfig.resolveMediaUrl(exercise.spritePath)
+    val hasKinematic = remember(exercise.id) { GymMachineAnimations.isSupported(exercise.id) }
+    val remoteUrl = remember(exercise.spritePath, WorkoutMediaConfig.mediaVersion, hasKinematic) {
+        if (hasKinematic) null else WorkoutMediaConfig.resolveMediaUrl(exercise.spritePath)
     }
 
-    var isPlaying by remember(exercise.id) { mutableStateOf(initiallyPlaying) }
+    var isPlaying by remember(exercise.id) { mutableStateOf(initiallyPlaying && forcedMotionProgress == null) }
     var cycleProgress by remember(exercise.id) { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(isPlaying, exercise.id, exercise.repCycleDurationMs) {
-        if (!isPlaying) return@LaunchedEffect
-        val tickMs = 36L
+    LaunchedEffect(isPlaying, exercise.id, exercise.repCycleDurationMs, hasKinematic, forcedMotionProgress) {
+        if (!isPlaying || forcedMotionProgress != null) return@LaunchedEffect
+        val tickMs = if (hasKinematic) 16L else 36L
         val step = tickMs.toFloat() / exercise.repCycleDurationMs.toFloat()
         while (true) {
             delay(tickMs)
@@ -266,7 +276,7 @@ fun ExerciseAnimationBox(
 
     val painter = rememberAsyncImagePainter(model = remoteUrl)
     val painterState by painter.state.collectAsState()
-    val isLoaded = painterState is AsyncImagePainter.State.Success
+    val isLoaded = !hasKinematic && painterState is AsyncImagePainter.State.Success
     val intrinsic = painter.intrinsicSize
     val isThreeFrame = if (isLoaded && intrinsic.width > 0f && intrinsic.height > 0f) {
         (intrinsic.width / intrinsic.height) >= 2.5f
@@ -274,13 +284,28 @@ fun ExerciseAnimationBox(
         true
     }
 
-    val repState = computeRepBreathState(
+    val baseRepState = computeRepBreathState(
         cycleProgress = cycleProgress,
         pattern = exercise.breathingPattern,
         inhaleDurationMs = exercise.inhaleDurationMs,
         exhaleDurationMs = exercise.exhaleDurationMs,
         isThreeFrame = isThreeFrame
     )
+    val repState = if (forcedMotionProgress != null) {
+        val fp = forcedMotionProgress.coerceIn(0f, 1f)
+        val forcedIdx = when {
+            fp < 0.28f -> 0
+            fp < 0.72f -> 1
+            else -> 2
+        }
+        baseRepState.copy(
+            frameIndex = forcedIdx,
+            motionProgress = fp,
+            breathFill = 1f - fp
+        )
+    } else {
+        baseRepState
+    }
 
     LaunchedEffect(repState) {
         onRepCycleUpdate?.invoke(repState)
@@ -314,7 +339,24 @@ fun ExerciseAnimationBox(
         val boxW = maxWidth
         val boxH = maxHeight
 
-        if (isLoaded) {
+        if (hasKinematic) {
+            val reserveRatio = when {
+                showPhaseBadge && boxH < 130.dp -> 0.22f
+                showPhaseBadge -> 0.12f
+                else -> 0.03f
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                with(GymMachineAnimations) {
+                    drawExercise(
+                        exerciseId = exercise.id,
+                        motionProgress = repState.motionProgress,
+                        accent = accent,
+                        breathFill = repState.breathFill,
+                        bottomReserveRatio = reserveRatio
+                    )
+                }
+            }
+        } else if (isLoaded) {
             val totalFrames = repState.frameCount
             Crossfade(
                 targetState = repState.frameIndex,

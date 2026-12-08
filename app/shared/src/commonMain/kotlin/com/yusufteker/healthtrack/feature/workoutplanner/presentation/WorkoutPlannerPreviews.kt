@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.model.EquipmentInventory
 import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
@@ -81,6 +82,89 @@ private val previewSampleProgram = WorkoutProgram(
 
 @Preview
 @Composable
+fun WorkoutPlannerWizardStep1DarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                fitnessGoal = FitnessGoal.BUILD_MUSCLE
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerWizardStep1LightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                creationMode = ProgramCreationMode.MANUAL,
+                fitnessGoal = FitnessGoal.BODY_RECOMP
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerWizardDayFocusDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                wizardStep = WorkoutWizardStep.DAY_MUSCLE_FOCUS,
+                wizardFocusedDayIndex = 1,
+                inventory = EquipmentInventory(
+                    environment = TrainingEnvironment.GYM,
+                    restDayIndices = setOf(0, 2, 4, 6),
+                    dayMuscleFocus = mapOf(
+                        1 to setOf(MuscleCategory.SHOULDERS),
+                        3 to setOf(MuscleCategory.LEGS),
+                        5 to setOf(MuscleCategory.CHEST)
+                    )
+                )
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerWizardDayFocusLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                wizardStep = WorkoutWizardStep.DAY_MUSCLE_FOCUS,
+                wizardFocusedDayIndex = 3,
+                inventory = EquipmentInventory(
+                    environment = TrainingEnvironment.HYBRID,
+                    restDayIndices = setOf(0, 2, 4, 6),
+                    dayMuscleFocus = mapOf(
+                        1 to setOf(MuscleCategory.SHOULDERS),
+                        3 to setOf(MuscleCategory.LEGS),
+                        5 to setOf(MuscleCategory.CHEST, MuscleCategory.TRICEPS)
+                    )
+                )
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
 fun WorkoutPlannerWizardEquipmentDarkPreview() {
     HealthTrackTheme(darkTheme = true) {
         WorkoutPlannerScreen(
@@ -88,7 +172,26 @@ fun WorkoutPlannerWizardEquipmentDarkPreview() {
                 isLoading = false,
                 mode = WorkoutPlannerMode.WIZARD,
                 wizardStep = WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS,
+                equipmentGridColumns = 3,
                 inventory = EquipmentInventory(environment = TrainingEnvironment.HYBRID)
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerWizardEquipmentLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                wizardStep = WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS,
+                creationMode = ProgramCreationMode.MANUAL,
+                equipmentGridColumns = 3,
+                inventory = EquipmentInventory(environment = TrainingEnvironment.GYM)
             ),
             onIntent = {}
         )

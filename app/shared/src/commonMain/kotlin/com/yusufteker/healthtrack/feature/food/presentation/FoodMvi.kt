@@ -68,6 +68,7 @@ data class FoodState(
     val nutrientBars: List<NutrientProgress> = emptyList(),
     val isEditGoalsDialogOpen: Boolean = false,
     val latestWeightKg: Double? = null,
+    val latestBodyFatPercent: Double? = null,
     val weightDifferenceKg: Double? = null,
     val recentWeights: List<Double> = emptyList(),
     val pendingAiResult: FoodAiResultDto? = null,

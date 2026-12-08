@@ -25,7 +25,8 @@ enum class WorkoutPlannerMode {
 enum class WorkoutWizardStep(val stepNumber: Int) {
     MODE_AND_GOAL(1),
     ENVIRONMENT_AND_DAYS(2),
-    EQUIPMENT_AND_WEIGHTS(3)
+    DAY_MUSCLE_FOCUS(3),
+    EQUIPMENT_AND_WEIGHTS(4)
 }
 
 data class WorkoutPlannerState(
@@ -49,16 +50,20 @@ data class WorkoutPlannerState(
     val daysPerWeek: Int = 4,
     val sessionMinutes: Int = 45,
     val customProgramName: String = "",
+    val smartOnlyFavorites: Boolean = false,
 
-    // Wizard Step 2 & 3: Environment & Equipment Inventory + Muscle Filter
+    // Wizard Step 2, 3 & 4: Environment, Day Focus & Equipment Inventory + Muscle Filter
     val inventory: EquipmentInventory = EquipmentInventory(),
+    val wizardFocusedDayIndex: Int = 0,
     val activeEquipmentTab: TrainingEnvironment = TrainingEnvironment.HOME,
     val equipmentMuscleFilter: MuscleCategory? = null,
     val showOnlyFavoriteEquipment: Boolean = false,
+    val equipmentGridColumns: Int = 3,
     val newHomeWeightInput: String = "",
 
-    // Active Program & Dashboard Navigation
+    // Active Program & Saved Templates
     val activeProgram: WorkoutProgram? = null,
+    val savedPrograms: List<WorkoutProgram> = emptyList(),
     val selectedWeekNumber: Int = 1,
     val selectedDayIndex: Int = 0,
     val lastWeightsKg: Map<String, Double> = emptyMap(),
@@ -75,6 +80,11 @@ data class WorkoutPlannerState(
     val editingPlannedExerciseId: String? = null,
     val swappingPlannedExerciseId: String? = null,
     val isAddExerciseSheetOpen: Boolean = false,
+    val isSaveProgramDialogOpen: Boolean = false,
+    val saveProgramNameInput: String = "",
+    val isSavedProgramsSheetOpen: Boolean = false,
+    val isDayFocusSheetOpen: Boolean = false,
+    val selectedDayFocusMuscles: Set<MuscleCategory> = emptySet(),
     val catalogMuscleFilter: MuscleCategory? = null,
     val catalogSearchQuery: String = "",
     val catalogOnlyCompatible: Boolean = true,
@@ -138,12 +148,21 @@ sealed interface WorkoutPlannerIntent {
     data class OnDaysPerWeekChanged(val days: Int) : WorkoutPlannerIntent
     data class OnSessionMinutesChanged(val minutes: Int) : WorkoutPlannerIntent
     data class OnProgramNameChanged(val name: String) : WorkoutPlannerIntent
+    data class OnSmartOnlyFavoritesChanged(val onlyFavorites: Boolean) : WorkoutPlannerIntent
 
-    // Wizard Step 2: Environment & Hybrid Day Assignments
+    // Wizard Step 2: Environment & Weekly Day Assignments
     data class OnEnvironmentSelected(val environment: TrainingEnvironment) : WorkoutPlannerIntent
+    data class OnToggleTrainingDay(val dayIndex: Int) : WorkoutPlannerIntent
     data class OnToggleHybridDayEnvironment(val dayIndex: Int) : WorkoutPlannerIntent
 
-    // Wizard Step 3: Equipment & Home Weights
+    // Wizard Step 3: Per-Day Muscle Focus
+    data class OnSelectWizardFocusDay(val dayIndex: Int) : WorkoutPlannerIntent
+    data class OnToggleWizardDayMuscle(val dayIndex: Int, val muscle: MuscleCategory) : WorkoutPlannerIntent
+    data class OnClearWizardDayFocus(val dayIndex: Int) : WorkoutPlannerIntent
+    data object OnResetAllWizardDayFocus : WorkoutPlannerIntent
+
+    // Wizard Step 4: Equipment & Home Weights
+    data class OnSetEquipmentGridColumns(val columns: Int) : WorkoutPlannerIntent
     data class OnSelectEquipmentTab(val tab: TrainingEnvironment) : WorkoutPlannerIntent
     data class OnEquipmentMuscleFilterSelected(val muscle: MuscleCategory?) : WorkoutPlannerIntent
     data class OnSetEquipmentFavoriteFilter(val onlyFavorites: Boolean) : WorkoutPlannerIntent
@@ -158,9 +177,19 @@ sealed interface WorkoutPlannerIntent {
     // Dashboard Navigation & Editing
     data object OnOpenNewProgramWizard : WorkoutPlannerIntent
     data object OnOpenEditEquipment : WorkoutPlannerIntent
+    data class OnSetSaveProgramDialogOpen(val isOpen: Boolean) : WorkoutPlannerIntent
+    data class OnSaveProgramNameInputChanged(val name: String) : WorkoutPlannerIntent
+    data object OnConfirmSaveCurrentProgram : WorkoutPlannerIntent
+    data class OnSetSavedProgramsSheetOpen(val isOpen: Boolean) : WorkoutPlannerIntent
+    data class OnStartSavedProgramForWeek(val programId: String) : WorkoutPlannerIntent
+    data class OnDeleteSavedProgram(val programId: String) : WorkoutPlannerIntent
     data class OnSelectWeek(val weekNumber: Int) : WorkoutPlannerIntent
     data class OnSelectDay(val dayIndex: Int) : WorkoutPlannerIntent
     data class OnToggleDayRest(val dayIndex: Int) : WorkoutPlannerIntent
+    data class OnSetDayFocusSheetOpen(val isOpen: Boolean) : WorkoutPlannerIntent
+    data class OnToggleDayFocusMuscle(val muscle: MuscleCategory) : WorkoutPlannerIntent
+    data class OnApplyDayFocusPreset(val muscles: Set<MuscleCategory>) : WorkoutPlannerIntent
+    data object OnConfirmRegenerateSelectedDay : WorkoutPlannerIntent
     data object OnQuickLogSelectedDay : WorkoutPlannerIntent
     data object OnStartWorkoutSession : WorkoutPlannerIntent
     data object OnCancelWorkoutSession : WorkoutPlannerIntent

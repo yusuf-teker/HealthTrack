@@ -70,6 +70,7 @@ import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.rememberDeviceHealthBridge
 import com.yusufteker.healthtrack.core.utils.rememberSpeechToTextLauncher
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
+import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutActivityHistorySection
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutAutocompleteDropdown
 import com.yusufteker.healthtrack.feature.workout.presentation.components.applyWorkoutAutocompleteSelection
 import com.yusufteker.healthtrack.feature.workout.presentation.components.buildWorkoutAutocompleteSuggestions
@@ -279,80 +280,18 @@ fun WorkoutScreen(
                 )
             }
 
-            // ── AI & Manual Workout Telemetry Logger Card ──
+            // ── AI & Manual Workout Telemetry Logger Card (Minimal & Clean) ──
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            elevation = 8.dp
+            shape = RoundedCornerShape(20.dp),
+            elevation = 6.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Text(
-                            text = str("Egzersiz Ekle", "Add Workout"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Surface(
-                        onClick = { showManualFields = !showManualFields },
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (showManualFields) {
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                        },
-                        modifier = Modifier.bounceClick()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (showManualFields) Icons.Default.Close else Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = if (showManualFields) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = if (showManualFields) str("Manuel Gizle", "Hide Manual") else str("Manuel Giriş", "Manual Entry"),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (showManualFields) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
                 // Minimalist Sport Category Icon Selector
                 val detectedSports = remember(rawTextInput) {
                     if (rawTextInput.isBlank()) emptySet() else SportType.detectAll(rawTextInput)
@@ -409,10 +348,10 @@ fun WorkoutScreen(
                 val isWorkoutQuotaExhausted = workoutAiQuota != null && workoutAiQuota.dailyRemaining <= 0
                 val workoutQuotaBadge = workoutAiQuota?.let { "${it.dailyRemaining}/${it.dailyLimit}" }
 
-                // Input + chips + "AI ile Hesapla" klavye açıkken birlikte görünür kalsın
+                // Input + autocomplete + action row stay visible above IME
                 Column(
                     modifier = Modifier.fillMaxWidth().keepVisibleAboveIme(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                 // Compact Expandable Text Input Well
                 OutlinedTextField(
@@ -424,11 +363,11 @@ fun WorkoutScreen(
                     placeholder = {
                         Text(
                             str(
-                                "Hangi sporu yaptınız? Örn: 45 dk koşu, ağırlık...",
-                                "What workout did you do? e.g. 45 min run, weights..."
+                                "Ne yaptın? Örn: 45 dk koşu, ağırlık...",
+                                "What did you do? e.g. 45 min run, weights..."
                             ),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                         )
                     },
                     trailingIcon = {
@@ -532,77 +471,71 @@ fun WorkoutScreen(
                     }
                 )
 
-                // Quick Logging Chips (Most recent workouts first, filled up to 4 with smart defaults)
-                val defaultChips = listOf(
-                    str("+ 30 dk Koşu", "+ 30 min Run") to str("30 dk koşu", "30 min run"),
-                    str("+ 45 dk Ağırlık", "+ 45 min Weights") to str("45 dk ağırlık antrenmanı", "45 min weight training"),
-                    str("+ 20 dk HIIT", "+ 20 min HIIT") to str("20 dk HIIT kardiyo", "20 min HIIT cardio"),
-                    str("+ 40 dk Yürüyüş", "+ 40 min Walk") to str("40 dk tempolu yürüyüş", "40 min brisk walk")
-                )
-                val recentChips = remember(state.allWorkouts, lang) {
-                    state.allWorkouts
-                        .filter { !it.isDeleted && !it.isDailySteps && it.rawText.isNotBlank() }
-                        .sortedWith(compareByDescending<WorkoutLog> { it.date }.thenByDescending { it.updatedAt })
-                        .map { it.displayTitle(lang).trim() }
-                        .distinctBy { it.lowercase() }
-                        .take(4)
-                        .map { clean ->
-                            val short = if (clean.length > 22) "${clean.take(22)}…" else clean
-                            "+ $short" to clean
-                        }
-                }
-                val combinedChips = remember(recentChips, defaultChips) {
-                    val seen = recentChips.map { it.second.lowercase() }.toMutableSet()
-                    val result = recentChips.toMutableList()
-                    defaultChips.forEach { (label, prompt) ->
-                        if (result.size < 4 && seen.add(prompt.lowercase())) {
-                            result.add(label to prompt)
-                        }
-                    }
-                    result
-                }
+                // Action Row: Primary AI Calculate + Compact Manual Toggle
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    combinedChips.forEach { (label, promptText) ->
-                        val chipSport = SportType.fromRawText(promptText)
-                        WorkoutQuickChip(
-                            label = label,
-                            icon = if (chipSport != SportType.OTHER) chipSport.iconVector() else null,
-                            iconTint = chipSport.accentColor()
+                    ShimmeringAiButton(
+                        text = str("AI ile Hesapla", "Calculate with AI"),
+                        badgeText = workoutQuotaBadge,
+                        isBadgeAlert = isWorkoutQuotaExhausted,
+                        isLoading = state.isCalculatingAi,
+                        enabled = !state.isCalculatingAi && (
+                            rawTextInput.isNotBlank() ||
+                                (state.selectedSport != null && state.selectedSport != SportType.OTHER)
+                            ),
+                        onClick = {
+                            dismissKeyboard()
+                            onIntent(WorkoutIntent.OnCalculateAiClicked)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .spotlightTarget(SpotlightTargetId.WORKOUT_CALCULATE_BUTTON),
+                        height = 42.dp
+                    )
+
+                    Surface(
+                        onClick = { showManualFields = !showManualFields },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (showManualFields) {
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (showManualFields) {
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .height(42.dp)
+                            .bounceClick()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp)
                         ) {
-                            val current = if (rawTextInput.isNotBlank()) "$rawTextInput, $promptText" else promptText
-                            rawTextInput = current
-                            onIntent(WorkoutIntent.OnRawTextChanged(current))
+                            Icon(
+                                imageVector = if (showManualFields) Icons.Default.Close else Icons.Default.Edit,
+                                contentDescription = str("Manuel Giriş", "Manual Entry"),
+                                tint = if (showManualFields) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = str("Manuel", "Manual"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (showManualFields) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
-
-                // AI Calculate Button
-                ShimmeringAiButton(
-                    text = str(
-                        "AI ile Hesapla (${state.userWeightKg} kg bazlı)",
-                        "Calculate with AI (${state.userWeightKg} kg)"
-                    ),
-                    badgeText = workoutQuotaBadge,
-                    isBadgeAlert = isWorkoutQuotaExhausted,
-                    isLoading = state.isCalculatingAi,
-                    enabled = !state.isCalculatingAi && (
-                        rawTextInput.isNotBlank() ||
-                            (state.selectedSport != null && state.selectedSport != SportType.OTHER)
-                        ),
-                    onClick = {
-                        dismissKeyboard()
-                        onIntent(WorkoutIntent.OnCalculateAiClicked)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .spotlightTarget(SpotlightTargetId.WORKOUT_CALCULATE_BUTTON),
-                    height = 44.dp
-                )
                 }
 
                 if (state.isGuest) {
@@ -762,71 +695,17 @@ fun WorkoutScreen(
             }
         }
 
-        // ── Selected Day's Logged Workouts Feed ──
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (isSelectedToday) {
-                    str("Bugünkü Aktiviteler", "Today's Activities")
-                } else {
-                    str("${formatDisplayDateTr(state.selectedDate, lang)} Aktiviteleri", "${formatDisplayDateTr(state.selectedDate, lang)} Activities")
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        if (state.workouts.isEmpty()) {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                elevation = 2.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp, horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = SportIcons.FitnessDumbbellIcon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Text(
-                            text = if (isSelectedToday) {
-                                str("Bugün için henüz egzersiz kaydedilmedi.", "No workouts logged for today yet.")
-                            } else {
-                                str(
-                                    "${formatDisplayDateTr(state.selectedDate, lang)} için egzersiz kaydı yok.",
-                                    "No workouts logged for ${formatDisplayDateTr(state.selectedDate, lang)}."
-                                )
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        // ── Selected Day's Logged Workouts & History Analytics Feed ──
+        WorkoutActivityHistorySection(
+            state = state,
+            todayIso = todayIso,
+            isSelectedToday = isSelectedToday,
+            onIntent = onIntent,
+            onDeleteWorkout = { workoutPendingDelete = it },
+            onSelectDate = { dateIso ->
+                onIntent(WorkoutIntent.OnDateChanged(dateIso))
             }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                state.workouts.forEach { w ->
-                    LuxuryWorkoutItem(
-                        workout = w,
-                        onDelete = { workoutPendingDelete = w }
-                    )
-                }
-            }
-        }
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
     }
@@ -1295,7 +1174,7 @@ private fun resolveWorkoutVisual(workout: WorkoutLog): WorkoutVisual {
  * Luxury Workout Activity Item Card with glowing circular icon container and burned kcal badge.
  */
 @Composable
-private fun LuxuryWorkoutItem(
+internal fun LuxuryWorkoutItem(
     workout: WorkoutLog,
     onDelete: () -> Unit
 ) {

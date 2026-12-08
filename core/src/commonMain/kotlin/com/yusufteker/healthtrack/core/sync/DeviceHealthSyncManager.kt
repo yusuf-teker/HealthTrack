@@ -214,7 +214,8 @@ class DeviceHealthSyncManager(
             val currentGoal = database.observeNutritionGoal(userId).firstOrNull()
             if (currentGoal != null) {
                 val fitnessGoal = profilePrefs.getFitnessGoal()
-                val newProtein = calculateProteinTarget(resolvedLatestWeight.weightKg, fitnessGoal)
+                val latestBodyFat = activeWeightsAfterMerge.lastOrNull { it.bodyFatPercent != null }?.bodyFatPercent
+                val newProtein = calculateProteinTarget(resolvedLatestWeight.weightKg, fitnessGoal, bodyFatPercent = latestBodyFat)
                 if (abs(currentGoal.proteinG - newProtein) >= 0.5) {
                     database.upsertNutritionGoal(
                         currentGoal.copy(

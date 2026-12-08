@@ -33,6 +33,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -123,6 +125,91 @@ fun WorkoutProgramDashboard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Quick Save & Saved Weekly Programs Bar
+        item(key = "saved_programs_bar") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onIntent(WorkoutPlannerIntent.OnSetSaveProgramDialogOpen(true)) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BookmarkAdd,
+                            contentDescription = null,
+                            tint = HealthColors.Primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = str("Programı Kaydet", "Save Program"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onIntent(WorkoutPlannerIntent.OnSetSavedProgramsSheetOpen(true)) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (state.savedPrograms.isNotEmpty()) {
+                        HealthColors.Primary.copy(alpha = 0.14f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (state.savedPrograms.isNotEmpty()) {
+                            HealthColors.Primary.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                        }
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bookmarks,
+                            contentDescription = null,
+                            tint = HealthColors.Primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (state.savedPrograms.isNotEmpty()) {
+                                str("Kayıtlılar (${state.savedPrograms.size})", "Saved (${state.savedPrograms.size})")
+                            } else {
+                                str("Kayıtlılar", "Saved")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.savedPrograms.isNotEmpty()) HealthColors.Primary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
         // Compact Monthly Week 1..4 Selector (only shown for 4-week plans)
         if (program.duration == WorkoutProgramDuration.MONTHLY && program.weeks.size > 1) {
             item(key = "monthly_weeks") {
@@ -289,19 +376,51 @@ fun WorkoutProgramDashboard(
                                     }
                                 }
                             }
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onIntent(WorkoutPlannerIntent.OnToggleDayRest(currentDay.dayIndex)) },
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(10.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = if (currentDay.isRestDay) str("Antrenmana Çevir", "Make Active") else str("Dinlenme Yap", "Set Rest"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onIntent(WorkoutPlannerIntent.OnSetDayFocusSheetOpen(true)) },
+                                    color = HealthColors.Primary.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, HealthColors.Primary.copy(alpha = 0.4f)),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = HealthColors.Primary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = str("Bölge Seç", "Focus"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = HealthColors.Primary
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onIntent(WorkoutPlannerIntent.OnToggleDayRest(currentDay.dayIndex)) },
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = if (currentDay.isRestDay) str("Aktif Yap", "Active") else str("Dinlen", "Rest"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -530,6 +649,161 @@ fun WorkoutProgramDashboard(
                 onIntent = onIntent
             )
         }
+    }
+
+    // 5) Optional Per-Day Muscle Focus & Auto-Regenerate Sheet
+    if (state.isDayFocusSheetOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { onIntent(WorkoutPlannerIntent.OnSetDayFocusSheetOpen(false)) },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            DayFocusRegenerateSheetContent(
+                dayLabel = shortDays.getOrElse(state.selectedDayIndex) { "" },
+                selectedMuscles = state.selectedDayFocusMuscles,
+                onToggleMuscle = { onIntent(WorkoutPlannerIntent.OnToggleDayFocusMuscle(it)) },
+                onApplyPreset = { onIntent(WorkoutPlannerIntent.OnApplyDayFocusPreset(it)) },
+                onConfirm = { onIntent(WorkoutPlannerIntent.OnConfirmRegenerateSelectedDay) },
+                onClose = { onIntent(WorkoutPlannerIntent.OnSetDayFocusSheetOpen(false)) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DayFocusRegenerateSheetContent(
+    dayLabel: String,
+    selectedMuscles: Set<MuscleCategory>,
+    onToggleMuscle: (MuscleCategory) -> Unit,
+    onApplyPreset: (Set<MuscleCategory>) -> Unit,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit
+) {
+    val language = appLang()
+    val presets: List<Pair<String, Set<MuscleCategory>>> = listOf(
+        str("🦵 Sadece Bacak", "🦵 Legs Only") to setOf(MuscleCategory.LEGS),
+        str("💪 Sadece Göğüs", "💪 Chest Only") to setOf(MuscleCategory.CHEST),
+        str("🔥 Göğüs & Arka Kol", "🔥 Chest & Triceps") to setOf(MuscleCategory.CHEST, MuscleCategory.TRICEPS),
+        str("🦅 Sırt & Ön Kol", "🦅 Back & Biceps") to setOf(MuscleCategory.BACK, MuscleCategory.BICEPS),
+        str("🛡️ Omuz & Karın", "🛡️ Shoulders & Core") to setOf(MuscleCategory.SHOULDERS, MuscleCategory.CORE),
+        str("🍑 Bacak & Kalça", "🍑 Legs & Glutes") to setOf(MuscleCategory.LEGS, MuscleCategory.GLUTES),
+        str("⚡ Tüm Vücut", "⚡ Full Body") to setOf(MuscleCategory.CHEST, MuscleCategory.BACK, MuscleCategory.LEGS, MuscleCategory.SHOULDERS, MuscleCategory.CORE)
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = str("$dayLabel Bölge Seç & Yenile 🎯", "Customize $dayLabel Focus 🎯"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = str(
+                        "İstediğin 1 veya birkaç kas grubunu seç; bu günün hareketleri ekipmanına göre otomatik yenilensin.",
+                        "Pick 1 or more muscle groups and we'll automatically regenerate this day's workout for your gear."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = null)
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = str("Hızlı Seçimler", "Quick Presets"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presets.forEach { (label, presetMuscles) ->
+                    val isSelected = selectedMuscles == presetMuscles
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onApplyPreset(presetMuscles) },
+                        label = { Text(label, fontWeight = FontWeight.SemiBold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = HealthColors.Primary.copy(alpha = 0.2f),
+                            selectedLabelColor = HealthColors.Primary
+                        )
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = str("Kas Grupları (Tekli veya Çoklu)", "Muscle Groups (Single or Multi)"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MuscleCategory.entries.forEach { muscle ->
+                    val isSelected = muscle in selectedMuscles
+                    val accent = Color(muscle.accentHex)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onToggleMuscle(muscle) },
+                        leadingIcon = {
+                            MuscleCategoryIcon(
+                                muscle = muscle,
+                                tint = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = muscle.localizedLabel(language),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accent.copy(alpha = 0.22f),
+                            selectedLabelColor = accent
+                        )
+                    )
+                }
+            }
+        }
+
+        Button(
+            onClick = onConfirm,
+            modifier = Modifier.fillMaxWidth().bounceClick(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
+        ) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (selectedMuscles.isEmpty()) {
+                    str("Günü Otomatik Yenile", "Auto-Regenerate Day")
+                } else {
+                    str("Seçilen Bölgeye Göre Yenile", "Regenerate for Selected Focus")
+                },
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
     }
 }
 
@@ -1236,6 +1510,7 @@ private fun CategorizedExercisePickerSheetContent(
             )
             MuscleCategory.entries.forEach { m ->
                 val active = state.catalogMuscleFilter == m
+                val accent = Color(m.accentHex)
                 FilterChip(
                     selected = active,
                     onClick = {
@@ -1243,7 +1518,18 @@ private fun CategorizedExercisePickerSheetContent(
                             WorkoutPlannerIntent.OnCatalogMuscleFilterSelected(if (active) null else m)
                         )
                     },
-                    label = { Text("${m.emoji} ${m.localizedLabel(language)}") }
+                    leadingIcon = {
+                        MuscleCategoryIcon(
+                            muscle = m,
+                            tint = if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text(m.localizedLabel(language), fontWeight = FontWeight.SemiBold) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = accent.copy(alpha = 0.2f),
+                        selectedLabelColor = accent
+                    )
                 )
             }
         }

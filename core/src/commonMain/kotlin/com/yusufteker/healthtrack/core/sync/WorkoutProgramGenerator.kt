@@ -66,11 +66,30 @@ object WorkoutProgramGenerator {
     }
 
     fun resolveActiveDayIndices(daysPerWeek: Int, inventory: EquipmentInventory): List<Int> {
-        if (inventory.environment == TrainingEnvironment.HYBRID && inventory.restDayIndices.isNotEmpty()) {
+        if (inventory.restDayIndices.isNotEmpty()) {
             val customActive = (0..6).filterNot { it in inventory.restDayIndices }
             if (customActive.isNotEmpty()) return customActive
         }
         return trainingDayIndicesForCount(daysPerWeek).sorted()
+    }
+
+    private fun buildDayTitleForMuscles(orderedMuscles: List<MuscleCategory>): Pair<String, String> = when {
+        orderedMuscles.isEmpty() -> "Otomatik Antrenman" to "Auto Workout"
+        MuscleCategory.FULL_BODY in orderedMuscles -> "Tüm Vücut" to "Full Body"
+        orderedMuscles.size == 1 -> {
+            val m = orderedMuscles.first()
+            "${m.labelTr} Odaklı" to "${m.labelEn} Focus"
+        }
+        orderedMuscles.size == 2 -> {
+            val m1 = orderedMuscles[0]
+            val m2 = orderedMuscles[1]
+            "${m1.labelTr} & ${m2.labelTr}" to "${m1.labelEn} & ${m2.labelEn}"
+        }
+        else -> {
+            val topTr = orderedMuscles.take(3).joinToString(", ") { it.labelTr }
+            val topEn = orderedMuscles.take(3).joinToString(", ") { it.labelEn }
+            topTr to topEn
+        }
     }
 
     fun generateSmartProgram(
@@ -84,14 +103,18 @@ object WorkoutProgramGenerator {
         preferredSplit: WorkoutSplitType? = null,
         lastWeightsKg: Map<String, Double> = emptyMap(),
         programName: String? = null,
-        biometrics: UserBiometrics = UserBiometrics()
+        biometrics: UserBiometrics = UserBiometrics(),
+        onlyFavorites: Boolean = false,
+        dayMuscleFocus: Map<Int, Set<MuscleCategory>> = inventory.dayMuscleFocus
     ): WorkoutProgram {
         val activeIndices = resolveActiveDayIndices(daysPerWeek, inventory)
         val effectiveDays = activeIndices.size.coerceIn(1, 7)
         val splitDays = effectiveDays.coerceIn(2, 6)
+        val hasCustomDayFocus = dayMuscleFocus.values.any { it.isNotEmpty() }
         val split = preferredSplit?.takeIf { it != WorkoutSplitType.CUSTOM }
-            ?: resolveSplit(splitDays, inventory.environment)
+            ?: if (hasCustomDayFocus) WorkoutSplitType.CUSTOM else resolveSplit(splitDays, inventory.environment)
         val templates = templatesForSplit(split, splitDays, goal, biometrics)
+        val fullBodyTemplates = templatesForSplit(WorkoutSplitType.FULL_BODY, splitDays, goal, biometrics)
 
         val exerciseCountPerDay = when {
             sessionMinutes <= 30 -> 4
@@ -113,14 +136,31 @@ object WorkoutProgramGenerator {
                     exercises = emptyList()
                 )
             } else {
-                val template = templates[slotPos % templates.size]
+                val customMuscles = dayMuscleFocus[dayIdx]?.takeIf { it.isNotEmpty() }
+                val (dayTitleTr, dayTitleEn, muscleSlots) = if (customMuscles != null) {
+                    if (MuscleCategory.FULL_BODY in customMuscles) {
+                        val fbTemplate = fullBodyTemplates[slotPos % fullBodyTemplates.size]
+                        Triple("Tüm Vücut", "Full Body", fbTemplate.muscleSlots)
+                    } else {
+                        val ordered = MuscleCategory.entries.filter { it in customMuscles }
+                        val (tTr, tEn) = buildDayTitleForMuscles(ordered)
+                        val slots = List(exerciseCountPerDay) { idx -> ordered[idx % ordered.size] }
+                        Triple(tTr, tEn, slots)
+                    }
+                } else {
+                    val template = templates[slotPos % templates.size]
+                    Triple(template.titleTr, template.titleEn, template.muscleSlots)
+                }
+
                 val picked = pickExercisesForDay(
-                    muscleSlots = template.muscleSlots,
+                    muscleSlots = muscleSlots,
                     targetCount = exerciseCountPerDay,
                     goal = goal,
                     environment = dayEnv,
                     availableEquipment = dayGear,
-                    biometrics = biometrics
+                    biometrics = biometrics,
+                    favoriteEquipment = inventory.favoriteEquipment,
+                    onlyFavorites = onlyFavorites
                 )
                 val plannedExercises = picked.map { def ->
                     buildInitialPlannedExercise(
@@ -135,8 +175,8 @@ object WorkoutProgramGenerator {
                 }
                 PlannedWorkoutDay(
                     dayIndex = dayIdx,
-                    titleTr = template.titleTr,
-                    titleEn = template.titleEn,
+                    titleTr = dayTitleTr,
+                    titleEn = dayTitleEn,
                     isRestDay = false,
                     environment = dayEnv,
                     exercises = plannedExercises
@@ -214,17 +254,27 @@ object WorkoutProgramGenerator {
         goal: FitnessGoal,
         level: WorkoutExperienceLevel,
         lastWeightsKg: Map<String, Double> = emptyMap(),
-        programName: String? = null
+        programName: String? = null,
+        dayMuscleFocus: Map<Int, Set<MuscleCategory>> = inventory.dayMuscleFocus
     ): WorkoutProgram {
         val activeIndices = resolveActiveDayIndices(daysPerWeek, inventory).toSet()
         val effectiveDays = activeIndices.size.coerceIn(1, 7)
         val baseDays = (0..6).map { dayIdx ->
             val (dayEnv, _) = inventory.equipmentForDay(dayIdx)
             val isActive = dayIdx in activeIndices
+            val customMuscles = dayMuscleFocus[dayIdx]?.takeIf { it.isNotEmpty() }
+            val (titleTr, titleEn) = when {
+                !isActive -> "Dinlenme Günü" to "Rest Day"
+                customMuscles != null -> {
+                    val ordered = MuscleCategory.entries.filter { it in customMuscles }
+                    buildDayTitleForMuscles(ordered)
+                }
+                else -> "Antrenman Günü ${dayIdx + 1}" to "Workout Day ${dayIdx + 1}"
+            }
             PlannedWorkoutDay(
                 dayIndex = dayIdx,
-                titleTr = if (isActive) "Antrenman Günü ${dayIdx + 1}" else "Dinlenme Günü",
-                titleEn = if (isActive) "Workout Day ${dayIdx + 1}" else "Rest Day",
+                titleTr = titleTr,
+                titleEn = titleEn,
                 isRestDay = !isActive,
                 environment = dayEnv,
                 exercises = emptyList()
@@ -258,6 +308,95 @@ object WorkoutProgramGenerator {
             activeWeekNumber = 1,
             createdAt = now,
             updatedAt = now
+        )
+    }
+
+    /**
+     * Regenerates a single day's exercises for an optional user-selected set of target muscle groups
+     * (e.g., Legs-only on Thursday, Chest & Triceps on Tuesday) while respecting that day's environment,
+     * equipment inventory, goal, level, session duration, and progressive overload for [weekNumber].
+     */
+    fun regenerateDayForFocus(
+        program: WorkoutProgram,
+        weekNumber: Int,
+        dayIndex: Int,
+        selectedMuscles: Set<MuscleCategory>,
+        biometrics: UserBiometrics = UserBiometrics(),
+        onlyFavorites: Boolean = false
+    ): PlannedWorkoutDay {
+        val existingDay = program.dayFor(weekNumber, dayIndex)
+        val (dayEnv, dayGear) = program.inventory.equipmentForDay(dayIndex)
+        val exerciseCount = when {
+            program.sessionMinutes <= 30 -> 4
+            program.sessionMinutes <= 45 -> 5
+            else -> 6
+        }
+
+        val orderedMuscles = MuscleCategory.entries.filter { it in selectedMuscles }
+        val effectiveMuscles = if (orderedMuscles.isNotEmpty()) {
+            orderedMuscles
+        } else {
+            // Auto balanced mix if none explicitly selected
+            listOf(
+                MuscleCategory.CHEST,
+                MuscleCategory.BACK,
+                MuscleCategory.LEGS,
+                MuscleCategory.SHOULDERS,
+                MuscleCategory.CORE
+            )
+        }
+
+        // Cycle slots across chosen muscles so 1 muscle fills the whole day, 2 muscles alternate evenly, etc.
+        val muscleSlots = List(exerciseCount) { idx -> effectiveMuscles[idx % effectiveMuscles.size] }
+
+        val picked = pickExercisesForDay(
+            muscleSlots = muscleSlots,
+            targetCount = exerciseCount,
+            goal = program.goal,
+            environment = dayEnv,
+            availableEquipment = dayGear,
+            biometrics = biometrics,
+            favoriteEquipment = program.inventory.favoriteEquipment,
+            onlyFavorites = onlyFavorites
+        )
+
+        val basePlanned = picked.map { def ->
+            buildInitialPlannedExercise(
+                def = def,
+                goal = program.goal,
+                level = program.level,
+                dayEnv = dayEnv,
+                inventory = program.inventory,
+                lastWeightsKg = program.exerciseLastWeightsKg,
+                biometrics = biometrics
+            )
+        }
+
+        val finalExercises = if (weekNumber > 1) {
+            basePlanned.map { ex ->
+                applyProgressiveOverload(
+                    planned = ex,
+                    weekNumber = weekNumber,
+                    goal = program.goal,
+                    dayEnv = dayEnv,
+                    dayGear = dayGear,
+                    inventory = program.inventory
+                )
+            }
+        } else {
+            basePlanned
+        }
+
+        val (titleTr, titleEn) = buildDayTitleForMuscles(orderedMuscles)
+
+        return PlannedWorkoutDay(
+            dayIndex = dayIndex,
+            titleTr = titleTr,
+            titleEn = titleEn,
+            isRestDay = false,
+            environment = dayEnv,
+            exercises = finalExercises,
+            loggedDatesIso = existingDay?.loggedDatesIso ?: emptySet()
         )
     }
 
@@ -528,18 +667,25 @@ object WorkoutProgramGenerator {
         goal: FitnessGoal,
         environment: TrainingEnvironment,
         availableEquipment: Set<WorkoutEquipment>,
-        biometrics: UserBiometrics = UserBiometrics()
+        biometrics: UserBiometrics = UserBiometrics(),
+        favoriteEquipment: Set<WorkoutEquipment> = emptySet(),
+        onlyFavorites: Boolean = false
     ): List<ExerciseDefinition> {
         val chosen = mutableListOf<ExerciseDefinition>()
         val usedIds = mutableSetOf<String>()
         val highImpactIds = setOf("burpees", "jumping_jacks", "jump_rope", "mountain_climbers")
         val lowImpactCardioIds = setOf("elliptical_trainer", "rowing_machine", "incline_treadmill_walk", "stationary_bike")
+        val restrictToFavorites = onlyFavorites && favoriteEquipment.isNotEmpty()
+
+        fun matchesFavorites(def: ExerciseDefinition): Boolean =
+            def.requiredEquipment.any { it in favoriteEquipment }
 
         fun scoreExercise(def: ExerciseDefinition): Int {
             var score = 0
             // Prefer equipment-loaded movements when available over pure bodyweight
             if (WorkoutEquipment.BODYWEIGHT !in def.requiredEquipment) score += 20
             if (environment == TrainingEnvironment.GYM && def.supportedEnvironments.contains(TrainingEnvironment.GYM)) score += 10
+            if (favoriteEquipment.isNotEmpty() && matchesFavorites(def)) score += 6
             if (goal == FitnessGoal.LOSE_WEIGHT && def.metValue >= 5.5) score += 8
             if (goal == FitnessGoal.BODY_RECOMP && def.metValue >= 5.5) score += 5
             if ((goal == FitnessGoal.BUILD_MUSCLE || goal == FitnessGoal.BODY_RECOMP) && def.weightMode != ExerciseWeightMode.BODYWEIGHT) score += 6
@@ -560,21 +706,28 @@ object WorkoutProgramGenerator {
             return score
         }
 
-        for (slotMuscle in muscleSlots) {
-            if (chosen.size >= targetCount) break
-            val candidates = ExerciseCatalog.compatibleWith(
+        fun compatiblePool(muscleFilter: MuscleCategory? = null): List<ExerciseDefinition> {
+            val base = ExerciseCatalog.compatibleWith(
                 availableEquipment = availableEquipment,
                 environment = environment,
-                muscleFilter = slotMuscle
-            ).filter { it.id !in usedIds && it.primaryMuscle == slotMuscle }
+                muscleFilter = muscleFilter
+            )
+            return if (restrictToFavorites) {
+                base.filter(::matchesFavorites)
+            } else {
+                base
+            }
+        }
+
+        for (slotMuscle in muscleSlots) {
+            if (chosen.size >= targetCount) break
+            val slotPool = compatiblePool(muscleFilter = slotMuscle)
+            val candidates = slotPool
+                .filter { it.id !in usedIds && it.primaryMuscle == slotMuscle }
                 .sortedByDescending { scoreExercise(it) }
 
             val picked = candidates.firstOrNull()
-                ?: ExerciseCatalog.compatibleWith(
-                    availableEquipment = availableEquipment,
-                    environment = environment,
-                    muscleFilter = slotMuscle
-                ).firstOrNull { it.id !in usedIds }
+                ?: slotPool.firstOrNull { it.id !in usedIds }
 
             if (picked != null) {
                 chosen.add(picked)
@@ -582,14 +735,36 @@ object WorkoutProgramGenerator {
             }
         }
 
-        // Fallback fill if targetCount wasn't reached
+        // Fallback fill if targetCount wasn't reached: prefer exercises matching requested muscles first
         if (chosen.size < targetCount) {
-            val fallbackPool = ExerciseCatalog.compatibleWith(
-                availableEquipment = availableEquipment,
-                environment = environment
-            ).filter { it.id !in usedIds }
+            val targetSet = muscleSlots.toSet()
+            val muscleMatchedFallback = compatiblePool(muscleFilter = null)
+                .filter { it.id !in usedIds && (it.primaryMuscle in targetSet || it.secondaryMuscles.any { s -> s in targetSet }) }
+                .sortedByDescending { scoreExercise(it) }
+            for (item in muscleMatchedFallback) {
+                if (chosen.size >= targetCount) break
+                chosen.add(item)
+                usedIds.add(item.id)
+            }
+        }
+        if (chosen.size < targetCount) {
+            val fallbackPool = compatiblePool(muscleFilter = null)
+                .filter { it.id !in usedIds }
                 .sortedByDescending { scoreExercise(it) }
             for (item in fallbackPool) {
+                if (chosen.size >= targetCount) break
+                chosen.add(item)
+                usedIds.add(item.id)
+            }
+        }
+
+        // Safety net: if strict favorites yielded 0 exercises for this environment, fall back to available gear
+        if (chosen.isEmpty() && restrictToFavorites) {
+            val safetyPool = ExerciseCatalog.compatibleWith(
+                availableEquipment = availableEquipment,
+                environment = environment
+            ).sortedByDescending { scoreExercise(it) }
+            for (item in safetyPool) {
                 if (chosen.size >= targetCount) break
                 chosen.add(item)
                 usedIds.add(item.id)
