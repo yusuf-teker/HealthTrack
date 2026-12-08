@@ -74,6 +74,7 @@ import com.yusufteker.healthtrack.feature.workout.presentation.components.Workou
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutAutocompleteDropdown
 import com.yusufteker.healthtrack.feature.workout.presentation.components.applyWorkoutAutocompleteSelection
 import com.yusufteker.healthtrack.feature.workout.presentation.components.buildWorkoutAutocompleteSuggestions
+import com.yusufteker.healthtrack.app.WorkoutDashboardSection
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
@@ -106,6 +107,8 @@ fun WorkoutScreen(
     onOpenGuestAuth: (() -> Unit)? = null,
     onOpenDeviceSettings: () -> Unit = {},
     onOpenWorkoutPlanner: () -> Unit = {},
+    sectionOrder: List<WorkoutDashboardSection> = WorkoutDashboardSection.entries,
+    hiddenSections: Set<WorkoutDashboardSection> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val speechLauncher = rememberSpeechToTextLauncher()
@@ -243,24 +246,6 @@ fun WorkoutScreen(
                 )
             }
 
-            // ── Radial Strain & Calorie Burn Gauge (Hero Card) ──
-            WorkoutStrainHeroCard(
-                state = state,
-                strainScore = strainScore,
-                onStrainClick = { showStrainSheet = true },
-                onOpenReminderSettings = { onIntent(WorkoutIntent.OnSetReminderDialogOpen(true)) },
-                modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_HERO_GAUGE)
-            )
-
-            // ── Smart Weekly/Monthly Workout Program Card & One-Tap Logger ──
-            WorkoutProgramBannerCard(
-                program = state.activeWorkoutProgram,
-                selectedDate = state.selectedDate,
-                userWeightKg = state.userWeightKg,
-                onOpenPlanner = onOpenWorkoutPlanner,
-                onQuickLogDay = { onIntent(WorkoutIntent.OnQuickLogProgramDayClicked) }
-            )
-
             AnimatedVisibility(
                 visible = state.showWatchConnectTip,
                 enter = expandVertically() + fadeIn(),
@@ -280,7 +265,32 @@ fun WorkoutScreen(
                 )
             }
 
-            // ── AI & Manual Workout Telemetry Logger Card (Minimal & Clean) ──
+            sectionOrder.filterNot { it in hiddenSections }.forEach { section ->
+                when (section) {
+                    WorkoutDashboardSection.STRAIN_HERO -> {
+                        // ── Radial Strain & Calorie Burn Gauge (Hero Card) ──
+                        WorkoutStrainHeroCard(
+                            state = state,
+                            strainScore = strainScore,
+                            onStrainClick = { showStrainSheet = true },
+                            onOpenReminderSettings = { onIntent(WorkoutIntent.OnSetReminderDialogOpen(true)) },
+                            modifier = Modifier.spotlightTarget(SpotlightTargetId.WORKOUT_HERO_GAUGE)
+                        )
+                    }
+
+                    WorkoutDashboardSection.WORKOUT_PROGRAM -> {
+                        // ── Smart Weekly/Monthly Workout Program Card & One-Tap Logger ──
+                        WorkoutProgramBannerCard(
+                            program = state.activeWorkoutProgram,
+                            selectedDate = state.selectedDate,
+                            userWeightKg = state.userWeightKg,
+                            onOpenPlanner = onOpenWorkoutPlanner,
+                            onQuickLogDay = { onIntent(WorkoutIntent.OnQuickLogProgramDayClicked) }
+                        )
+                    }
+
+                    WorkoutDashboardSection.WORKOUT_INPUT -> {
+                        // ── AI & Manual Workout Telemetry Logger Card (Minimal & Clean) ──
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -694,18 +704,23 @@ fun WorkoutScreen(
                 }
             }
         }
+                    }
 
-        // ── Selected Day's Logged Workouts & History Analytics Feed ──
-        WorkoutActivityHistorySection(
-            state = state,
-            todayIso = todayIso,
-            isSelectedToday = isSelectedToday,
-            onIntent = onIntent,
-            onDeleteWorkout = { workoutPendingDelete = it },
-            onSelectDate = { dateIso ->
-                onIntent(WorkoutIntent.OnDateChanged(dateIso))
+                    WorkoutDashboardSection.ACTIVITY_HISTORY -> {
+                        // ── Selected Day's Logged Workouts & History Analytics Feed ──
+                        WorkoutActivityHistorySection(
+                            state = state,
+                            todayIso = todayIso,
+                            isSelectedToday = isSelectedToday,
+                            onIntent = onIntent,
+                            onDeleteWorkout = { workoutPendingDelete = it },
+                            onSelectDate = { dateIso ->
+                                onIntent(WorkoutIntent.OnDateChanged(dateIso))
+                            }
+                        )
+                    }
+                }
             }
-        )
 
         Spacer(modifier = Modifier.height(24.dp))
     }

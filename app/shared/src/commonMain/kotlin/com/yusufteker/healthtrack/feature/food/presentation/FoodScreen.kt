@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.yusufteker.healthtrack.app.FoodDashboardSection
 import com.yusufteker.healthtrack.core.model.CustomFoodItem
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.Micronutrient
@@ -148,6 +149,8 @@ fun FoodScreen(
     onOpenMealPlanner: (() -> Unit)? = null,
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
+    sectionOrder: List<FoodDashboardSection> = FoodDashboardSection.entries,
+    hiddenSections: Set<FoodDashboardSection> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val speechLauncher = rememberSpeechToTextLauncher()
@@ -265,44 +268,51 @@ fun FoodScreen(
                     onIntent(FoodIntent.OnDateChanged(newDate))
                 })
 
-            // ── Bevel 3-Tile Daily Bio-Telemetry Strip (Beslenme · Vücut Pili · Uyku/Efor) ──
-            DailyBioTelemetryStrip(
-                nutritionScore = state.nutritionScore,
-                energyBank = state.energyBank,
-                sleepScore = state.sleepScore,
-                onNutritionScoreClick = { activeBioSheet = BioTelemetrySheetType.NUTRITION },
-                onEnergyBankClick = {
-                    onIntent(FoodIntent.OnRefreshBioTelemetry)
-                    activeBioSheet = BioTelemetrySheetType.ENERGY_BANK
-                },
-                onSleepOrStrainClick = {
-                    if (state.sleepScore != null) {
-                        activeBioSheet = BioTelemetrySheetType.SLEEP
-                    }
-                }
-            )
-
             val proteinProgress = state.nutrientBars.firstOrNull { it.key == "protein" }
             val carbsProgress = state.nutrientBars.firstOrNull { it.key == "carbs" }
             val fatProgress = state.nutrientBars.firstOrNull { it.key == "fat" }
 
-            // ── Stitch Concentric Calorie Telemetry Hero Gauge with Nutrition Score Pill ──
-            CalorieProgressGauge(
-                consumedCalories = state.totalCalories,
-                targetCalories = state.nutritionGoal.calories,
-                burnedCalories = state.burnedCalories,
-                proteinCurrent = proteinProgress?.current ?: 0.0,
-                proteinTarget = state.effectiveProteinTarget,
-                carbsCurrent = carbsProgress?.current ?: 0.0,
-                carbsTarget = state.nutritionGoal.carbsG,
-                fatCurrent = fatProgress?.current ?: 0.0,
-                fatTarget = state.nutritionGoal.fatG,
-                nutritionScore = state.nutritionScore,
-                onNutritionScoreClick = { activeBioSheet = BioTelemetrySheetType.NUTRITION },
-                modifier = Modifier.spotlightTarget(SpotlightTargetId.FOOD_CALORIE_GAUGE)
-            )
+            sectionOrder.filterNot { it in hiddenSections }.forEach { section ->
+                when (section) {
+                    FoodDashboardSection.BIO_TELEMETRY -> {
+                        // ── Bevel 3-Tile Daily Bio-Telemetry Strip (Beslenme · Vücut Pili · Uyku/Efor) ──
+                        DailyBioTelemetryStrip(
+                            nutritionScore = state.nutritionScore,
+                            energyBank = state.energyBank,
+                            sleepScore = state.sleepScore,
+                            onNutritionScoreClick = { activeBioSheet = BioTelemetrySheetType.NUTRITION },
+                            onEnergyBankClick = {
+                                onIntent(FoodIntent.OnRefreshBioTelemetry)
+                                activeBioSheet = BioTelemetrySheetType.ENERGY_BANK
+                            },
+                            onSleepOrStrainClick = {
+                                if (state.sleepScore != null) {
+                                    activeBioSheet = BioTelemetrySheetType.SLEEP
+                                }
+                            }
+                        )
+                    }
 
-            // ── Compact Unified Meal Input Card ──
+                    FoodDashboardSection.CALORIE_GAUGE -> {
+                        // ── Stitch Concentric Calorie Telemetry Hero Gauge with Nutrition Score Pill ──
+                        CalorieProgressGauge(
+                            consumedCalories = state.totalCalories,
+                            targetCalories = state.nutritionGoal.calories,
+                            burnedCalories = state.burnedCalories,
+                            proteinCurrent = proteinProgress?.current ?: 0.0,
+                            proteinTarget = state.effectiveProteinTarget,
+                            carbsCurrent = carbsProgress?.current ?: 0.0,
+                            carbsTarget = state.nutritionGoal.carbsG,
+                            fatCurrent = fatProgress?.current ?: 0.0,
+                            fatTarget = state.nutritionGoal.fatG,
+                            nutritionScore = state.nutritionScore,
+                            onNutritionScoreClick = { activeBioSheet = BioTelemetrySheetType.NUTRITION },
+                            modifier = Modifier.spotlightTarget(SpotlightTargetId.FOOD_CALORIE_GAUGE)
+                        )
+                    }
+
+                    FoodDashboardSection.MEAL_INPUT -> {
+                        // ── Compact Unified Meal Input Card ──
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -806,70 +816,79 @@ fun FoodScreen(
                     }
                 }
             }
-
-            // ── Hidrasyon (2.A) & "Ne Yesem?" Akıllı Öğün (1) & Besin Sinerjisi (2.B) ──
-            FoodHydrationAndSmartMealRow(
-                waterEntry = state.waterEntry,
-                dynamicWaterTargetMl = state.dynamicWaterTargetMl,
-                nutrientBars = state.nutrientBars,
-                remainingCalories = (state.nutritionGoal.calories - state.totalCalories).coerceAtLeast(0),
-                onAddWater = { onIntent(FoodIntent.OnAddWater(it)) },
-                onResetWater = { onIntent(FoodIntent.OnResetWater) },
-                onOpenSmartMeal = {
-                    if (onOpenMealPlanner != null) {
-                        onOpenMealPlanner()
-                    } else {
-                        onIntent(FoodIntent.OnOpenSmartMealSheet)
                     }
-                },
-                synergyTips = state.synergyTips,
-                onDismissSynergyTip = { onIntent(FoodIntent.OnDismissSynergyTip(it)) }
-            )
 
-            // ── Bento Split Row: [ Micros (Top 3 Vital) ] + [ Weight Scale Sparkline ] ──
-            FoodBentoRow(
-                nutrientBars = state.nutrientBars,
-                latestWeightKg = state.selectedDateWeightKg ?: state.latestWeightKg,
-                weightDifferenceKg = state.weightDifferenceKg,
-                recentWeights = state.recentWeights,
-                selectedDate = state.selectedDate,
-                isWeightExactForDate = state.isWeightExactForDate,
-                weightRecordDate = state.weightRecordDate,
-                onMicrosClick = { showGeneralMicrosSheet = true },
-                onWeightClick = onNavigateToWeight
-            )
+                    FoodDashboardSection.HYDRATION_SMART_MEAL -> {
+                        // ── Hidrasyon (2.A) & "Ne Yesem?" Akıllı Öğün (1) & Besin Sinerjisi (2.B) ──
+                        FoodHydrationAndSmartMealRow(
+                            waterEntry = state.waterEntry,
+                            dynamicWaterTargetMl = state.dynamicWaterTargetMl,
+                            nutrientBars = state.nutrientBars,
+                            remainingCalories = (state.nutritionGoal.calories - state.totalCalories).coerceAtLeast(0),
+                            onAddWater = { onIntent(FoodIntent.OnAddWater(it)) },
+                            onResetWater = { onIntent(FoodIntent.OnResetWater) },
+                            onOpenSmartMeal = {
+                                if (onOpenMealPlanner != null) {
+                                    onOpenMealPlanner()
+                                } else {
+                                    onIntent(FoodIntent.OnOpenSmartMealSheet)
+                                }
+                            },
+                            synergyTips = state.synergyTips,
+                            onDismissSynergyTip = { onIntent(FoodIntent.OnDismissSynergyTip(it)) }
+                        )
+                    }
 
-            // ── Daily Fuel Manifest Table ──
-            FoodTableCard(
-                items = state.items,
-                totalCalories = state.totalCalories,
-                targetCalories = state.nutritionGoal.calories,
-                onRemoveItem = { onIntent(FoodIntent.OnRemoveItem(it)) },
-                onClearAll = { onIntent(FoodIntent.OnClearFoodLog) },
-                onAddClick = { showManualAddSheet = true },
-                pendingAiQueryText = state.pendingAiQueryText,
-                onCancelAi = { onIntent(FoodIntent.OnCancelAiCalculation) },
-                onUpdateItem = { itemId, updated ->
-                    onIntent(FoodIntent.OnUpdateFoodItem(itemId, updated))
-                },
-                onDuplicateItem = { item ->
-                    onIntent(FoodIntent.OnQuickRepeatFoodItem(item))
-                },
-                onSaveToInventory = { item ->
-                    onIntent(FoodIntent.OnSaveSingleAiItemToInventory(item))
-                },
-                onSelectMealSlotForAdd = { slot ->
-                    onIntent(FoodIntent.OnSelectMealSlot(slot))
-                    aiInputFocusRequester.requestFocus()
-                },
-                yesterdayItemsBySlot = state.yesterdayItemsBySlot,
-                onRepeatYesterdaySlot = { slot ->
-                    onIntent(FoodIntent.OnRepeatYesterdayMealSlot(slot))
-                },
-                onEditingSheetVisibilityChanged = { isOpen ->
-                    isEditingFoodItemSheetOpen = isOpen
+                    FoodDashboardSection.BENTO_MICROS_WEIGHT -> {
+                        // ── Bento Split Row: [ Micros (Top 3 Vital) ] + [ Weight Scale Sparkline ] ──
+                        FoodBentoRow(
+                            nutrientBars = state.nutrientBars,
+                            latestWeightKg = state.selectedDateWeightKg ?: state.latestWeightKg,
+                            weightDifferenceKg = state.weightDifferenceKg,
+                            recentWeights = state.recentWeights,
+                            selectedDate = state.selectedDate,
+                            isWeightExactForDate = state.isWeightExactForDate,
+                            weightRecordDate = state.weightRecordDate,
+                            onMicrosClick = { showGeneralMicrosSheet = true },
+                            onWeightClick = onNavigateToWeight
+                        )
+                    }
+
+                    FoodDashboardSection.FOOD_TABLE -> {
+                        // ── Daily Fuel Manifest Table ──
+                        FoodTableCard(
+                            items = state.items,
+                            totalCalories = state.totalCalories,
+                            targetCalories = state.nutritionGoal.calories,
+                            onRemoveItem = { onIntent(FoodIntent.OnRemoveItem(it)) },
+                            onClearAll = { onIntent(FoodIntent.OnClearFoodLog) },
+                            onAddClick = { showManualAddSheet = true },
+                            pendingAiQueryText = state.pendingAiQueryText,
+                            onCancelAi = { onIntent(FoodIntent.OnCancelAiCalculation) },
+                            onUpdateItem = { itemId, updated ->
+                                onIntent(FoodIntent.OnUpdateFoodItem(itemId, updated))
+                            },
+                            onDuplicateItem = { item ->
+                                onIntent(FoodIntent.OnQuickRepeatFoodItem(item))
+                            },
+                            onSaveToInventory = { item ->
+                                onIntent(FoodIntent.OnSaveSingleAiItemToInventory(item))
+                            },
+                            onSelectMealSlotForAdd = { slot ->
+                                onIntent(FoodIntent.OnSelectMealSlot(slot))
+                                aiInputFocusRequester.requestFocus()
+                            },
+                            yesterdayItemsBySlot = state.yesterdayItemsBySlot,
+                            onRepeatYesterdaySlot = { slot ->
+                                onIntent(FoodIntent.OnRepeatYesterdayMealSlot(slot))
+                            },
+                            onEditingSheetVisibilityChanged = { isOpen ->
+                                isEditingFoodItemSheetOpen = isOpen
+                            }
+                        )
+                    }
                 }
-            )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }

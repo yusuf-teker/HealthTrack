@@ -6,11 +6,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -19,12 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
@@ -44,15 +42,16 @@ import com.yusufteker.healthtrack.core.utils.ExternalApp
 import com.yusufteker.healthtrack.core.utils.ExternalAppLauncher
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.ui.components.AvatarImage
 import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.ShimmeringStreakPill
 import com.yusufteker.healthtrack.ui.components.bounceClick
 
 /**
  * Main dashboard top bar:
- * - Brand "H" pod (expands Planora "P" ecosystem switcher on click)
- * - Active user display name
- * - Streak / Level pill, AI Analytics button, Leaderboard button, and Profile button with notification badge
+ * - Left: Brand "H" pod (expands Planora "P" ecosystem switcher on click)
+ * - Center: Streak / Level pill
+ * - Right: AI Analytics button, Leaderboard button, and Profile avatar button with notification badge
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,9 +69,10 @@ fun HealthTrackTopBar(
     onOpenLeaderboard: () -> Unit,
     onOpenProfile: () -> Unit
 ) {
-    TopAppBar(
-        title = {
+    CenterAlignedTopAppBar(
+        navigationIcon = {
             Row(
+                modifier = Modifier.padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -84,25 +84,17 @@ fun HealthTrackTopBar(
                     currentLanguage = currentLanguage,
                     onShowToast = onShowToast
                 )
-
-                Text(
-                    text = resolveUserGreetingName(session),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         },
-        actions = {
+        title = {
             ShimmeringStreakPill(
                 streakDays = gamificationSummary.currentStreakDays,
                 isActiveToday = gamificationSummary.isActiveToday,
                 level = gamificationSummary.level,
-                onClick = onOpenGamificationOverview,
-                modifier = Modifier.padding(end = 2.dp)
+                onClick = onOpenGamificationOverview
             )
-
+        },
+        actions = {
             IconButton(
                 onClick = onOpenAnalytics,
                 modifier = Modifier.size(38.dp).bounceClick()
@@ -128,8 +120,10 @@ fun HealthTrackTopBar(
             }
 
             ProfileBadgeActionButton(
+                session = session,
                 hasNotificationBadge = hasProfileNotificationBadge,
-                onClick = onOpenProfile
+                onClick = onOpenProfile,
+                modifier = Modifier.padding(end = 6.dp)
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -219,25 +213,55 @@ private fun PlanoraSwitcherPod(
 
 @Composable
 private fun ProfileBadgeActionButton(
+    session: UserSession,
     hasNotificationBadge: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(38.dp).bounceClick()
+        modifier = modifier.size(38.dp).bounceClick()
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Default.Person,
-                contentDescription = str("Profil & Ayarlar", "Profile & Settings"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!session.isGuest || !session.profileImageUrl.isNullOrBlank()) {
+                val fallbackInitial = session.name.trim()
+                    .ifBlank { session.username.trim() }
+                    .ifBlank { "U" }
+                AvatarImage(
+                    profileImageUrl = session.profileImageUrl,
+                    fallbackInitial = fallbackInitial,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            shape = CircleShape
+                        ),
+                    textStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    imageSizePx = 120
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = str("Profil & Ayarlar", "Profile & Settings"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
             if (hasNotificationBadge) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(10.dp)
+                        .size(9.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(1.5.dp)
@@ -247,11 +271,4 @@ private fun ProfileBadgeActionButton(
             }
         }
     }
-}
-
-@Composable
-private fun resolveUserGreetingName(session: UserSession): String = when {
-    session.isGuest -> str("Misafir", "Guest")
-    session.name.isNotBlank() -> session.name.trim().substringBefore(" ").ifBlank { session.name.trim() }
-    else -> "@${session.username}"
 }

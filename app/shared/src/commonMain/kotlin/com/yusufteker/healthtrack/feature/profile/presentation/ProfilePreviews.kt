@@ -4,7 +4,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import com.yusufteker.healthtrack.HealthTab
+import com.yusufteker.healthtrack.app.FoodDashboardSection
+import com.yusufteker.healthtrack.app.WeightDashboardSection
+import com.yusufteker.healthtrack.app.WorkoutDashboardSection
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
+import com.yusufteker.healthtrack.feature.profile.presentation.components.LayoutCustomizationSheetContent
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.NutritionGoal
 import com.yusufteker.healthtrack.core.model.RestModeConfig
@@ -270,6 +275,58 @@ fun MealPreferencesBottomSheetLightPreview() {
                 onToggleFavoriteIngredient = {},
                 onAddCustomFavoriteIngredient = {},
                 onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun LayoutCustomizationSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.OCEAN) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            LayoutCustomizationSheetContent(
+                tabOrder = listOf(HealthTab.WORKOUT, HealthTab.FOOD, HealthTab.WEIGHT, HealthTab.CHALLENGE),
+                foodSectionOrder = FoodDashboardSection.entries,
+                hiddenFoodSections = setOf(FoodDashboardSection.BIO_TELEMETRY),
+                workoutSectionOrder = WorkoutDashboardSection.entries,
+                hiddenWorkoutSections = emptySet(),
+                weightSectionOrder = WeightDashboardSection.entries,
+                hiddenWeightSections = emptySet(),
+                onMoveTab = { _, _ -> },
+                onMoveFoodSection = { _, _ -> },
+                onToggleFoodSectionVisibility = {},
+                onMoveWorkoutSection = { _, _ -> },
+                onToggleWorkoutSectionVisibility = {},
+                onMoveWeightSection = { _, _ -> },
+                onToggleWeightSectionVisibility = {},
+                onResetDefaults = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun LayoutCustomizationSheetLightPreview() {
+    HealthTrackTheme(darkTheme = false, themeAccent = AppThemeColor.OCEAN) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            LayoutCustomizationSheetContent(
+                tabOrder = HealthTab.entries,
+                foodSectionOrder = FoodDashboardSection.entries,
+                hiddenFoodSections = emptySet(),
+                workoutSectionOrder = WorkoutDashboardSection.entries,
+                hiddenWorkoutSections = emptySet(),
+                weightSectionOrder = WeightDashboardSection.entries,
+                hiddenWeightSections = emptySet(),
+                onMoveTab = { _, _ -> },
+                onMoveFoodSection = { _, _ -> },
+                onToggleFoodSectionVisibility = {},
+                onMoveWorkoutSection = { _, _ -> },
+                onToggleWorkoutSectionVisibility = {},
+                onMoveWeightSection = { _, _ -> },
+                onToggleWeightSectionVisibility = {},
+                onResetDefaults = {}
             )
         }
     }

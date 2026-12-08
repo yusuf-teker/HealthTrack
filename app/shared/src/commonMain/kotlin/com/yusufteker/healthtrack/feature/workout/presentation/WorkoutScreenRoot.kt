@@ -2,9 +2,11 @@ package com.yusufteker.healthtrack.feature.workout.presentation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yusufteker.healthtrack.app.DashboardLayoutManager
 import com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency
 import com.yusufteker.healthtrack.core.preferences.ReminderPreferences
 import com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy
@@ -25,6 +27,8 @@ fun WorkoutScreenRoot(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
+    val sectionOrder by DashboardLayoutManager.workoutSectionOrder.collectAsState()
+    val hiddenSections by DashboardLayoutManager.hiddenWorkoutSections.collectAsState()
     val dailyReminderNotifier = rememberDailyReminderNotifier()
     val reminderPrefs: ReminderPreferences = koinInject()
 
@@ -62,6 +66,8 @@ fun WorkoutScreenRoot(
         onOpenGuestAuth = onOpenGuestAuth,
         onOpenDeviceSettings = onOpenDeviceSettings,
         onOpenWorkoutPlanner = onOpenWorkoutPlanner,
+        sectionOrder = sectionOrder,
+        hiddenSections = hiddenSections,
         modifier = modifier
     )
 }

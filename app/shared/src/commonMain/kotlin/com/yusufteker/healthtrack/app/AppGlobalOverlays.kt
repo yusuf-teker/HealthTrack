@@ -91,6 +91,7 @@ fun BoxScope.AppGlobalOverlays(
     session: UserSession,
     navState: AppNavigationState,
     pagerState: PagerState,
+    tabOrder: List<HealthTab>,
     isDark: Boolean,
     currentThemeColor: AppThemeColor,
     currentLanguage: AppLanguage,
@@ -171,7 +172,9 @@ fun BoxScope.AppGlobalOverlays(
                         navState.gamificationSectionOpen = null
                         coroutineScope.launch {
                             challengeRepository.refresh(force = true)
-                            pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                            pagerState.animateScrollToPage(
+                                tabOrder.indexOf(HealthTab.CHALLENGE).coerceAtLeast(0)
+                            )
                         }
                     }
                     else -> {
@@ -332,14 +335,18 @@ fun BoxScope.AppGlobalOverlays(
                 navState.dailyRecapPopupData = null
                 navState.pendingChallengeDetailId = chId
                 coroutineScope.launch {
-                    pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal)
+                    pagerState.animateScrollToPage(
+                        tabOrder.indexOf(HealthTab.CHALLENGE).coerceAtLeast(0)
+                    )
                 }
             },
             onOpenWorkoutClick = {
                 popupPrefs.markDailyRecapSeen(activeDailyRecap.todayIso, session.userId)
                 navState.dailyRecapPopupData = null
                 coroutineScope.launch {
-                    pagerState.animateScrollToPage(HealthTab.WORKOUT.ordinal)
+                    pagerState.animateScrollToPage(
+                        tabOrder.indexOf(HealthTab.WORKOUT).coerceAtLeast(0)
+                    )
                 }
             },
             onDismiss = {

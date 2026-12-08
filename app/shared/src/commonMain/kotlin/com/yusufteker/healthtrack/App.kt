@@ -27,6 +27,7 @@ import com.russhwolf.settings.Settings
 import com.yusufteker.healthtrack.app.AppGlobalOverlays
 import com.yusufteker.healthtrack.app.AppNavigationState
 import com.yusufteker.healthtrack.app.AppSideEffects
+import com.yusufteker.healthtrack.app.DashboardLayoutManager
 import com.yusufteker.healthtrack.app.HealthTrackBottomBar
 import com.yusufteker.healthtrack.app.HealthTrackTopBar
 import com.yusufteker.healthtrack.app.rememberAppNavigationState
@@ -107,7 +108,7 @@ enum class HealthTab(val titleTr: String, val titleEn: String) {
 
 @Composable
 fun App(
-    initialTab: HealthTab = HealthTab.FOOD,
+    initialTab: HealthTab? = null,
     initialOpenAnalytics: Boolean = false
 ) {
     val isKoinStarted = remember { KoinPlatformTools.defaultContext().getOrNull() != null }
@@ -123,12 +124,16 @@ fun App(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppContent(
-    initialTab: HealthTab,
+    initialTab: HealthTab?,
     initialOpenAnalytics: Boolean = false
 ) {
     val settings: Settings = koinInject()
-    remember(settings) { LocalizationManager.init(settings) }
+    remember(settings) {
+        LocalizationManager.init(settings)
+        DashboardLayoutManager.init(settings)
+    }
     val currentLanguage by LocalizationManager.languageFlow.collectAsState()
+    val tabOrder by DashboardLayoutManager.tabOrder.collectAsState()
     var isDark by remember { mutableStateOf(settings.getBoolean("dark_mode", true)) }
     var currentThemeColor by remember {
         mutableStateOf(AppThemeColor.fromId(settings.getString("theme_accent", AppThemeColor.OCEAN.id)))
@@ -192,8 +197,11 @@ private fun AppContent(
             popupPrefs = tokenStorage.popups,
             initialOpenAnalytics = initialOpenAnalytics
         )
-        val pagerState = rememberPagerState(initialPage = initialTab.ordinal) { HealthTab.entries.size }
-        val selectedTab = HealthTab.entries[pagerState.currentPage]
+        val initialPage = remember(initialTab) {
+            if (initialTab != null) tabOrder.indexOf(initialTab).coerceAtLeast(0) else 0
+        }
+        val pagerState = rememberPagerState(initialPage = initialPage) { tabOrder.size }
+        val selectedTab = tabOrder.getOrElse(pagerState.currentPage) { tabOrder.first() }
         val snackbarHostState = remember { SnackbarHostState() }
         val coroutineScope = rememberCoroutineScope()
         val showToast: (String) -> Unit = { msg ->
@@ -209,6 +217,7 @@ private fun AppContent(
             session = session,
             navState = navState,
             pagerState = pagerState,
+            tabOrder = tabOrder,
             selectedTab = selectedTab,
             isDark = isDark,
             currentThemeColor = currentThemeColor,
@@ -311,7 +320,11 @@ private fun AppContent(
                         onStartChallenge = { friendId ->
                             navState.gamificationSectionOpen = null
                             navState.pendingChallengeFriendId = friendId
-                            coroutineScope.launch { pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal) }
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(
+                                    tabOrder.indexOf(HealthTab.CHALLENGE).coerceAtLeast(0)
+                                )
+                            }
                         },
                         onShowToast = showToast
                     )
@@ -373,7 +386,11 @@ private fun AppContent(
                         onStartChallenge = { friendId ->
                             navState.isProfileScreenOpen = false
                             navState.pendingChallengeFriendId = friendId
-                            coroutineScope.launch { pagerState.animateScrollToPage(HealthTab.CHALLENGE.ordinal) }
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(
+                                    tabOrder.indexOf(HealthTab.CHALLENGE).coerceAtLeast(0)
+                                )
+                            }
                         },
                         onLogout = {
                             navState.resetForLogout()
@@ -399,6 +416,7 @@ private fun AppContent(
                         session = session,
                         navState = navState,
                         pagerState = pagerState,
+                        tabOrder = tabOrder,
                         selectedTab = selectedTab,
                         gamificationSummary = gamificationSummary,
                         hasProfileNotificationBadge = hasProfileNotificationBadge,
@@ -420,6 +438,7 @@ private fun AppContent(
                 session = session,
                 navState = navState,
                 pagerState = pagerState,
+                tabOrder = tabOrder,
                 isDark = isDark,
                 currentThemeColor = currentThemeColor,
                 currentLanguage = currentLanguage,
@@ -455,6 +474,7 @@ private fun MainDashboardShell(
     session: UserSession,
     navState: AppNavigationState,
     pagerState: PagerState,
+    tabOrder: List<HealthTab>,
     selectedTab: HealthTab,
     gamificationSummary: GamificationSummary,
     hasProfileNotificationBadge: Boolean,
@@ -556,13 +576,15 @@ private fun MainDashboardShell(
             },
             bottomBar = {
                 HealthTrackBottomBar(
+                    tabOrder = tabOrder,
                     selectedTab = selectedTab,
                     isBottomBarVisible = bottomBarVisibility.value,
                     isGuest = session.isGuest,
                     pendingChallengeInvitesCount = pendingChallengeInvitesCount,
                     currentLanguage = currentLanguage,
                     onTabSelected = { tab ->
-                        coroutineScope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+                        val targetIndex = tabOrder.indexOf(tab).coerceAtLeast(0)
+                        coroutineScope.launch { pagerState.animateScrollToPage(targetIndex) }
                     }
                 )
             }
@@ -581,10 +603,11 @@ private fun MainDashboardShell(
                     modifier = Modifier.fillMaxSize(),
                     beyondViewportPageCount = 0
                 ) { page ->
-                    when (HealthTab.entries[page]) {
+                    when (tabOrder[page]) {
                         HealthTab.FOOD -> FoodScreenRoot(
                             onNavigateToWeight = {
-                                coroutineScope.launch { pagerState.animateScrollToPage(HealthTab.WEIGHT.ordinal) }
+                                val weightIndex = tabOrder.indexOf(HealthTab.WEIGHT).coerceAtLeast(0)
+                                coroutineScope.launch { pagerState.animateScrollToPage(weightIndex) }
                             },
                             onOpenMealPlanner = {
                                 popupPrefs.setMealPlannerCoachmarkSeen(true)

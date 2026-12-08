@@ -43,6 +43,7 @@ import com.yusufteker.healthtrack.core.i18n.AppLanguage
  */
 @Composable
 fun HealthTrackBottomBar(
+    tabOrder: List<HealthTab> = HealthTab.entries,
     selectedTab: HealthTab,
     isBottomBarVisible: Boolean,
     isGuest: Boolean,
@@ -79,7 +80,7 @@ fun HealthTrackBottomBar(
                     windowInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
                     modifier = Modifier.height(58.dp + bottomInsetPadding)
                 ) {
-                    HealthTab.entries.forEach { tab ->
+                    tabOrder.forEach { tab ->
                         val title = tab.localizedTitle(currentLanguage)
                         NavigationBarItem(
                             selected = selectedTab == tab,

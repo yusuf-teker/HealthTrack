@@ -101,16 +101,17 @@ class MainActivity : ComponentActivity() {
      * Açılış intent'indeki `tab` sorgu parametresi, `open_tab` extra'sı veya URI host'undan
      * başlangıç sekmesini (`WORKOUT`, `WEIGHT`, `CHALLENGE`, varsayılan `FOOD`) belirler.
      */
-    private fun resolveTabFromIntent(intent: Intent?): HealthTab {
+    private fun resolveTabFromIntent(intent: Intent?): HealthTab? {
         val data = intent?.data
         val tabParam = data?.getQueryParameter("tab")?.uppercase()
             ?: intent?.getStringExtra("open_tab")?.uppercase()
             ?: data?.host?.uppercase()
         return when (tabParam) {
+            "FOOD" -> HealthTab.FOOD
             "WORKOUT" -> HealthTab.WORKOUT
             "WEIGHT" -> HealthTab.WEIGHT
             "CHALLENGE" -> HealthTab.CHALLENGE
-            else -> HealthTab.FOOD
+            else -> null
         }
     }
 

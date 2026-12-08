@@ -174,6 +174,7 @@ fun AppSideEffects(
     session: UserSession,
     navState: AppNavigationState,
     pagerState: PagerState,
+    tabOrder: List<HealthTab>,
     selectedTab: HealthTab,
     isDark: Boolean,
     currentThemeColor: AppThemeColor,
@@ -371,7 +372,7 @@ fun AppSideEffects(
             "CHALLENGE" -> HealthTab.CHALLENGE
             else -> HealthTab.FOOD
         }
-        pagerState.scrollToPage(targetTab.ordinal)
+        pagerState.scrollToPage(tabOrder.indexOf(targetTab).coerceAtLeast(0))
         when (target.action) {
             "ai_quick_add" -> {
                 WidgetDeepLinkBus.clearTarget()

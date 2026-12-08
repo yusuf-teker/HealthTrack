@@ -2,9 +2,11 @@ package com.yusufteker.healthtrack.feature.weight.presentation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yusufteker.healthtrack.app.DashboardLayoutManager
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
 import com.yusufteker.healthtrack.core.utils.rememberDailyReminderNotifier
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,8 @@ fun WeightScreenRoot(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
+    val sectionOrder by DashboardLayoutManager.weightSectionOrder.collectAsState()
+    val hiddenSections by DashboardLayoutManager.hiddenWeightSections.collectAsState()
     val dailyReminderNotifier = rememberDailyReminderNotifier()
 
     val latestWeightTimestamp = state.entries.maxOfOrNull { it.updatedAt }
@@ -46,6 +50,8 @@ fun WeightScreenRoot(
         state = state,
         onIntent = viewModel::onIntent,
         onOpenDeviceSettings = onOpenDeviceSettings,
+        sectionOrder = sectionOrder,
+        hiddenSections = hiddenSections,
         modifier = modifier
     )
 }

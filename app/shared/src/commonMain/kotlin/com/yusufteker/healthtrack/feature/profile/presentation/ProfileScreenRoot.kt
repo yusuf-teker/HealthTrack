@@ -14,11 +14,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yusufteker.healthtrack.app.DashboardLayoutManager
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
 import com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency
 import com.yusufteker.healthtrack.core.utils.HuaweiDeepLinkBus
 import com.yusufteker.healthtrack.core.utils.rememberDailyReminderNotifier
 import com.yusufteker.healthtrack.core.utils.rememberDeviceHealthBridge
+import com.yusufteker.healthtrack.feature.profile.presentation.components.LayoutCustomizationBottomSheet
 import com.yusufteker.healthtrack.theme.AppThemeColor
 import kotlinx.coroutines.Dispatchers
 import org.koin.compose.viewmodel.koinViewModel
@@ -46,6 +48,14 @@ fun ProfileScreenRoot(
     val lifecycleOwner = LocalLifecycleOwner.current
     val hasNotifPermission = dailyReminderNotifier.hasPermission
     var isDeviceAuthorized by remember { mutableStateOf(state.hasConnectedDevice) }
+    var showLayoutCustomizationSheet by remember { mutableStateOf(false) }
+    val tabOrder by DashboardLayoutManager.tabOrder.collectAsState()
+    val foodSectionOrder by DashboardLayoutManager.foodSectionOrder.collectAsState()
+    val hiddenFoodSections by DashboardLayoutManager.hiddenFoodSections.collectAsState()
+    val workoutSectionOrder by DashboardLayoutManager.workoutSectionOrder.collectAsState()
+    val hiddenWorkoutSections by DashboardLayoutManager.hiddenWorkoutSections.collectAsState()
+    val weightSectionOrder by DashboardLayoutManager.weightSectionOrder.collectAsState()
+    val hiddenWeightSections by DashboardLayoutManager.hiddenWeightSections.collectAsState()
 
     val huaweiCallbackEvent by HuaweiDeepLinkBus.pendingEvent.collectAsState()
     LaunchedEffect(Unit) {
@@ -136,6 +146,7 @@ fun ProfileScreenRoot(
         onReplayOnboarding = onReplayOnboarding,
         onOpenWidgetPromo = onOpenWidgetPromo,
         onStartChallenge = onStartChallenge,
+        onOpenLayoutCustomization = { showLayoutCustomizationSheet = true },
         onLogout = onLogout,
         hasNotificationPermission = hasNotifPermission,
         onRequestNotificationPermission = {
@@ -145,5 +156,26 @@ fun ProfileScreenRoot(
         initialTab = initialTab,
         modifier = modifier
     )
+
+    if (showLayoutCustomizationSheet) {
+        LayoutCustomizationBottomSheet(
+            tabOrder = tabOrder,
+            foodSectionOrder = foodSectionOrder,
+            hiddenFoodSections = hiddenFoodSections,
+            workoutSectionOrder = workoutSectionOrder,
+            hiddenWorkoutSections = hiddenWorkoutSections,
+            weightSectionOrder = weightSectionOrder,
+            hiddenWeightSections = hiddenWeightSections,
+            onMoveTab = DashboardLayoutManager::moveTab,
+            onMoveFoodSection = DashboardLayoutManager::moveFoodSection,
+            onToggleFoodSectionVisibility = DashboardLayoutManager::toggleFoodSectionVisibility,
+            onMoveWorkoutSection = DashboardLayoutManager::moveWorkoutSection,
+            onToggleWorkoutSectionVisibility = DashboardLayoutManager::toggleWorkoutSectionVisibility,
+            onMoveWeightSection = DashboardLayoutManager::moveWeightSection,
+            onToggleWeightSectionVisibility = DashboardLayoutManager::toggleWeightSectionVisibility,
+            onResetDefaults = DashboardLayoutManager::resetToDefaults,
+            onDismiss = { showLayoutCustomizationSheet = false }
+        )
+    }
 }
 

@@ -59,6 +59,7 @@ import com.yusufteker.healthtrack.feature.weight.presentation.components.BleScal
 import com.yusufteker.healthtrack.feature.weight.presentation.components.BodyCompositionDetailsCard
 import com.yusufteker.healthtrack.feature.weight.presentation.components.EditTargetWeightDialog
 import com.yusufteker.healthtrack.feature.weight.presentation.components.WeightLineChart
+import com.yusufteker.healthtrack.app.WeightDashboardSection
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
@@ -81,6 +82,8 @@ fun WeightScreen(
     state: WeightState,
     onIntent: (WeightIntent) -> Unit,
     onOpenDeviceSettings: () -> Unit = {},
+    sectionOrder: List<WeightDashboardSection> = WeightDashboardSection.entries,
+    hiddenSections: Set<WeightDashboardSection> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val deviceHealthBridge = rememberDeviceHealthBridge()
@@ -192,16 +195,7 @@ fun WeightScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // ── Current Bio-Mass Hero Card with Quick Actions ──
-            CurrentBioMassHeroCard(
-                state = state,
-                showBleScale = bleScaleBridge.isSupported,
-                onEditTarget = { onIntent(WeightIntent.OnSetEditingTarget(true)) },
-                onOpenAddWeight = { onIntent(WeightIntent.OnSetAddDialogOpen(true)) },
-                onOpenBleScale = { onIntent(WeightIntent.OnSetBleScaleSheetOpen(true)) },
-                onSelectMetric = { onIntent(WeightIntent.OnMetricSelected(it)) },
-                onOpenReminder = { onIntent(WeightIntent.OnSetReminderDialogOpen(true)) }
-            )
+            var isHistoryExpanded by remember { mutableStateOf(false) }
 
             AnimatedVisibility(
                 visible = state.showScaleConnectTip,
@@ -232,24 +226,43 @@ fun WeightScreen(
                 )
             }
 
-            // ── Full Body Composition Analytics Card (BMI, Body Score, Body Age, Water, Visceral Fat, BMR, Bone, Protein) ──
-            state.bodyCompositionReport?.let { report ->
-                BodyCompositionDetailsCard(report = report)
-            }
+            sectionOrder.filterNot { it in hiddenSections }.forEach { section ->
+                when (section) {
+                    WeightDashboardSection.BIOMASS_HERO -> {
+                        // ── Current Bio-Mass Hero Card with Quick Actions ──
+                        CurrentBioMassHeroCard(
+                            state = state,
+                            showBleScale = bleScaleBridge.isSupported,
+                            onEditTarget = { onIntent(WeightIntent.OnSetEditingTarget(true)) },
+                            onOpenAddWeight = { onIntent(WeightIntent.OnSetAddDialogOpen(true)) },
+                            onOpenBleScale = { onIntent(WeightIntent.OnSetBleScaleSheetOpen(true)) },
+                            onSelectMetric = { onIntent(WeightIntent.OnMetricSelected(it)) },
+                            onOpenReminder = { onIntent(WeightIntent.OnSetReminderDialogOpen(true)) }
+                        )
+                    }
 
-            // ── Interactive Telemetry Line Chart ──
-            WeightLineChart(
-                entries = state.filteredEntries,
-                targetWeightKg = state.targetWeightKg,
-                selectedPeriod = state.selectedPeriod,
-                onPeriodSelect = { onIntent(WeightIntent.OnPeriodSelected(it)) },
-                selectedMetric = state.selectedMetric,
-                onMetricSelect = { onIntent(WeightIntent.OnMetricSelected(it)) },
-                modifier = Modifier.spotlightTarget(SpotlightTargetId.WEIGHT_CHART_CARD)
-            )
+                    WeightDashboardSection.BODY_COMPOSITION -> {
+                        // ── Full Body Composition Analytics Card (BMI, Body Score, Body Age, Water, Visceral Fat, BMR, Bone, Protein) ──
+                        state.bodyCompositionReport?.let { report ->
+                            BodyCompositionDetailsCard(report = report)
+                        }
+                    }
 
-            // ── Collapsible History Section ──
-            var isHistoryExpanded by remember { mutableStateOf(false) }
+                    WeightDashboardSection.WEIGHT_CHART -> {
+                        // ── Interactive Telemetry Line Chart ──
+                        WeightLineChart(
+                            entries = state.filteredEntries,
+                            targetWeightKg = state.targetWeightKg,
+                            selectedPeriod = state.selectedPeriod,
+                            onPeriodSelect = { onIntent(WeightIntent.OnPeriodSelected(it)) },
+                            selectedMetric = state.selectedMetric,
+                            onMetricSelect = { onIntent(WeightIntent.OnMetricSelected(it)) },
+                            modifier = Modifier.spotlightTarget(SpotlightTargetId.WEIGHT_CHART_CARD)
+                        )
+                    }
+
+                    WeightDashboardSection.WEIGHT_HISTORY -> {
+                        // ── Collapsible History Section ──
 
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -356,6 +369,9 @@ fun WeightScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
                     }
                 }
             }

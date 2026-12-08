@@ -3,12 +3,14 @@ package com.yusufteker.healthtrack.feature.food.presentation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yusufteker.healthtrack.app.DashboardLayoutManager
 import kotlinx.coroutines.Dispatchers
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -23,6 +25,8 @@ fun FoodScreenRoot(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
+    val sectionOrder by DashboardLayoutManager.foodSectionOrder.collectAsState()
+    val hiddenSections by DashboardLayoutManager.hiddenFoodSections.collectAsState()
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -50,6 +54,8 @@ fun FoodScreenRoot(
         onOpenMealPlanner = onOpenMealPlanner,
         onOpenPremiumOffer = onOpenPremiumOffer,
         onOpenGuestAuth = onOpenGuestAuth,
+        sectionOrder = sectionOrder,
+        hiddenSections = hiddenSections,
         modifier = modifier
     )
 }
