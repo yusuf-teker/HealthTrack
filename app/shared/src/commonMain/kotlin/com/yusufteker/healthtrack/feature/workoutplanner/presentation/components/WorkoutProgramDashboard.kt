@@ -334,7 +334,10 @@ fun WorkoutProgramDashboard(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = currentDay.localizedTitle(language),
+                                    text = currentDay.displayTitle(
+                                        dayMuscleFocus = program.inventory.dayMuscleFocus[currentDay.dayIndex],
+                                        language = language
+                                    ),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold
                                 )

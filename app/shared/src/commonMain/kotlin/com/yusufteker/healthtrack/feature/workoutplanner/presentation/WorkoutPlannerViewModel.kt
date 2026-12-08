@@ -842,10 +842,22 @@ class WorkoutPlannerViewModel(
         val weekNum = _state.value.selectedWeekNumber
         val updatedProgram = updateDayInProgram(program, weekNum, dayIndex) { day ->
             val nextRest = !day.isRestDay
+            val (activeTitleTr, activeTitleEn) = if (!nextRest && (day.titleTr.contains("Dinlenme") || day.titleEn.contains("Rest"))) {
+                val customMuscles = program.inventory.dayMuscleFocus[dayIndex]?.takeIf { it.isNotEmpty() }
+                if (customMuscles != null) {
+                    WorkoutProgramGenerator.buildDayTitleForMuscles(
+                        MuscleCategory.entries.filter { it in customMuscles }
+                    )
+                } else {
+                    "Tüm Vücut Antrenmanı" to "Full Body Workout"
+                }
+            } else {
+                day.titleTr to day.titleEn
+            }
             day.copy(
                 isRestDay = nextRest,
-                titleTr = if (nextRest) "Dinlenme Günü" else if (day.titleTr.contains("Dinlenme")) "Antrenman Günü ${dayIndex + 1}" else day.titleTr,
-                titleEn = if (nextRest) "Rest Day" else if (day.titleEn.contains("Rest")) "Workout Day ${dayIndex + 1}" else day.titleEn
+                titleTr = if (nextRest) "Dinlenme Günü" else activeTitleTr,
+                titleEn = if (nextRest) "Rest Day" else activeTitleEn
             )
         }
         persistProgram(updatedProgram)

@@ -73,7 +73,7 @@ object WorkoutProgramGenerator {
         return trainingDayIndicesForCount(daysPerWeek).sorted()
     }
 
-    private fun buildDayTitleForMuscles(orderedMuscles: List<MuscleCategory>): Pair<String, String> = when {
+    fun buildDayTitleForMuscles(orderedMuscles: List<MuscleCategory>): Pair<String, String> = when {
         orderedMuscles.isEmpty() -> "Otomatik Antrenman" to "Auto Workout"
         MuscleCategory.FULL_BODY in orderedMuscles -> "Tüm Vücut" to "Full Body"
         orderedMuscles.size == 1 -> {
@@ -269,7 +269,7 @@ object WorkoutProgramGenerator {
                     val ordered = MuscleCategory.entries.filter { it in customMuscles }
                     buildDayTitleForMuscles(ordered)
                 }
-                else -> "Antrenman Günü ${dayIdx + 1}" to "Workout Day ${dayIdx + 1}"
+                else -> "Tüm Vücut Antrenmanı" to "Full Body Workout"
             }
             PlannedWorkoutDay(
                 dayIndex = dayIdx,

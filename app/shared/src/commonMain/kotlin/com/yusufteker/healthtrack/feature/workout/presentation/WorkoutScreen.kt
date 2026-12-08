@@ -1672,7 +1672,10 @@ private fun WorkoutProgramBannerCard(
                             text = if (program == null) {
                                 str("Akıllı Antrenman Programım", "Smart Workout Program")
                             } else {
-                                scheduledDay?.localizedTitle(language) ?: program.name
+                                scheduledDay?.displayTitle(
+                                    dayMuscleFocus = program.inventory.dayMuscleFocus[dayIndex],
+                                    language = language
+                                ) ?: program.name
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
@@ -1686,8 +1689,8 @@ private fun WorkoutProgramBannerCard(
                                     "Build weekly/monthly Gym, Home or Hybrid plan with animations"
                                 )
                                 scheduledDay == null || scheduledDay.isRestDay -> str(
-                                    "${program.name} • Bugün dinlenme günü",
-                                    "${program.name} • Rest day today"
+                                    "Bugün dinlenme günü",
+                                    "Rest day today"
                                 )
                                 else -> str(
                                     "${scheduledDay.exercises.size} hareket • ~$estMinutes dk • ~$estCalories kcal",

@@ -2,11 +2,13 @@ package com.yusufteker.healthtrack.core.sync
 
 import com.russhwolf.settings.MapSettings
 import com.yusufteker.healthtrack.core.database.HealthDatabase
+import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.BreathingPattern
 import com.yusufteker.healthtrack.core.model.EquipmentInventory
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.MuscleCategory
+import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
@@ -567,5 +569,81 @@ class WorkoutProgramGeneratorTest {
         assertEquals("Bacak Odaklı", program.dayFor(1, 3)!!.titleTr)
         assertEquals("Göğüs Odaklı", program.dayFor(1, 5)!!.titleTr)
         assertTrue(program.dayFor(1, 0)!!.isRestDay)
+    }
+
+    @Test
+    fun blankManualProgramWithoutDayFocusUsesFullBodyWorkoutTitle() {
+        val inv = EquipmentInventory(
+            environment = TrainingEnvironment.GYM,
+            restDayIndices = setOf(0, 2, 4, 6)
+        )
+        val program = WorkoutProgramGenerator.createBlankManualProgram(
+            userId = 1,
+            duration = WorkoutProgramDuration.WEEKLY,
+            daysPerWeek = 3,
+            sessionMinutes = 45,
+            inventory = inv,
+            goal = FitnessGoal.BUILD_MUSCLE,
+            level = WorkoutExperienceLevel.INTERMEDIATE
+        )
+
+        val activeDay = program.dayFor(1, 1)!!
+        assertFalse(activeDay.isRestDay)
+        assertEquals("Tüm Vücut Antrenmanı", activeDay.titleTr)
+        assertEquals("Full Body Workout", activeDay.titleEn)
+    }
+
+    @Test
+    fun plannedWorkoutDayDisplayTitleReplacesLegacyGenericTitles() {
+        val restDay = PlannedWorkoutDay(
+            dayIndex = 0,
+            titleTr = "Dinlenme & Toparlanma",
+            titleEn = "Rest & Recovery",
+            isRestDay = true
+        )
+        assertEquals("Dinlenme & Toparlanma", restDay.displayTitle(language = AppLanguage.TR))
+
+        val legacyDay = PlannedWorkoutDay(
+            dayIndex = 1,
+            titleTr = "Antrenman Günü 2",
+            titleEn = "Workout Day 2",
+            isRestDay = false
+        )
+        assertEquals(
+            "${MuscleCategory.SHOULDERS.labelTr} ve ${MuscleCategory.BICEPS.labelTr}",
+            legacyDay.displayTitle(
+                dayMuscleFocus = setOf(MuscleCategory.SHOULDERS, MuscleCategory.BICEPS),
+                language = AppLanguage.TR
+            )
+        )
+        assertEquals(
+            "${MuscleCategory.SHOULDERS.labelEn} & ${MuscleCategory.BICEPS.labelEn}",
+            legacyDay.displayTitle(
+                dayMuscleFocus = setOf(MuscleCategory.SHOULDERS, MuscleCategory.BICEPS),
+                language = AppLanguage.EN
+            )
+        )
+        assertEquals(
+            "Tüm Vücut Antrenmanı",
+            legacyDay.displayTitle(dayMuscleFocus = null, language = AppLanguage.TR)
+        )
+        assertEquals(
+            "Full Body Workout",
+            legacyDay.displayTitle(dayMuscleFocus = null, language = AppLanguage.EN)
+        )
+
+        val customDay = PlannedWorkoutDay(
+            dayIndex = 2,
+            titleTr = "İtiş Günü (Göğüs & Omuz)",
+            titleEn = "Push Day (Chest & Shoulders)",
+            isRestDay = false
+        )
+        assertEquals(
+            "İtiş Günü (Göğüs & Omuz)",
+            customDay.displayTitle(
+                dayMuscleFocus = setOf(MuscleCategory.BICEPS),
+                language = AppLanguage.TR
+            )
+        )
     }
 }

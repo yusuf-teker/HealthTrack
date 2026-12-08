@@ -1024,6 +1024,9 @@ data class PlannedExercise(
     }
 }
 
+private val GENERIC_WORKOUT_DAY_TR_REGEX = Regex("^Antrenman Günü\\s*\\d*$", RegexOption.IGNORE_CASE)
+private val GENERIC_WORKOUT_DAY_EN_REGEX = Regex("^Workout Day\\s*\\d*$", RegexOption.IGNORE_CASE)
+
 @Serializable
 data class PlannedWorkoutDay(
     val dayIndex: Int,
@@ -1036,6 +1039,44 @@ data class PlannedWorkoutDay(
 ) {
     fun localizedTitle(language: AppLanguage = LocalizationManager.currentLanguage): String =
         trEn(titleTr, titleEn, language)
+
+    fun displayTitle(
+        dayMuscleFocus: Set<MuscleCategory>? = null,
+        language: AppLanguage = LocalizationManager.currentLanguage,
+        catalog: ExerciseCatalog = ExerciseCatalog
+    ): String {
+        if (isRestDay) return localizedTitle(language)
+        val isGenericFallback = titleTr.isBlank() ||
+            titleTr.matches(GENERIC_WORKOUT_DAY_TR_REGEX) ||
+            titleEn.isBlank() ||
+            titleEn.matches(GENERIC_WORKOUT_DAY_EN_REGEX)
+        if (!isGenericFallback) return localizedTitle(language)
+
+        val resolvedMuscles = if (!dayMuscleFocus.isNullOrEmpty()) {
+            MuscleCategory.entries.filter { it in dayMuscleFocus }
+        } else {
+            val inferred = exercises
+                .mapNotNull { catalog.byId(it.exerciseId)?.primaryMuscle }
+                .distinct()
+                .let { distinctMuscles -> MuscleCategory.entries.filter { it in distinctMuscles } }
+            if (inferred.size >= 3 || MuscleCategory.FULL_BODY in inferred) emptyList() else inferred
+        }
+
+        return when {
+            resolvedMuscles.isEmpty() || MuscleCategory.FULL_BODY in resolvedMuscles ->
+                trEn("Tüm Vücut Antrenmanı", "Full Body Workout", language)
+            resolvedMuscles.size == 1 -> {
+                val m = resolvedMuscles.first()
+                trEn("${m.labelTr} Antrenmanı", "${m.labelEn} Workout", language)
+            }
+            resolvedMuscles.size == 2 -> {
+                val m1 = resolvedMuscles[0]
+                val m2 = resolvedMuscles[1]
+                trEn("${m1.labelTr} ve ${m2.labelTr}", "${m1.labelEn} & ${m2.labelEn}", language)
+            }
+            else -> resolvedMuscles.take(3).joinToString(", ") { trEn(it.labelTr, it.labelEn, language) }
+        }
+    }
 
     fun estimatedDurationMinutes(catalog: ExerciseCatalog = ExerciseCatalog): Int {
         if (isRestDay || exercises.isEmpty()) return 0
