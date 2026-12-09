@@ -92,6 +92,7 @@ class WorkoutViewModel(
                         observeWeight(session.userId)
                         observeActiveProgram(session.userId)
                         refreshAiQuota()
+                        refreshPendingSharedProgramsCount()
                         syncHuaweiSilentlyIfConnected()
                     } else {
                         workoutObservationJob?.cancel()
@@ -124,6 +125,15 @@ class WorkoutViewModel(
         viewModelScope.launch {
             apiClient.getAiQuota().onSuccess { quota ->
                 _state.update { it.copy(aiQuota = quota) }
+            }
+        }
+    }
+
+    private fun refreshPendingSharedProgramsCount() {
+        if (tokenStorage.isGuest() || !tokenStorage.isAuthenticated()) return
+        viewModelScope.launch {
+            apiClient.getSharedWorkoutPrograms().onSuccess { overview ->
+                _state.update { it.copy(pendingSharedProgramsCount = overview.pendingCount) }
             }
         }
     }

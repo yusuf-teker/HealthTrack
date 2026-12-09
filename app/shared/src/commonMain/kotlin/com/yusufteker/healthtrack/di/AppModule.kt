@@ -58,6 +58,7 @@ val featureModule = module {
     viewModel {
         WorkoutPlannerViewModel(
             database = get<HealthDatabase>(),
+            apiClient = get<HealthApiClient>(),
             tokenStorage = get<TokenStorage>(),
             syncEngine = get<SyncEngine>()
         )

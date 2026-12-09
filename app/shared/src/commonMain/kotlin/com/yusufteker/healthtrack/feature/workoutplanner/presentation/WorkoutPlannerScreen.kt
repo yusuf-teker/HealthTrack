@@ -41,7 +41,9 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,6 +71,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.ShareWorkoutProgramSheet
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.SharedProgramPreviewSheet
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.SharedProgramsInboxSheet
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutPlanGeneratingStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutProgramDashboard
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardDayFocusStep
@@ -153,11 +158,50 @@ fun WorkoutPlannerScreen(
                                 }
                             }
                         } else {
-                            IconButton(onClick = { onIntent(WorkoutPlannerIntent.OnCloseClicked) }) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = str("Kapat", "Close")
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (!state.isGuest && !state.isEditingEquipmentOnly) {
+                                    val hasPending = state.pendingSharedCount > 0
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { onIntent(WorkoutPlannerIntent.OnSetSharedInboxSheetOpen(true)) },
+                                        color = if (hasPending) Color(0xFF10B981).copy(alpha = 0.18f) else HealthColors.Primary.copy(alpha = 0.14f),
+                                        border = if (hasPending) BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.5f)) else null,
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Inbox,
+                                                contentDescription = null,
+                                                tint = if (hasPending) Color(0xFF10B981) else HealthColors.Primary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = if (hasPending) {
+                                                    str("Gelen (${state.pendingSharedCount})", "Inbox (${state.pendingSharedCount})")
+                                                } else {
+                                                    str("Gelenler", "Inbox")
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (hasPending) Color(0xFF10B981) else HealthColors.Primary
+                                            )
+                                        }
+                                    }
+                                }
+                                IconButton(onClick = { onIntent(WorkoutPlannerIntent.OnCloseClicked) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = str("Kapat", "Close")
+                                    )
+                                }
                             }
                         }
                     }
@@ -476,14 +520,25 @@ fun WorkoutPlannerScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        IconButton(
-                                            onClick = { onIntent(WorkoutPlannerIntent.OnDeleteSavedProgram(saved.id)) }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.DeleteOutline,
-                                                contentDescription = str("Sil", "Delete"),
-                                                tint = MaterialTheme.colorScheme.error
-                                            )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(
+                                                onClick = { onIntent(WorkoutPlannerIntent.OnOpenShareProgramSheet(saved)) }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Share,
+                                                    contentDescription = str("Paylaş", "Share"),
+                                                    tint = HealthColors.Primary
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { onIntent(WorkoutPlannerIntent.OnDeleteSavedProgram(saved.id)) }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.DeleteOutline,
+                                                    contentDescription = str("Sil", "Delete"),
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
                                         }
                                     }
 
@@ -512,5 +567,60 @@ fun WorkoutPlannerScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
+    }
+
+    if (state.isShareProgramSheetOpen) {
+        val targetProgram = state.programBeingShared ?: state.activeProgram
+        if (targetProgram != null) {
+            ShareWorkoutProgramSheet(
+                program = targetProgram,
+                friends = state.shareFriends,
+                isLoadingFriends = state.isLoadingShareFriends,
+                selectedFriendIds = state.selectedShareFriendIds,
+                searchQuery = state.shareFriendSearchQuery,
+                noteInput = state.shareNoteInput,
+                isSubmitting = state.isSharingProgram,
+                errorMessage = state.shareErrorMessage,
+                onIntent = onIntent,
+                onDismiss = { onIntent(WorkoutPlannerIntent.OnCloseShareProgramSheet) }
+            )
+        }
+    }
+
+    if (state.isSharedInboxSheetOpen) {
+        SharedProgramsInboxSheet(
+            incoming = state.incomingSharedPrograms,
+            sent = state.sentSharedPrograms,
+            isLoading = state.isLoadingSharedPrograms,
+            respondingShareId = state.respondingShareId,
+            onIntent = onIntent,
+            onDismiss = { onIntent(WorkoutPlannerIntent.OnSetSharedInboxSheetOpen(false)) }
+        )
+    }
+
+    state.previewingSharedProgram?.let { previewShare ->
+        val isIncoming = state.incomingSharedPrograms.any { it.id == previewShare.id }
+        SharedProgramPreviewSheet(
+            share = previewShare,
+            isIncoming = isIncoming,
+            isBusy = state.respondingShareId == previewShare.id,
+            onStartNow = {
+                onIntent(
+                    WorkoutPlannerIntent.OnAcceptSharedProgram(
+                        share = previewShare,
+                        startImmediately = true
+                    )
+                )
+            },
+            onSaveLibrary = {
+                onIntent(
+                    WorkoutPlannerIntent.OnAcceptSharedProgram(
+                        share = previewShare,
+                        startImmediately = false
+                    )
+                )
+            },
+            onDismiss = { onIntent(WorkoutPlannerIntent.OnPreviewSharedProgram(null)) }
+        )
     }
 }

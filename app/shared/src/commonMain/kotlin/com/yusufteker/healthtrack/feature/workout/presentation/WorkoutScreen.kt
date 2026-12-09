@@ -284,6 +284,7 @@ fun WorkoutScreen(
                             program = state.activeWorkoutProgram,
                             selectedDate = state.selectedDate,
                             userWeightKg = state.userWeightKg,
+                            pendingSharedProgramsCount = state.pendingSharedProgramsCount,
                             onOpenPlanner = onOpenWorkoutPlanner,
                             onQuickLogDay = { onIntent(WorkoutIntent.OnQuickLogProgramDayClicked) }
                         )
@@ -1633,6 +1634,7 @@ private fun WorkoutProgramBannerCard(
     program: WorkoutProgram?,
     selectedDate: String,
     userWeightKg: Double,
+    pendingSharedProgramsCount: Int = 0,
     onOpenPlanner: () -> Unit,
     onQuickLogDay: () -> Unit
 ) {
@@ -1734,6 +1736,42 @@ private fun WorkoutProgramBannerCard(
                         color = HealthColors.Primary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                     )
+                }
+            }
+
+            if (pendingSharedProgramsCount > 0) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF10B981).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = str(
+                                "📩 $pendingSharedProgramsCount arkadaşın sana haftalık program paylaştı!",
+                                "📩 $pendingSharedProgramsCount friend(s) shared a weekly program with you!"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF10B981),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = str("İncele →", "View →"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF10B981)
+                        )
+                    }
                 }
             }
         }

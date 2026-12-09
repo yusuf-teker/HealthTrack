@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.ExerciseAnimationRenderer
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.GymStudioPalette
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.easeInOutSine
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.lerp
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.solveTwoBoneIk
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawAdjustableBench
@@ -361,33 +362,116 @@ object DumbbellThrusterAnimation : ExerciseAnimationRenderer {
 
 private fun DrawScope.drawThruster(p: Float, accent: Color, breathFill: Float, isKettlebell: Boolean) {
     val floorY = 236f
-    drawStudioFloorAndSpotlight(floorY = floorY, accent = accent, spotlightCenter = Offset(180f, 130f))
+    drawStudioFloorAndSpotlight(floorY = floorY, accent = accent, spotlightCenter = Offset(180f, 134f))
 
-    val squatP = if (isKettlebell) (1f - p) else sin(p * PI.toFloat())
-    val shoulder = Offset(lerp(178f, 182f, squatP), lerp(82f, 128f, squatP))
-    val hip = Offset(lerp(172f, 146f, squatP), lerp(134f, 176f, squatP))
-    val neckBase = Offset(shoulder.x + 2f, shoulder.y - 10f)
-    val ankle = Offset(188f, floorY - 9f)
-    val knee = solveTwoBoneIk(hip, ankle, 50f, 48f, bendDir = -1f)
+    // Authentic 2-phase Thruster timing:
+    // 1) p = 0.00 -> 0.54: Explosive leg & hip drive from deep goblet squat to tall standing (weight stays racked at chest)
+    // 2) p = 0.42 -> 1.00: Momentum transfers seamlessly into a straight overhead press lockout (biceps aligned with ears)
+    val driveP = easeInOutSine((p / 0.54f).coerceIn(0f, 1f))
+    val squatDepth = 1f - driveP
+    val pressP = easeInOutSine(((p - 0.42f) / 0.58f).coerceIn(0f, 1f))
 
-    drawSculptedLimb(hip, knee, 13.0f, 8.8f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
-    drawSculptedLimb(hip, Offset(lerp(hip.x, knee.x, 0.56f), lerp(hip.y, knee.y, 0.56f)), 14.0f, 11.2f, lightColor = GymStudioPalette.ShortsLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ShortsDark)
-    drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
-    drawTrainingSneaker(ankle, floorY, facingRight = true, accent = accent, isFar = false)
+    val hip = Offset(lerp(180f, 148f, squatDepth), lerp(146f, 186f, squatDepth))
+    val torsoLen = 48f
+    val torsoAngleDeg = lerp(2f, 18f, squatDepth)
+    val torsoRad = torsoAngleDeg * PI.toFloat() / 180f
 
-    drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = 0f)
+    val shoulder = Offset(
+        x = hip.x + sin(torsoRad) * torsoLen,
+        y = hip.y - cos(torsoRad) * torsoLen
+    )
+    val neckBase = Offset(
+        x = shoulder.x + sin(torsoRad) * 8f + 1.5f,
+        y = shoulder.y - cos(torsoRad) * 8f
+    )
+
+    val rackHand = Offset(shoulder.x + 22f, shoulder.y + 18f)
+    val overheadHand = Offset(shoulder.x + 4f, shoulder.y - 52f)
+    val arcClearX = sin(pressP * PI.toFloat()) * 8f
+    val hand = Offset(
+        x = lerp(rackHand.x, overheadHand.x, pressP) + arcClearX,
+        y = lerp(rackHand.y, overheadHand.y, pressP)
+    )
+
+    // Far arm (behind torso) gripping the far side of the kettlebell / dumbbell
+    val farShoulder = shoulder + Offset(4f, -2f)
+    val farHand = hand + Offset(4f, -2f)
+    val farElbow = solveTwoBoneIk(farShoulder, farHand, 27f, 27f, bendDir = 1f)
+    drawSculptedLimb(
+        farShoulder, farElbow, r1 = 7.6f, r2 = 5.4f,
+        lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
+    )
+    drawSculptedLimb(
+        farElbow, farHand, r1 = 5.2f, r2 = 4.0f,
+        lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
+    )
+    drawGrippingHand(farHand, isFar = true)
+
+    // Far leg (behind near leg)
+    val farHip = hip + Offset(4f, -2f)
+    val farAnkle = Offset(194f, floorY - 9.5f)
+    val farKnee = solveTwoBoneIk(farHip, farAnkle, 47f, 45f, bendDir = -1f)
+    drawSculptedLimb(
+        farHip, farKnee, r1 = 11.8f, r2 = 8.2f,
+        lightColor = Color(0xFF1A2232), midColor = Color(0xFF111724), shadowColor = Color(0xFF0A0E17)
+    )
+    drawSculptedLimb(
+        farKnee, farAnkle, r1 = 7.8f, r2 = 4.8f,
+        lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
+    )
+    drawTrainingSneaker(farAnkle, floorY, facingRight = true, accent = accent, isFar = true)
+
+    // Near leg
+    val nearAnkle = Offset(188f, floorY - 8.5f)
+    val nearKnee = solveTwoBoneIk(hip, nearAnkle, 47f, 45f, bendDir = -1f)
+    drawSculptedLimb(
+        hip, nearKnee, r1 = 13.0f, r2 = 8.8f,
+        lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
+    )
+    drawSculptedLimb(
+        hip, Offset(lerp(hip.x, nearKnee.x, 0.56f), lerp(hip.y, nearKnee.y, 0.56f)), r1 = 14.0f, r2 = 11.2f,
+        lightColor = GymStudioPalette.ShortsLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ShortsDark
+    )
+    drawMuscleActivationGlow(
+        center = Offset(lerp(hip.x, nearKnee.x, 0.55f), lerp(hip.y, nearKnee.y, 0.55f) - 4f),
+        rx = 15f, ry = 6.5f, angleDeg = lerp(68f, 8f, squatDepth), intensity = squatDepth * 0.85f, accent = accent
+    )
+    drawSculptedLimb(
+        nearKnee, nearAnkle, r1 = 8.4f, r2 = 5.0f,
+        lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
+    )
+    drawTrainingSneaker(nearAnkle, floorY, facingRight = true, accent = accent, isFar = false)
+
+    // Head & Rigid Upright Torso
+    drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(2f, 8f, squatDepth))
     drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.2f)
-    drawMuscleActivationGlow(center = Offset(shoulder.x + 2f, shoulder.y + 2f), rx = 8.5f, ry = 8f, angleDeg = 0f, intensity = p, accent = accent)
+    drawMuscleActivationGlow(
+        center = Offset(shoulder.x + 2f, shoulder.y + 2f),
+        rx = 8.5f, ry = 8f, angleDeg = 0f, intensity = pressP * 0.9f, accent = accent
+    )
 
-    val hand = Offset(shoulder.x + lerp(16f, 4f, p), lerp(shoulder.y + 10f, shoulder.y - 44f, p))
-    val elbow = solveTwoBoneIk(shoulder, hand, 26f, 26f, bendDir = 1f)
-    drawSculptedLimb(shoulder, elbow, 8.4f, 6.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
-    drawSculptedLimb(elbow, hand, 5.8f, 4.4f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+    // Kettlebell (cradled bell-up so it sits cleanly at chest height in goblet squat and clears head overhead) or Dumbbell
     if (isKettlebell) {
-        drawKettlebell(handleCenter = hand, angleDeg = 0f, accent = accent)
+        drawKettlebell(handleCenter = hand, angleDeg = 180f, accent = accent)
     } else {
         drawDumbbell(center = hand, angleDeg = 0f, accent = accent)
     }
+
+    // Near arm with short sleeve cap
+    val nearElbow = solveTwoBoneIk(shoulder, hand, 27f, 27f, bendDir = 1f)
+    drawSculptedLimb(
+        shoulder, nearElbow, r1 = 8.4f, r2 = 6.0f,
+        lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
+    )
+    val sleeveEnd = Offset(lerp(shoulder.x, nearElbow.x, 0.42f), lerp(shoulder.y, nearElbow.y, 0.42f))
+    drawSculptedLimb(
+        shoulder, sleeveEnd, r1 = 9.4f, r2 = 8.0f,
+        lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
+    )
+    drawSculptedLimb(
+        nearElbow, hand, r1 = 5.8f, r2 = 4.4f,
+        lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
+    )
     drawGrippingHand(hand, isFar = false)
 }
 

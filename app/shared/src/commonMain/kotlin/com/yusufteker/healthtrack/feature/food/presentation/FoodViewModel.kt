@@ -1,5 +1,6 @@
 package com.yusufteker.healthtrack.feature.food.presentation
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yusufteker.healthtrack.core.database.HealthDatabase
@@ -433,7 +434,13 @@ class FoodViewModel(
             is FoodIntent.OnSaveGoals -> saveGoals(intent.goal, intent.fitnessGoal)
             is FoodIntent.OnDismissInfoMessage -> _state.update { it.copy(infoMessage = null) }
             is FoodIntent.OnDismissErrorMessage -> _state.update { it.copy(errorMessage = null) }
-            is FoodIntent.OnDismissAiReview -> _state.update { it.copy(isAiReviewSheetOpen = false, pendingAiResult = null) }
+            is FoodIntent.OnDismissAiReview -> _state.update {
+                it.copy(
+                    isAiReviewSheetOpen = false,
+                    pendingAiResult = null,
+                    lastScannedPhotoBitmap = null
+                )
+            }
             is FoodIntent.OnConfirmAiReview -> confirmAiReview(intent.items)
             is FoodIntent.OnToggleFavoriteFood -> toggleFavorite(intent.foodId)
             is FoodIntent.OnHideFrequentFood -> hideFrequentFood(intent.foodName)
@@ -508,12 +515,23 @@ class FoodViewModel(
             is FoodIntent.OnOpenPhotoScanSheet -> _state.update {
                 it.copy(
                     isPhotoScanSheetOpen = true,
-                    photoScanTarget = FoodScanTarget.INVENTORY
+                    photoScanTarget = intent.initialTarget
                 )
             }
-            is FoodIntent.OnClosePhotoScanSheet -> _state.update { it.copy(isPhotoScanSheetOpen = false, isPhotoScanAnalyzing = false) }
+            is FoodIntent.OnClosePhotoScanSheet -> _state.update {
+                it.copy(
+                    isPhotoScanSheetOpen = false,
+                    isPhotoScanAnalyzing = false
+                )
+            }
             is FoodIntent.OnSetPhotoScanTarget -> _state.update { it.copy(photoScanTarget = intent.target) }
-            is FoodIntent.OnAnalyzePhotoOrLabel -> analyzePhotoOrLabel(intent.textOrPrompt, intent.imageBase64, intent.target, intent.customName)
+            is FoodIntent.OnAnalyzePhotoOrLabel -> analyzePhotoOrLabel(
+                textOrPrompt = intent.textOrPrompt,
+                imageBase64 = intent.imageBase64,
+                target = intent.target,
+                customName = intent.customName,
+                photoBitmap = intent.photoBitmap
+            )
             is FoodIntent.OnLookupBarcode -> lookupBarcodeProduct(intent.barcode, intent.target, intent.customName)
             is FoodIntent.OnSaveAiItemsToInventory -> saveAiItemsToInventory(intent.items)
             is FoodIntent.OnSaveSingleAiItemToInventory -> saveSingleAiItemToInventory(intent.item)
@@ -1268,6 +1286,7 @@ class FoodViewModel(
                             nutrientBars = calculateBars(combinedItems, it.nutritionGoal, dayWeightInfo.targetProtein),
                             isAiReviewSheetOpen = false,
                             pendingAiResult = null,
+                            lastScannedPhotoBitmap = null,
                             rawText = "",
                             routineSuggestion = routine,
                             infoMessage = trEn(
@@ -2326,8 +2345,9 @@ class FoodViewModel(
     private fun analyzePhotoOrLabel(
         textOrPrompt: String,
         imageBase64: String? = null,
-        target: FoodScanTarget = FoodScanTarget.INVENTORY,
-        customName: String? = null
+        target: FoodScanTarget = FoodScanTarget.MEAL_PHOTO,
+        customName: String? = null,
+        photoBitmap: ImageBitmap? = null
     ) {
         if (!tokenStorage.isAuthenticated()) {
             _state.update {
@@ -2359,6 +2379,12 @@ class FoodViewModel(
                 "3. Calorie Check: Total calories must roughly match (Protein*4 + Carbs*4 + Fat*9). Fix contradictory numbers back to their decimal value (e.g., 3.3, 6.1, 0.5)."
 
             when (target) {
+                FoodScanTarget.MEAL_PHOTO -> {
+                    "Visual meal photo calorie & ingredient breakdown: $promptInput.\n\n" +
+                    "1. Put the main dish name in dishName (e.g., 'Creamy Mushroom Chicken').\n" +
+                    "2. Break down EVERY visible food and cooking/sauce ingredient separately in items with estimated gram/ml portions (e.g., '50g', '100g', '75g') and individual calories/macros.\n" +
+                    "3. Set totalCalories to the exact sum of all ingredients."
+                }
                 FoodScanTarget.INVENTORY -> {
                     if (!imageBase64.isNullOrBlank()) {
                         "Inventory analysis of product/nutrition label or grocery receipt in the image: $promptInput.\n\n" +
@@ -2398,6 +2424,12 @@ class FoodViewModel(
                 "Bu tür kalori veya porsiyonla çelişen sayıları kesinlikle doğru ondalıklı değere (örn: 3.3, 6.1, 0.5) dönüştür."
 
             when (target) {
+                FoodScanTarget.MEAL_PHOTO -> {
+                    "Görselden yemek kalori ve malzeme ayrıştırma: $promptInput.\n\n" +
+                    "1. dishName alanına fotoğraftaki ana yemeğin kısa ve net Türkçe adını yaz (Örn: 'Kremalı Mantarlı Tavuk').\n" +
+                    "2. items listesinde yemeği oluşturan her bir malzemeyi (et/tavuk, sebze, krema/sos, yağ, pilav/ekmek vb.) ayrı ayrı çıkar; her birinin tahmini gramajını ('50g', '100g', '75g' gibi) ve kendi kalori/makrosunu belirt.\n" +
+                    "3. totalCalories alanını tüm malzemelerin kesin kalori toplamı olarak hesapla."
+                }
                 FoodScanTarget.INVENTORY -> {
                     if (!imageBase64.isNullOrBlank()) {
                         "Görseldeki ürün/besin etiketi veya market fişinin envanter analizi: $promptInput.\n\n" +
@@ -2428,18 +2460,24 @@ class FoodViewModel(
         }
 
         val activeSlot = _state.value.selectedMealSlot
+        val apiMode = when (target) {
+            FoodScanTarget.MEAL_PHOTO -> "PHOTO_MEAL"
+            FoodScanTarget.MENU -> "MENU"
+            else -> null
+        }
         viewModelScope.launch {
             _state.update {
                 it.copy(
                     isPhotoScanAnalyzing = true,
-                    photoScanTarget = target
+                    photoScanTarget = target,
+                    lastScannedPhotoBitmap = photoBitmap
                 )
             }
             val result = apiClient.analyzeFood(
                 text = structuredPrompt,
                 date = date,
                 imageBase64 = imageBase64,
-                mode = if (target == FoodScanTarget.MENU) "MENU" else null
+                mode = apiMode
             )
             result.onSuccess { aiResult ->
                 val now = currentTime()

@@ -4,8 +4,10 @@ import com.yusufteker.healthtrack.core.model.EquipmentInventory
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.ExerciseDefinition
 import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.SharedWorkoutProgramDto
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
@@ -88,7 +90,26 @@ data class WorkoutPlannerState(
     val catalogMuscleFilter: MuscleCategory? = null,
     val catalogSearchQuery: String = "",
     val catalogOnlyCompatible: Boolean = true,
-    val catalogOnlyFavorites: Boolean = false
+    val catalogOnlyFavorites: Boolean = false,
+
+    // In-App Weekly Program Sharing & Inbox
+    val isGuest: Boolean = false,
+    val isShareProgramSheetOpen: Boolean = false,
+    val programBeingShared: WorkoutProgram? = null,
+    val shareFriends: List<FriendUserDto> = emptyList(),
+    val isLoadingShareFriends: Boolean = false,
+    val selectedShareFriendIds: Set<Int> = emptySet(),
+    val shareFriendSearchQuery: String = "",
+    val shareNoteInput: String = "",
+    val isSharingProgram: Boolean = false,
+    val shareErrorMessage: String? = null,
+    val isSharedInboxSheetOpen: Boolean = false,
+    val incomingSharedPrograms: List<SharedWorkoutProgramDto> = emptyList(),
+    val sentSharedPrograms: List<SharedWorkoutProgramDto> = emptyList(),
+    val pendingSharedCount: Int = 0,
+    val isLoadingSharedPrograms: Boolean = false,
+    val previewingSharedProgram: SharedWorkoutProgramDto? = null,
+    val respondingShareId: String? = null
 ) {
     val currentWeek
         get() = activeProgram?.weekFor(selectedWeekNumber)
@@ -219,6 +240,23 @@ sealed interface WorkoutPlannerIntent {
     data class OnCatalogOnlyCompatibleChanged(val onlyCompatible: Boolean) : WorkoutPlannerIntent
     data class OnCatalogOnlyFavoritesChanged(val onlyFavorites: Boolean) : WorkoutPlannerIntent
     data class OnAddExerciseToSelectedDay(val exerciseId: String) : WorkoutPlannerIntent
+
+    // In-App Weekly Program Sharing & Inbox
+    data class OnOpenShareProgramSheet(val program: WorkoutProgram) : WorkoutPlannerIntent
+    data object OnCloseShareProgramSheet : WorkoutPlannerIntent
+    data class OnToggleShareFriend(val friendId: Int) : WorkoutPlannerIntent
+    data class OnShareFriendSearchQueryChanged(val query: String) : WorkoutPlannerIntent
+    data class OnShareNoteChanged(val note: String) : WorkoutPlannerIntent
+    data object OnConfirmShareProgram : WorkoutPlannerIntent
+    data class OnSetSharedInboxSheetOpen(val isOpen: Boolean) : WorkoutPlannerIntent
+    data object OnRefreshSharedPrograms : WorkoutPlannerIntent
+    data class OnPreviewSharedProgram(val share: SharedWorkoutProgramDto?) : WorkoutPlannerIntent
+    data class OnAcceptSharedProgram(
+        val share: SharedWorkoutProgramDto,
+        val startImmediately: Boolean
+    ) : WorkoutPlannerIntent
+    data class OnDeclineSharedProgram(val shareId: String) : WorkoutPlannerIntent
+    data class OnDeleteSharedProgram(val shareId: String) : WorkoutPlannerIntent
 }
 
 sealed interface WorkoutPlannerEffect {

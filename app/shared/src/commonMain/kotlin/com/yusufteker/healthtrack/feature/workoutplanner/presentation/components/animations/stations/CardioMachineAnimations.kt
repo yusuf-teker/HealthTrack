@@ -60,6 +60,20 @@ object EllipticalTrainerAnimation : ExerciseAnimationRenderer {
         val nearHandle = Offset(lerp(224f, 200f, (1f - cos(theta)) * 0.5f), 98f)
 
         drawSteelBeam(handlePivot, farHandle, thickness = 4.5f, lightColor = Color(0xFF364255), midColor = Color(0xFF1D2635), darkColor = Color(0xFF0D131E))
+        drawErgonomicHandle(farHandle, gripLength = 13f, angleDeg = 12f, accent = accent.copy(alpha = 0.55f))
+
+        // Far arm (behind torso) gripping far moving handle
+        val farShoulder = shoulder + Offset(4f, -2f)
+        val farElbow = solveTwoBoneIk(farShoulder, farHandle, 30f, 30f, bendDir = 1f)
+        drawSculptedLimb(farShoulder, farElbow, 7.6f, 5.4f, lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427))
+        drawSculptedLimb(farElbow, farHandle, 5.2f, 4.0f, lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427))
+        drawGrippingHand(farHandle, isFar = true)
+
+        // Far pedal rail & foot platform
+        val farLowerPivot = Offset(handlePivot.x - (farHandle.x - handlePivot.x) * 2.2f, 198f)
+        drawChromeBar(flywheelCenter, farFoot + Offset(-4f, 4f), thickness = 3.2f)
+        drawSteelBeam(farFoot + Offset(-12f, 4f), farFoot + Offset(12f, 4f), thickness = 5.0f, lightColor = Color(0xFF364255), midColor = Color(0xFF1D2635), darkColor = Color(0xFF0D131E))
+        drawChromeBar(farFoot + Offset(10f, 4f), farLowerPivot, thickness = 2.8f)
 
         // Far leg
         drawSculptedLimb(hip + Offset(4f, -2f), farKnee, 12.0f, 8.4f, lightColor = Color(0xFF1A2232), midColor = Color(0xFF111724), shadowColor = Color(0xFF0A0E17))
@@ -71,6 +85,13 @@ object EllipticalTrainerAnimation : ExerciseAnimationRenderer {
         drawSculptedLimb(hip, Offset(lerp(hip.x, nearKnee.x, 0.58f), lerp(hip.y, nearKnee.y, 0.58f)), 14.0f, 11.2f, lightColor = GymStudioPalette.ShortsLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ShortsDark)
         drawSculptedLimb(nearKnee, nearFoot, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawRotatedTrainingSneaker(nearFoot, footAngleDeg = 0f, accent = accent, isFar = false)
+
+        // Near pedal rail & foot platform
+        val nearLowerPivot = Offset(handlePivot.x - (nearHandle.x - handlePivot.x) * 2.2f, 198f)
+        drawChromeBar(flywheelCenter, nearFoot + Offset(-4f, 4f), thickness = 3.6f)
+        drawSteelBeam(nearFoot + Offset(-12f, 4f), nearFoot + Offset(14f, 4f), thickness = 5.5f)
+        drawChromeBar(nearFoot + Offset(12f, 4f), nearLowerPivot, thickness = 3.0f)
+        drawPivotCamHub(center = flywheelCenter, radius = 7.5f, rotationDeg = p * 360f, accent = accent)
 
         drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = 4f)
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.2f)
@@ -219,6 +240,8 @@ object StationaryBikeAnimation : ExerciseAnimationRenderer {
         val farKnee = solveTwoBoneIk(hip + Offset(4f, -2f), farFoot, 42f, 42f, bendDir = -1f)
         val nearKnee = solveTwoBoneIk(hip, nearFoot, 42f, 42f, bendDir = -1f)
 
+        drawChromeBar(crank, farFoot, thickness = 3.0f)
+        drawSteelBeam(farFoot + Offset(-9f, 4f), farFoot + Offset(11f, 4f), thickness = 4.5f, lightColor = Color(0xFF364255), midColor = Color(0xFF1D2635), darkColor = Color(0xFF0D131E))
         drawSculptedLimb(hip + Offset(4f, -2f), farKnee, 12.0f, 8.4f, lightColor = Color(0xFF1A2232), midColor = Color(0xFF111724), shadowColor = Color(0xFF0A0E17))
         drawSculptedLimb(farKnee, farFoot, 7.8f, 4.8f, lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427))
         drawRotatedTrainingSneaker(farFoot, footAngleDeg = 0f, accent = accent, isFar = true)
@@ -229,6 +252,7 @@ object StationaryBikeAnimation : ExerciseAnimationRenderer {
         drawRotatedTrainingSneaker(nearFoot, footAngleDeg = 0f, accent = accent, isFar = false)
 
         drawChromeBar(crank, nearFoot, thickness = 3.6f)
+        drawSteelBeam(nearFoot + Offset(-9f, 4f), nearFoot + Offset(12f, 4f), thickness = 5.0f)
         drawPivotCamHub(center = crank, radius = 8.0f, rotationDeg = p * 360f, accent = accent)
 
         drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = 12f)

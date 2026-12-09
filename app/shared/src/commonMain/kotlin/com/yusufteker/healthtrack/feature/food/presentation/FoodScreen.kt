@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
@@ -430,18 +431,18 @@ fun FoodScreen(
                                     IconButton(
                                         onClick = {
                                             dismissKeyboard()
-                                            onIntent(FoodIntent.OnOpenPhotoScanSheet)
+                                            onIntent(FoodIntent.OnOpenPhotoScanSheet(FoodScanTarget.MEAL_PHOTO))
                                         },
                                         modifier = Modifier
                                             .size(34.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                            .background(HealthColors.Primary.copy(alpha = 0.14f))
                                             .bounceClick()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.QrCodeScanner,
-                                            contentDescription = str("Barkod veya Etiket Tara (Envanter)", "Scan Barcode or Label (Inventory)"),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            imageVector = Icons.Default.CameraAlt,
+                                            contentDescription = str("Fotoğraftan Kalori Hesapla", "Calculate Calories from Photo"),
+                                            tint = HealthColors.Primary,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -559,17 +560,56 @@ fun FoodScreen(
                         )
                     }
 
-                    // Compact 2-chip quick actions row (never wraps or overflows)
+                    // Compact 3-chip quick actions row (Fotoğraftan Kalori · Envanter · Hazır/Manuel)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = HealthColors.Primary.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1.1f)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    dismissKeyboard()
+                                    onIntent(FoodIntent.OnOpenPhotoScanSheet(FoodScanTarget.MEAL_PHOTO))
+                                }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CameraAlt,
+                                    contentDescription = null,
+                                    tint = HealthColors.Primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = str("Fotoğraftan", "From Photo"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = HealthColors.Primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(0.95f)
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
                                     initialStudioItem = null
@@ -582,7 +622,7 @@ fun FoodScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                    .padding(horizontal = 8.dp, vertical = 7.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Kitchen,
@@ -590,7 +630,7 @@ fun FoodScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(14.dp)
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = str("Envanter", "Inventory"),
                                     style = MaterialTheme.typography.labelSmall,
@@ -617,7 +657,7 @@ fun FoodScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                    .padding(horizontal = 8.dp, vertical = 7.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.RestaurantMenu,
@@ -625,9 +665,9 @@ fun FoodScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(14.dp)
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = str("Hazır · Manuel", "Presets · Manual"),
+                                    text = str("Hazır · Manuel", "Presets"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -986,6 +1026,9 @@ fun FoodScreen(
                 FoodAiReviewBottomSheet(
                     aiResult = state.pendingAiResult,
                     target = state.photoScanTarget,
+                    photoBitmap = state.lastScannedPhotoBitmap,
+                    selectedMealSlot = state.selectedMealSlot,
+                    onMealSlotChange = { slot -> onIntent(FoodIntent.OnSelectMealSlot(slot)) },
                     onDismiss = { onIntent(FoodIntent.OnDismissAiReview) },
                     onConfirm = { editedItems -> onIntent(FoodIntent.OnConfirmAiReview(editedItems)) },
                     onSaveToInventory = { editedItems ->
@@ -1210,8 +1253,8 @@ fun FoodScreen(
             FoodPhotoScanBottomSheet(
                 isAnalyzing = state.isPhotoScanAnalyzing,
                 initialTarget = state.photoScanTarget,
-                onAnalyze = { prompt, base64, target, customName ->
-                    onIntent(FoodIntent.OnAnalyzePhotoOrLabel(prompt, base64, target, customName))
+                onAnalyze = { prompt, base64, target, customName, bitmap ->
+                    onIntent(FoodIntent.OnAnalyzePhotoOrLabel(prompt, base64, target, customName, bitmap))
                 },
                 onLookupBarcode = { barcode, target, customName ->
                     onIntent(FoodIntent.OnLookupBarcode(barcode, target, customName))

@@ -770,4 +770,67 @@ class HealthApiClient(
             )
         }
     }
+
+    // ── In-App Weekly Workout Program Sharing ────────────────────────────
+
+    suspend fun getSharedWorkoutPrograms(): Result<SharedWorkoutProgramsOverviewDto> = safeApiCall {
+        val response = httpClient.get("/health/workout-programs/shared")
+        if (response.status.isSuccess()) {
+            response.body<SharedWorkoutProgramsOverviewDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Paylaşılan programlar alınamadı",
+                "Could not load shared workout programs",
+                json
+            )
+        }
+    }
+
+    suspend fun shareWorkoutProgram(
+        request: ShareWorkoutProgramRequestDto
+    ): Result<ShareWorkoutProgramResponseDto> = safeApiCall {
+        val response = httpClient.post("/health/workout-programs/share") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (response.status.isSuccess()) {
+            response.body<ShareWorkoutProgramResponseDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Program paylaşılamadı",
+                "Could not share workout program",
+                json
+            )
+        }
+    }
+
+    suspend fun respondToSharedWorkoutProgram(
+        shareId: String,
+        action: String
+    ): Result<SharedWorkoutProgramDto> = safeApiCall {
+        val response = httpClient.post("/health/workout-programs/shared/$shareId/respond") {
+            contentType(ContentType.Application.Json)
+            setBody(RespondSharedWorkoutProgramRequestDto(action = action))
+        }
+        if (response.status.isSuccess()) {
+            response.body<SharedWorkoutProgramDto>()
+        } else {
+            throw response.toHttpApiException(
+                "Paylaşılan program yanıtlanamadı",
+                "Could not respond to shared workout program",
+                json
+            )
+        }
+    }
+
+    suspend fun deleteSharedWorkoutProgram(shareId: String): Result<Unit> = safeApiCall {
+        val response = httpClient.delete("/health/workout-programs/shared/$shareId")
+        if (!response.status.isSuccess()) {
+            throw response.toHttpApiException(
+                "Paylaşım kaldırılamadı",
+                "Could not remove shared workout program",
+                json
+            )
+        }
+    }
 }

@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,12 +24,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,11 +42,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -55,6 +62,7 @@ import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.MealHealthEvaluation
 import com.yusufteker.healthtrack.core.model.MealHealthEvaluator
 import com.yusufteker.healthtrack.core.model.MealHealthTier
+import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.network.FoodAiResultDto
 import com.yusufteker.healthtrack.feature.food.presentation.FoodScanTarget
@@ -70,13 +78,14 @@ import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 import kotlin.math.roundToInt
 
-private data class PortionSpec(
+internal data class PortionSpec(
     val baseAmount: Double?,
     val unit: String,
     val isWeightOrVolume: Boolean
 )
 
 private data class EditableReviewItemState(
+    val keyId: String,
     val baseItem: FoodItem,
     val spec: PortionSpec,
     val nameText: String,
@@ -84,7 +93,7 @@ private data class EditableReviewItemState(
     val portionText: String
 )
 
-private fun formatEditableNumber(value: Double): String {
+internal fun formatEditableNumber(value: Double): String {
     val rounded = (value * 10.0).roundToInt() / 10.0
     return if (rounded % 1.0 == 0.0) {
         rounded.toInt().toString()
@@ -93,7 +102,7 @@ private fun formatEditableNumber(value: Double): String {
     }
 }
 
-private fun parsePortionSpec(portion: String): PortionSpec {
+internal fun parsePortionSpec(portion: String): PortionSpec {
     val trimmed = portion.trim()
     val weightMatch = Regex(
         """(\d+(?:[.,]\d+)?)\s*(g|gr|gram|ml|lt|l)\b""",
@@ -123,30 +132,73 @@ private fun parsePortionSpec(portion: String): PortionSpec {
     return PortionSpec(baseAmount = null, unit = "", isWeightOrVolume = false)
 }
 
+internal fun smartPortionStep(currentAmount: Double, spec: PortionSpec): Double {
+    if (!spec.isWeightOrVolume) return 0.5
+    return when {
+        currentAmount <= 25.0 -> 5.0
+        currentAmount <= 150.0 -> 10.0
+        else -> 25.0
+    }
+}
+
+internal fun stepPortionAmount(
+    currentAmountText: String,
+    spec: PortionSpec,
+    direction: Int
+): String {
+    val current = currentAmountText.replace(',', '.').toDoubleOrNull()
+        ?: spec.baseAmount
+        ?: return currentAmountText
+    val step = smartPortionStep(current, spec)
+    val minValue = if (spec.isWeightOrVolume) 5.0 else 0.5
+    val next = if (direction >= 0) {
+        (current + step).coerceAtMost(5000.0)
+    } else {
+        (current - step).coerceAtLeast(minValue)
+    }
+    return formatEditableNumber(next)
+}
+
+internal fun scaleFoodItemByAmount(
+    baseItem: FoodItem,
+    spec: PortionSpec,
+    newAmount: Double,
+    newName: String = baseItem.name
+): FoodItem {
+    val baseAmount = spec.baseAmount ?: return baseItem.copy(name = newName)
+    if (baseAmount <= 0.0 || newAmount <= 0.0) return baseItem.copy(name = newName)
+    val factor = newAmount / baseAmount
+    val formattedNum = formatEditableNumber(newAmount)
+    val resolvedPortion = if (spec.isWeightOrVolume) {
+        "$formattedNum${spec.unit}"
+    } else {
+        "$formattedNum ${spec.unit}"
+    }
+    return baseItem.copy(
+        name = newName,
+        formattedPortion = resolvedPortion,
+        calories = (baseItem.calories * factor).roundToInt().coerceAtLeast(0),
+        proteinG = ((baseItem.proteinG * factor) * 10.0).roundToInt() / 10.0,
+        carbsG = ((baseItem.carbsG * factor) * 10.0).roundToInt() / 10.0,
+        fatG = ((baseItem.fatG * factor) * 10.0).roundToInt() / 10.0,
+        fiberG = ((baseItem.fiberG * factor) * 10.0).roundToInt() / 10.0,
+        micronutrients = baseItem.micronutrients.map { micro ->
+            micro.copy(amount = ((micro.amount * factor) * 10.0).roundToInt() / 10.0)
+        }
+    )
+}
+
 private fun resolveEditableFoodItem(entry: EditableReviewItemState): FoodItem {
     val finalName = entry.nameText.trim().ifBlank { entry.baseItem.name }
     val baseAmount = entry.spec.baseAmount
     if (baseAmount != null && baseAmount > 0.0) {
         val newAmount = entry.amountText.replace(',', '.').toDoubleOrNull()
         if (newAmount != null && newAmount > 0.0) {
-            val factor = newAmount / baseAmount
-            val formattedNum = formatEditableNumber(newAmount)
-            val resolvedPortion = if (entry.spec.isWeightOrVolume) {
-                "$formattedNum${entry.spec.unit}"
-            } else {
-                "$formattedNum ${entry.spec.unit}"
-            }
-            return entry.baseItem.copy(
-                name = finalName,
-                formattedPortion = resolvedPortion,
-                calories = (entry.baseItem.calories * factor).roundToInt().coerceAtLeast(0),
-                proteinG = ((entry.baseItem.proteinG * factor) * 10.0).roundToInt() / 10.0,
-                carbsG = ((entry.baseItem.carbsG * factor) * 10.0).roundToInt() / 10.0,
-                fatG = ((entry.baseItem.fatG * factor) * 10.0).roundToInt() / 10.0,
-                fiberG = ((entry.baseItem.fiberG * factor) * 10.0).roundToInt() / 10.0,
-                micronutrients = entry.baseItem.micronutrients.map { micro ->
-                    micro.copy(amount = ((micro.amount * factor) * 10.0).roundToInt() / 10.0)
-                }
+            return scaleFoodItemByAmount(
+                baseItem = entry.baseItem,
+                spec = entry.spec,
+                newAmount = newAmount,
+                newName = finalName
             )
         }
         return entry.baseItem.copy(name = finalName)
@@ -156,6 +208,16 @@ private fun resolveEditableFoodItem(entry: EditableReviewItemState): FoodItem {
         name = finalName,
         formattedPortion = entry.portionText.trim().ifBlank { entry.baseItem.formattedPortion }
     )
+}
+
+internal fun deriveDishTitle(
+    aiResult: FoodAiResultDto,
+    items: List<FoodItem>,
+    language: AppLanguage
+): String {
+    val explicit = aiResult.dishName?.trim()?.takeIf { it.isNotBlank() }
+    if (explicit != null) return explicit
+    return deriveDefaultDishName(aiResult.summary, items, language)
 }
 
 internal fun deriveDefaultDishName(
@@ -243,12 +305,17 @@ internal fun mergeFoodItemsIntoSingleDish(
 fun FoodAiReviewBottomSheet(
     aiResult: FoodAiResultDto,
     target: FoodScanTarget = FoodScanTarget.DAILY_MEAL,
+    photoBitmap: ImageBitmap? = null,
+    selectedMealSlot: MealSlotType? = null,
+    onMealSlotChange: ((MealSlotType) -> Unit)? = null,
     onDismiss: () -> Unit,
     onConfirm: (List<FoodItem>) -> Unit,
     onSaveToInventory: ((List<FoodItem>) -> Unit)? = null,
     onSaveSingleItemToInventory: ((FoodItem) -> Unit)? = null,
     onSwitchToMenuPicker: (() -> Unit)? = null
 ) {
+    val isMealPhotoMode = target == FoodScanTarget.MEAL_PHOTO
+    val isDailyLoggingTarget = target == FoodScanTarget.DAILY_MEAL || isMealPhotoMode
     val spotlightController = LocalSpotlightController.current
     val isOnboardingGuide = spotlightController?.activeTargetId == SpotlightTargetId.FOOD_REVIEW_CONFIRM &&
         target == FoodScanTarget.DAILY_MEAL
@@ -264,13 +331,19 @@ fun FoodAiReviewBottomSheet(
 
     var isConfirming by remember { mutableStateOf(false) }
     var isSavingInventory by remember { mutableStateOf(false) }
+    var showAddIngredientComposer by remember { mutableStateOf(false) }
+    var extraNameInput by remember { mutableStateOf("") }
+    var extraGramsInput by remember { mutableStateOf("50") }
+    var extraCaloriesInput by remember { mutableStateOf("") }
+    var extraCounter by remember { mutableIntStateOf(0) }
 
     val editableEntries = remember(aiResult) {
         mutableStateListOf<EditableReviewItemState>().apply {
             addAll(
-                aiResult.items.map { item ->
+                aiResult.items.mapIndexed { idx, item ->
                     val spec = parsePortionSpec(item.formattedPortion)
                     EditableReviewItemState(
+                        keyId = item.id.ifBlank { "ai_item_$idx" },
                         baseItem = item,
                         spec = spec,
                         nameText = item.name,
@@ -283,13 +356,16 @@ fun FoodAiReviewBottomSheet(
     }
 
     var mergeAsSingleDish by remember(aiResult) {
-        mutableStateOf(target == FoodScanTarget.DAILY_MEAL && aiResult.items.size >= 2)
+        mutableStateOf(isDailyLoggingTarget && aiResult.items.size >= 2)
     }
     var mergedDishName by remember(aiResult) {
-        mutableStateOf(deriveDefaultDishName(aiResult.summary, aiResult.items, lang))
+        mutableStateOf(deriveDishTitle(aiResult, aiResult.items, lang))
     }
 
-    val resolvedItems = editableEntries.map(::resolveEditableFoodItem)
+    val resolvedItems = editableEntries.map { entry ->
+        val resolved = resolveEditableFoodItem(entry)
+        if (selectedMealSlot != null) resolved.copy(mealSlot = selectedMealSlot) else resolved
+    }
     val finalItemsToConfirm = if (mergeAsSingleDish && resolvedItems.size >= 2) {
         listOf(mergeFoodItemsIntoSingleDish(mergedDishName, resolvedItems, lang))
     } else {
@@ -299,6 +375,11 @@ fun FoodAiReviewBottomSheet(
     val totalProtein = resolvedItems.sumOf { it.proteinG }
     val totalCarbs = resolvedItems.sumOf { it.carbsG }
     val totalFat = resolvedItems.sumOf { it.fatG }
+    val totalWeightG = remember(resolvedItems) {
+        val specs = resolvedItems.map { parsePortionSpec(it.formattedPortion) }
+        val sum = specs.filter { it.isWeightOrVolume && it.baseAmount != null }.sumOf { it.baseAmount ?: 0.0 }
+        if (sum > 0.0) sum else null
+    }
 
     ModalBottomSheet(
         onDismissRequest = { if (!isOnboardingGuide) onDismiss() },
@@ -370,23 +451,26 @@ fun FoodAiReviewBottomSheet(
                         }
                         Column {
                             Text(
-                                text = if (target == FoodScanTarget.INVENTORY) {
-                                    str("AI Envanter & Ürün Analizi 🏷️", "AI Inventory & Product Analysis 🏷️")
-                                } else {
-                                    str("AI Besin Analizi ✨", "AI Nutrition Analysis ✨")
+                                text = when (target) {
+                                    FoodScanTarget.INVENTORY -> str("AI Envanter & Ürün Analizi 🏷️", "AI Inventory & Product Analysis 🏷️")
+                                    FoodScanTarget.MEAL_PHOTO -> str("Görsel Kalori Analizi 📸", "Photo Calorie Breakdown 📸")
+                                    else -> str("AI Besin Analizi ✨", "AI Nutrition Analysis ✨")
                                 },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (target == FoodScanTarget.INVENTORY) {
-                                    str(
+                                text = when (target) {
+                                    FoodScanTarget.INVENTORY -> str(
                                         "Tespit edilen ürünleri inceleyip envanterinize kaydedin",
                                         "Review detected items and save them to your inventory"
                                     )
-                                } else {
-                                    str(
+                                    FoodScanTarget.MEAL_PHOTO -> str(
+                                        "Gramajları +/- ile ayarlayın, toplam kaloriyi görüp onaylayın",
+                                        "Adjust ingredient grams with +/-, check total calories & confirm"
+                                    )
+                                    else -> str(
                                         "Tespit edilen besinleri inceleyip onaylayın",
                                         "Review and confirm detected foods"
                                     )
@@ -409,8 +493,127 @@ fun FoodAiReviewBottomSheet(
                     }
                 }
 
+                // Visual Meal Dish Hero Card (Photo + Editable Dish Title + Total Calories)
+                if (isMealPhotoMode || photoBitmap != null) {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        elevation = 6.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (photoBitmap != null) {
+                                    Image(
+                                        bitmap = photoBitmap,
+                                        contentDescription = mergedDishName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = str("Tespit Edilen Yemek", "Detected Dish"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = HealthColors.Primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = mergedDishName.ifBlank { deriveDishTitle(aiResult, resolvedItems, lang) },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "$totalCalories kcal",
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = HealthColors.Primary
+                                        )
+                                        if (totalWeightG != null) {
+                                            Text(
+                                                text = "• ~${formatEditableNumber(totalWeightG)}g",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                MacroBadge(label = "Protein", value = "${formatEditableNumber(totalProtein)}g", color = Color(0xFF38BDF8))
+                                MacroBadge(label = str("Karb", "Carbs"), value = "${formatEditableNumber(totalCarbs)}g", color = Color(0xFFFBBF24))
+                                MacroBadge(label = str("Yağ", "Fat"), value = "${formatEditableNumber(totalFat)}g", color = Color(0xFFF87171))
+                            }
+                        }
+                    }
+                }
+
+                // Interactive Meal Slot Picker (choose Breakfast / Lunch / Dinner / Snack right before logging)
+                if (isDailyLoggingTarget && selectedMealSlot != null && onMealSlotChange != null && !isOnboardingGuide) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MealSlotType.entries.forEach { slot ->
+                            val isSelected = slot == selectedMealSlot
+                            val slotEmoji = when (slot) {
+                                MealSlotType.BREAKFAST -> "🌅"
+                                MealSlotType.LUNCH -> "☀️"
+                                MealSlotType.DINNER -> "🌙"
+                                MealSlotType.SNACK -> "🍎"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSelected) HealthColors.Primary.copy(alpha = 0.18f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) HealthColors.Primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { onMealSlotChange(slot) }
+                                    .bounceClick()
+                            ) {
+                                Text(
+                                    text = "$slotEmoji ${slot.localizedLabel(lang)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // AI Meal Health Score & Encouraging Quote Banner
-                if (target == FoodScanTarget.DAILY_MEAL) {
+                if (isDailyLoggingTarget) {
                     val healthEvaluation = remember(resolvedItems, totalCalories, aiResult.summary) {
                         MealHealthEvaluator.evaluate(
                             items = resolvedItems,
@@ -450,38 +653,40 @@ fun FoodAiReviewBottomSheet(
                     }
                 }
 
-                // Total Calories & Macros Overview Card
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                // Total Calories & Macros Overview Card (hidden when already rendered inside Meal Photo Hero)
+                if (!isMealPhotoMode && photoBitmap == null) {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column {
-                                Text(
-                                    text = str("Toplam Kalori", "Total Calories"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "$totalCalories kcal",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = str("Toplam Kalori", "Total Calories"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "$totalCalories kcal",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MacroBadge(label = "P", value = "${totalProtein.toInt()}g", color = Color(0xFF38BDF8))
-                                MacroBadge(label = str("K", "C"), value = "${totalCarbs.toInt()}g", color = Color(0xFFFBBF24))
-                                MacroBadge(label = str("Y", "F"), value = "${totalFat.toInt()}g", color = Color(0xFFF87171))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    MacroBadge(label = "P", value = "${totalProtein.toInt()}g", color = Color(0xFF38BDF8))
+                                    MacroBadge(label = str("K", "C"), value = "${totalCarbs.toInt()}g", color = Color(0xFFFBBF24))
+                                    MacroBadge(label = str("Y", "F"), value = "${totalFat.toInt()}g", color = Color(0xFFF87171))
+                                }
                             }
                         }
                     }
@@ -565,12 +770,19 @@ fun FoodAiReviewBottomSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = str("Ayrıştırılan Öğeler (${aiResult.items.size})", "Parsed Items (${aiResult.items.size})"),
+                        text = if (isMealPhotoMode) {
+                            str(
+                                "İçindekiler & Gramajlar (${editableEntries.size})",
+                                "Ingredients & Weights (${editableEntries.size})"
+                            )
+                        } else {
+                            str("Ayrıştırılan Öğeler (${editableEntries.size})", "Parsed Items (${editableEntries.size})")
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (onSwitchToMenuPicker != null && target == FoodScanTarget.DAILY_MEAL && aiResult.items.size >= 3 && !isOnboardingGuide) {
+                    if (onSwitchToMenuPicker != null && isDailyLoggingTarget && editableEntries.size >= 3 && !isOnboardingGuide) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = HealthColors.Primary.copy(alpha = 0.14f),
@@ -590,7 +802,7 @@ fun FoodAiReviewBottomSheet(
                     }
                 }
 
-                // Food Items List
+                // Food Items / Ingredients List (with direct +/- gram adjusters & remove)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     editableEntries.forEachIndexed { index, entry ->
                         val resolvedItem = resolvedItems.getOrNull(index) ?: entry.baseItem
@@ -599,19 +811,242 @@ fun FoodAiReviewBottomSheet(
                             resolvedItem = resolvedItem,
                             initiallyExpanded = target == FoodScanTarget.INVENTORY && editableEntries.size == 1 && !isOnboardingGuide,
                             allowEditing = !isOnboardingGuide,
+                            canRemove = !isOnboardingGuide && editableEntries.size > 1,
                             onNameChange = { updatedName ->
                                 editableEntries[index] = entry.copy(nameText = updatedName)
                             },
                             onAmountChange = { updatedAmount ->
                                 editableEntries[index] = entry.copy(amountText = updatedAmount)
                             },
+                            onStepAmount = { direction ->
+                                val nextAmt = stepPortionAmount(entry.amountText, entry.spec, direction)
+                                editableEntries[index] = entry.copy(amountText = nextAmt)
+                            },
+                            onResetAmount = {
+                                val orig = entry.spec.baseAmount?.let(::formatEditableNumber).orEmpty()
+                                editableEntries[index] = entry.copy(amountText = orig)
+                            },
                             onPortionChange = { updatedPortion ->
                                 editableEntries[index] = entry.copy(portionText = updatedPortion)
+                            },
+                            onRemove = {
+                                if (editableEntries.size > 1) {
+                                    editableEntries.removeAt(index)
+                                }
                             },
                             onSaveToInventory = onSaveSingleItemToInventory?.let { action ->
                                 { action(resolvedItem) }
                             }
                         )
+                    }
+                }
+
+                // "+ Malzeme Ekle" (Add Missing Ingredient / Extra)
+                if (!isOnboardingGuide && isDailyLoggingTarget) {
+                    if (!showAddIngredientComposer) {
+                        OutlinedButton(
+                            onClick = { showAddIngredientComposer = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.4f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = HealthColors.Primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = str("Eksik Malzeme Ekle (Yağ, Sos, Yan Ürün...)", "Add Missing Ingredient (Oil, Sauce, Side...)"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = HealthColors.Primary
+                            )
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = str("Malzeme Ekle", "Add Ingredient"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    IconButton(
+                                        onClick = { showAddIngredientComposer = false },
+                                        modifier = Modifier.size(26.dp)
+                                    ) {
+                                        Icon(Icons.Default.Close, null, Modifier.size(16.dp))
+                                    }
+                                }
+
+                                // 1-Tap Quick Common Extras
+                                val quickExtras = remember(lang) {
+                                    listOf(
+                                        FoodItem(
+                                            name = trEn("Zeytinyağı", "Olive Oil", lang),
+                                            formattedPortion = "10g",
+                                            calories = 88,
+                                            fatG = 10.0
+                                        ),
+                                        FoodItem(
+                                            name = trEn("Tereyağı", "Butter", lang),
+                                            formattedPortion = "10g",
+                                            calories = 72,
+                                            fatG = 8.1
+                                        ),
+                                        FoodItem(
+                                            name = trEn("Kaşar Peyniri", "Cheddar Cheese", lang),
+                                            formattedPortion = "25g",
+                                            calories = 90,
+                                            proteinG = 6.2,
+                                            fatG = 7.2
+                                        ),
+                                        FoodItem(
+                                            name = trEn("Pirinç Pilavı", "Steamed Rice", lang),
+                                            formattedPortion = "100g",
+                                            calories = 130,
+                                            proteinG = 2.7,
+                                            carbsG = 28.0,
+                                            fatG = 0.3
+                                        ),
+                                        FoodItem(
+                                            name = trEn("Ekmek", "Bread", lang),
+                                            formattedPortion = "30g",
+                                            calories = 75,
+                                            proteinG = 2.6,
+                                            carbsG = 14.5,
+                                            fatG = 0.8
+                                        )
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    quickExtras.forEach { extra ->
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = HealthColors.Primary.copy(alpha = 0.12f),
+                                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.3f)),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable {
+                                                    extraCounter++
+                                                    val spec = parsePortionSpec(extra.formattedPortion)
+                                                    editableEntries.add(
+                                                        EditableReviewItemState(
+                                                            keyId = "extra_$extraCounter",
+                                                            baseItem = extra.copy(id = "extra_$extraCounter"),
+                                                            spec = spec,
+                                                            nameText = extra.name,
+                                                            amountText = spec.baseAmount?.let(::formatEditableNumber).orEmpty(),
+                                                            portionText = extra.formattedPortion
+                                                        )
+                                                    )
+                                                    showAddIngredientComposer = false
+                                                }
+                                        ) {
+                                            Text(
+                                                text = "+ ${extra.name} (${extra.formattedPortion})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = HealthColors.Primary,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = extraNameInput,
+                                    onValueChange = { extraNameInput = it },
+                                    label = { Text(str("Malzeme Adı", "Ingredient Name")) },
+                                    placeholder = { Text(str("Örn: Krema, Parmak Patates...", "e.g. Cream, Fries...")) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = extraGramsInput,
+                                        onValueChange = { extraGramsInput = it },
+                                        label = { Text(str("Gram", "Grams")) },
+                                        suffix = { Text("g") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = extraCaloriesInput,
+                                        onValueChange = { extraCaloriesInput = it },
+                                        label = { Text(str("Kalori", "Calories")) },
+                                        suffix = { Text("kcal") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        val cleanName = extraNameInput.trim()
+                                        val grams = extraGramsInput.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(1.0) ?: 50.0
+                                        val cals = extraCaloriesInput.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                                        if (cleanName.isNotBlank()) {
+                                            extraCounter++
+                                            val portionStr = "${formatEditableNumber(grams)}g"
+                                            val newItem = FoodItem(
+                                                id = "extra_$extraCounter",
+                                                name = cleanName,
+                                                formattedPortion = portionStr,
+                                                calories = cals
+                                            )
+                                            val spec = parsePortionSpec(portionStr)
+                                            editableEntries.add(
+                                                EditableReviewItemState(
+                                                    keyId = "extra_$extraCounter",
+                                                    baseItem = newItem,
+                                                    spec = spec,
+                                                    nameText = cleanName,
+                                                    amountText = formatEditableNumber(grams),
+                                                    portionText = portionStr
+                                                )
+                                            )
+                                            extraNameInput = ""
+                                            extraGramsInput = "50"
+                                            extraCaloriesInput = ""
+                                            showAddIngredientComposer = false
+                                        }
+                                    },
+                                    enabled = extraNameInput.trim().isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(11.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
+                                ) {
+                                    Text(str("Malzemeyi Listeye Ekle", "Add to Ingredients"), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -818,7 +1253,10 @@ fun FoodAiReviewBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = str("Onayla ve Günlüğe Ekle", "Confirm & Add to Log"),
+                                    text = str(
+                                        "Onayla ve Günlüğe Ekle ($totalCalories kcal)",
+                                        "Confirm & Log ($totalCalories kcal)"
+                                    ),
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1128,19 +1566,31 @@ private fun ReviewFoodItemCard(
     resolvedItem: FoodItem,
     initiallyExpanded: Boolean,
     allowEditing: Boolean,
+    canRemove: Boolean = false,
     onNameChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
+    onStepAmount: (Int) -> Unit = {},
+    onResetAmount: () -> Unit = {},
     onPortionChange: (String) -> Unit,
+    onRemove: () -> Unit = {},
     onSaveToInventory: (() -> Unit)? = null
 ) {
     var isSaved by remember { mutableStateOf(false) }
-    var isEditing by remember(entry.baseItem) { mutableStateOf(initiallyExpanded) }
+    var isEditing by remember(entry.keyId) { mutableStateOf(initiallyExpanded) }
+    val currentNumeric = entry.amountText.replace(',', '.').toDoubleOrNull()
+    val baseNumeric = entry.spec.baseAmount
+    val isModified = baseNumeric != null && currentNumeric != null &&
+        kotlin.math.abs(currentNumeric - baseNumeric) > 0.05
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+        border = BorderStroke(
+            1.dp,
+            if (isModified) HealthColors.Primary.copy(alpha = 0.45f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+        )
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -1161,15 +1611,20 @@ private fun ReviewFoodItemCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = resolvedItem.formattedPortion,
+                        text = if (isModified) {
+                            "${entry.baseItem.formattedPortion} → ${resolvedItem.formattedPortion}"
+                        } else {
+                            resolvedItem.formattedPortion
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isModified) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (isModified) FontWeight.SemiBold else FontWeight.Normal
                     )
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "${resolvedItem.calories} kcal",
@@ -1206,6 +1661,144 @@ private fun ReviewFoodItemCard(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isEditing) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (canRemove) {
+                        IconButton(
+                            onClick = onRemove,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = str("Kaldır", "Remove"),
+                                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Direct Inline - / [Amount] / + Gram & Portion Stepper Bar (no expand needed!)
+            if (allowEditing && entry.spec.baseAmount != null) {
+                val stepVal = smartPortionStep(currentNumeric ?: entry.spec.baseAmount, entry.spec)
+                val stepLabel = if (entry.spec.isWeightOrVolume) {
+                    "${formatEditableNumber(stepVal)}${entry.spec.unit}"
+                } else {
+                    formatEditableNumber(stepVal)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onStepAmount(-1) }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Remove,
+                                    contentDescription = str("Azalt", "Decrease"),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stepLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = HealthColors.Primary.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { isEditing = true }
+                        ) {
+                            Text(
+                                text = resolvedItem.formattedPortion,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = HealthColors.Primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onStepAmount(1) }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = str("Arttır", "Increase"),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stepLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    if (isModified) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onResetAmount() }
+                                .bounceClick()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = str("Sıfırla", "Reset"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = str("Sıfırla", "Reset"),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }

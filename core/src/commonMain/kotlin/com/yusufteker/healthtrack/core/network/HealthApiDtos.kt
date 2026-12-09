@@ -26,6 +26,7 @@ data class WorkoutAiRequestDto(
 
 @Serializable
 data class FoodAiResultDto(
+    val dishName: String? = null,
     val summary: String,
     val totalCalories: Int,
     val items: List<FoodItem>,

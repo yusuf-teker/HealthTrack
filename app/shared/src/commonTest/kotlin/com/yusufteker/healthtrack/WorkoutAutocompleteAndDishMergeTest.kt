@@ -5,8 +5,14 @@ import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.network.FoodAiResultDto
 import com.yusufteker.healthtrack.feature.food.presentation.components.deriveDefaultDishName
+import com.yusufteker.healthtrack.feature.food.presentation.components.deriveDishTitle
 import com.yusufteker.healthtrack.feature.food.presentation.components.mergeFoodItemsIntoSingleDish
+import com.yusufteker.healthtrack.feature.food.presentation.components.parsePortionSpec
+import com.yusufteker.healthtrack.feature.food.presentation.components.scaleFoodItemByAmount
+import com.yusufteker.healthtrack.feature.food.presentation.components.smartPortionStep
+import com.yusufteker.healthtrack.feature.food.presentation.components.stepPortionAmount
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutAutocompleteSource
 import com.yusufteker.healthtrack.feature.workout.presentation.components.applyWorkoutAutocompleteSelection
 import com.yusufteker.healthtrack.feature.workout.presentation.components.buildWorkoutAutocompleteSuggestions
@@ -98,5 +104,72 @@ class WorkoutAutocompleteAndDishMergeTest {
         assertEquals(1, merged.micronutrients.size)
         assertEquals(1.7, merged.micronutrients.first().amount, 0.01)
         assertTrue(merged.formattedPortion.startsWith("300g"))
+    }
+
+    @Test
+    fun mealPhotoIngredientStepperScalesIndividualAndTotalCaloriesAccurately() {
+        val cream = FoodItem(
+            name = "Krema",
+            formattedPortion = "50g",
+            calories = 170,
+            proteinG = 1.2,
+            carbsG = 1.8,
+            fatG = 17.5
+        )
+        val mushroom = FoodItem(
+            name = "Mantar",
+            formattedPortion = "100g",
+            calories = 22,
+            proteinG = 3.1,
+            carbsG = 3.3,
+            fatG = 0.3
+        )
+        val chicken = FoodItem(
+            name = "Tavuk Göğsü",
+            formattedPortion = "75g",
+            calories = 124,
+            proteinG = 23.2,
+            carbsG = 0.0,
+            fatG = 2.7
+        )
+        val aiResult = FoodAiResultDto(
+            dishName = "Kremalı Mantarlı Tavuk",
+            summary = "Protein ve sağlıklı yağ dengesi yüksek bir öğün.",
+            totalCalories = 316,
+            items = listOf(cream, mushroom, chicken)
+        )
+
+        assertEquals(
+            "Kremalı Mantarlı Tavuk",
+            deriveDishTitle(aiResult, aiResult.items, AppLanguage.TR)
+        )
+
+        // Step cream down from 50g -> 40g (-10g step)
+        val creamSpec = parsePortionSpec(cream.formattedPortion)
+        assertEquals(10.0, smartPortionStep(50.0, creamSpec))
+        val reducedCreamText = stepPortionAmount("50", creamSpec, direction = -1)
+        assertEquals("40", reducedCreamText)
+        val scaledCream = scaleFoodItemByAmount(cream, creamSpec, 40.0)
+        assertEquals("40g", scaledCream.formattedPortion)
+        assertEquals(136, scaledCream.calories)
+        assertEquals(14.0, scaledCream.fatG, 0.05)
+
+        // Step chicken up from 75g -> 85g (+10g step)
+        val chickenSpec = parsePortionSpec(chicken.formattedPortion)
+        val increasedChickenText = stepPortionAmount("75", chickenSpec, direction = +1)
+        assertEquals("85", increasedChickenText)
+        val scaledChicken = scaleFoodItemByAmount(chicken, chickenSpec, 85.0)
+        assertEquals("85g", scaledChicken.formattedPortion)
+        assertEquals(141, scaledChicken.calories)
+
+        // Total dish calories reflect live ingredient edits (136 + 22 + 141 = 299)
+        val merged = mergeFoodItemsIntoSingleDish(
+            dishName = deriveDishTitle(aiResult, aiResult.items, AppLanguage.TR),
+            items = listOf(scaledCream, mushroom, scaledChicken),
+            language = AppLanguage.TR
+        )
+        assertEquals("Kremalı Mantarlı Tavuk", merged.name)
+        assertEquals(299, merged.calories)
+        assertTrue(merged.formattedPortion.startsWith("225g"))
     }
 }

@@ -37,6 +37,7 @@ data class WorkoutState(
     val isGuest: Boolean = false,
     val showWatchConnectTip: Boolean = false,
     val activeWorkoutProgram: WorkoutProgram? = null,
+    val pendingSharedProgramsCount: Int = 0,
     val activityRange: WorkoutActivityRange = WorkoutActivityRange.DAY,
     val activityMetric: WorkoutChartMetric = WorkoutChartMetric.CALORIES,
     val activityPeriodOffset: Int = 0,

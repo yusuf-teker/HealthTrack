@@ -1,5 +1,6 @@
 package com.yusufteker.healthtrack.feature.food.presentation
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.yusufteker.healthtrack.core.model.CustomFoodIngredient
 import com.yusufteker.healthtrack.core.model.CustomFoodItem
 import com.yusufteker.healthtrack.core.model.FitnessGoal
@@ -113,7 +114,8 @@ data class FoodState(
     // ── 2.D: Fotoğraftan / Barkoddan / Besin Etiketinden Ekleme ──
     val isPhotoScanSheetOpen: Boolean = false,
     val isPhotoScanAnalyzing: Boolean = false,
-    val photoScanTarget: FoodScanTarget = FoodScanTarget.INVENTORY,
+    val photoScanTarget: FoodScanTarget = FoodScanTarget.MEAL_PHOTO,
+    val lastScannedPhotoBitmap: ImageBitmap? = null,
 
     // ── Market Listesi & Planora Entegrasyonu ──
     val isGroceryListSheetOpen: Boolean = false,
@@ -148,7 +150,8 @@ data class FoodState(
 )
 
 enum class FoodScanTarget {
-    DAILY_MEAL,    // Günlük Öğünüme Ekle
+    MEAL_PHOTO,    // Görselden Kalori & Malzeme Ayrıştırma (Tabak / Yemek Fotoğrafı)
+    DAILY_MEAL,    // Günlük Öğünüme Ekle (Etiket / Barkod)
     INVENTORY,     // Envanterime (Özel Ürünlerime) Ekle
     MENU           // Restoran Menüsünden Kutu Kutu Seç
 }
@@ -248,14 +251,17 @@ sealed interface FoodIntent {
     data class OnDismissSynergyTip(val tipId: String) : FoodIntent
 
     // ── 2.D: Fotoğraf / Etiket Tarama Intent'leri ──
-    data object OnOpenPhotoScanSheet : FoodIntent
+    data class OnOpenPhotoScanSheet(
+        val initialTarget: FoodScanTarget = FoodScanTarget.MEAL_PHOTO
+    ) : FoodIntent
     data object OnClosePhotoScanSheet : FoodIntent
     data class OnSetPhotoScanTarget(val target: FoodScanTarget) : FoodIntent
     data class OnAnalyzePhotoOrLabel(
         val textOrPrompt: String,
         val imageBase64: String? = null,
-        val target: FoodScanTarget = FoodScanTarget.INVENTORY,
-        val customName: String? = null
+        val target: FoodScanTarget = FoodScanTarget.MEAL_PHOTO,
+        val customName: String? = null,
+        val photoBitmap: ImageBitmap? = null
     ) : FoodIntent
     data class OnLookupBarcode(
         val barcode: String,

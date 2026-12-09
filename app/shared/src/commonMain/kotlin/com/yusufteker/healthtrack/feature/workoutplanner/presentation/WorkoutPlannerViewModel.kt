@@ -8,9 +8,11 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.ExerciseWeightMode
 import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.SharedWorkoutProgramDto
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
@@ -18,7 +20,10 @@ import com.yusufteker.healthtrack.core.model.WorkoutExperienceLevel
 import com.yusufteker.healthtrack.core.model.WorkoutPlannerPreferences
 import com.yusufteker.healthtrack.core.model.WorkoutProgram
 import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
+import com.yusufteker.healthtrack.core.model.toShareRequest
+import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
+import com.yusufteker.healthtrack.core.network.formatActionableApiError
 import com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.sync.WorkoutProgramGenerator
@@ -42,6 +47,7 @@ import kotlin.uuid.Uuid
 @OptIn(ExperimentalUuidApi::class)
 class WorkoutPlannerViewModel(
     private val database: HealthDatabase,
+    private val apiClient: HealthApiClient,
     private val tokenStorage: TokenStorage,
     private val syncEngine: SyncEngine
 ) : ViewModel() {
@@ -139,8 +145,12 @@ class WorkoutPlannerViewModel(
                     selectedDayIndex = todayDayIndex,
                     lastWeightsKg = mergedLastWeights,
                     favoriteEquipment = mergedFavorites,
-                    equipmentWeightsKg = mergedEquipWeights
+                    equipmentWeightsKg = mergedEquipWeights,
+                    isGuest = tokenStorage.isGuest() || userId <= 0
                 )
+            }
+            if (!tokenStorage.isGuest() && userId > 0) {
+                refreshSharedPrograms(silent = true)
             }
         }
     }
@@ -513,6 +523,50 @@ class WorkoutPlannerViewModel(
                 it.copy(catalogOnlyFavorites = intent.onlyFavorites)
             }
             is WorkoutPlannerIntent.OnAddExerciseToSelectedDay -> addExerciseToSelectedDay(intent.exerciseId)
+
+            // In-App Weekly Program Sharing & Inbox
+            is WorkoutPlannerIntent.OnOpenShareProgramSheet -> openShareProgramSheet(intent.program)
+            WorkoutPlannerIntent.OnCloseShareProgramSheet -> _state.update {
+                it.copy(
+                    isShareProgramSheetOpen = false,
+                    programBeingShared = null,
+                    selectedShareFriendIds = emptySet(),
+                    shareFriendSearchQuery = "",
+                    shareNoteInput = "",
+                    shareErrorMessage = null
+                )
+            }
+            is WorkoutPlannerIntent.OnToggleShareFriend -> _state.update { current ->
+                val next = if (intent.friendId in current.selectedShareFriendIds) {
+                    current.selectedShareFriendIds - intent.friendId
+                } else {
+                    current.selectedShareFriendIds + intent.friendId
+                }
+                current.copy(selectedShareFriendIds = next, shareErrorMessage = null)
+            }
+            is WorkoutPlannerIntent.OnShareFriendSearchQueryChanged -> _state.update {
+                it.copy(shareFriendSearchQuery = intent.query)
+            }
+            is WorkoutPlannerIntent.OnShareNoteChanged -> _state.update {
+                it.copy(shareNoteInput = intent.note.take(250))
+            }
+            WorkoutPlannerIntent.OnConfirmShareProgram -> confirmShareProgram()
+            is WorkoutPlannerIntent.OnSetSharedInboxSheetOpen -> {
+                _state.update { it.copy(isSharedInboxSheetOpen = intent.isOpen) }
+                if (intent.isOpen && !tokenStorage.isGuest() && currentUserId() > 0) {
+                    refreshSharedPrograms(silent = false)
+                }
+            }
+            WorkoutPlannerIntent.OnRefreshSharedPrograms -> refreshSharedPrograms(silent = false)
+            is WorkoutPlannerIntent.OnPreviewSharedProgram -> _state.update {
+                it.copy(previewingSharedProgram = intent.share)
+            }
+            is WorkoutPlannerIntent.OnAcceptSharedProgram -> acceptSharedProgram(
+                share = intent.share,
+                startImmediately = intent.startImmediately
+            )
+            is WorkoutPlannerIntent.OnDeclineSharedProgram -> declineSharedProgram(intent.shareId)
+            is WorkoutPlannerIntent.OnDeleteSharedProgram -> deleteSharedProgram(intent.shareId)
         }
     }
 
@@ -520,6 +574,9 @@ class WorkoutPlannerViewModel(
         val snapshot = _state.value
         when {
             snapshot.mode == WorkoutPlannerMode.GENERATING -> return
+            snapshot.previewingSharedProgram != null -> _state.update { it.copy(previewingSharedProgram = null) }
+            snapshot.isShareProgramSheetOpen -> _state.update { it.copy(isShareProgramSheetOpen = false, programBeingShared = null) }
+            snapshot.isSharedInboxSheetOpen -> _state.update { it.copy(isSharedInboxSheetOpen = false) }
             snapshot.detailExerciseId != null -> _state.update { it.copy(detailExerciseId = null) }
             snapshot.editingPlannedExerciseId != null -> _state.update { it.copy(editingPlannedExerciseId = null) }
             snapshot.swappingPlannedExerciseId != null -> _state.update { it.copy(swappingPlannedExerciseId = null) }
@@ -1440,6 +1497,306 @@ class WorkoutPlannerViewModel(
                         )
                     )
                 }
+            }
+        }
+    }
+
+    // ── In-App Weekly Workout Program Sharing & Inbox ────────────────────────
+
+    private fun openShareProgramSheet(program: WorkoutProgram) {
+        if (tokenStorage.isGuest() || currentUserId() <= 0) {
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn(
+                        "Arkadaşlarınla program paylaşmak için hesabına giriş yapmalısın.",
+                        "Sign in to your account to share workout programs with friends."
+                    )
+                )
+            )
+            return
+        }
+        _state.update {
+            it.copy(
+                isSavedProgramsSheetOpen = false,
+                isShareProgramSheetOpen = true,
+                programBeingShared = program,
+                selectedShareFriendIds = emptySet(),
+                shareFriendSearchQuery = "",
+                shareNoteInput = "",
+                shareErrorMessage = null
+            )
+        }
+        loadShareFriends()
+    }
+
+    private fun loadShareFriends() {
+        val currentUser = currentUserId()
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingShareFriends = true, shareErrorMessage = null) }
+            val following = apiClient.getFollowing().getOrNull().orEmpty()
+            val followers = apiClient.getFollowers().getOrNull().orEmpty()
+            val merged = (following + followers)
+                .filter { it.id != currentUser && it.id > 0 }
+                .distinctBy { it.id }
+                .sortedBy { it.name.lowercase() }
+            _state.update {
+                it.copy(
+                    shareFriends = merged,
+                    isLoadingShareFriends = false
+                )
+            }
+        }
+    }
+
+    private fun confirmShareProgram() {
+        val snapshot = _state.value
+        val program = snapshot.programBeingShared ?: snapshot.activeProgram ?: return
+        val recipientIds = snapshot.selectedShareFriendIds.toList()
+        if (recipientIds.isEmpty()) {
+            _state.update {
+                it.copy(
+                    shareErrorMessage = trEn(
+                        "Paylaşmak için en az 1 arkadaş seç.",
+                        "Select at least 1 friend to share with."
+                    )
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(isSharingProgram = true, shareErrorMessage = null) }
+            val req = program.toShareRequest(
+                recipientUserIds = recipientIds,
+                note = snapshot.shareNoteInput
+            )
+            val result = apiClient.shareWorkoutProgram(req)
+            result.onSuccess { response ->
+                val count = response.sharedCount.coerceAtLeast(recipientIds.size)
+                _state.update {
+                    it.copy(
+                        isSharingProgram = false,
+                        isShareProgramSheetOpen = false,
+                        programBeingShared = null,
+                        selectedShareFriendIds = emptySet(),
+                        shareFriendSearchQuery = "",
+                        shareNoteInput = "",
+                        shareErrorMessage = null,
+                        sentSharedPrograms = (response.shares + it.sentSharedPrograms).distinctBy { s -> s.id }
+                    )
+                }
+                _effects.trySend(
+                    WorkoutPlannerEffect.ShowToast(
+                        trEn(
+                            "\"${program.name}\" $count arkadaşınla paylaşıldı!",
+                            "Shared \"${program.name}\" with $count friend(s)!"
+                        )
+                    )
+                )
+            }.onFailure { err ->
+                val msg = formatActionableApiError(
+                    error = err,
+                    operationTr = "Program paylaşımı",
+                    operationEn = "Sharing program"
+                )
+                _state.update {
+                    it.copy(
+                        isSharingProgram = false,
+                        shareErrorMessage = msg
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshSharedPrograms(silent: Boolean) {
+        if (tokenStorage.isGuest() || currentUserId() <= 0) return
+        viewModelScope.launch {
+            if (!silent) {
+                _state.update { it.copy(isLoadingSharedPrograms = true) }
+            }
+            val result = apiClient.getSharedWorkoutPrograms()
+            result.onSuccess { overview ->
+                _state.update {
+                    it.copy(
+                        incomingSharedPrograms = overview.incoming,
+                        sentSharedPrograms = overview.sent,
+                        pendingSharedCount = overview.pendingCount,
+                        isLoadingSharedPrograms = false
+                    )
+                }
+            }.onFailure { err ->
+                _state.update { it.copy(isLoadingSharedPrograms = false) }
+                if (!silent) {
+                    _effects.trySend(
+                        WorkoutPlannerEffect.ShowToast(
+                            formatActionableApiError(
+                                error = err,
+                                operationTr = "Paylaşılan programlar",
+                                operationEn = "Loading shared programs"
+                            )
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun acceptSharedProgram(
+        share: SharedWorkoutProgramDto,
+        startImmediately: Boolean
+    ) {
+        val userId = currentUserId()
+        val now = currentTimeMillis()
+        val prepared = share.prepareForRecipient(
+            recipientUserId = userId,
+            newProgramId = Uuid.random().toString(),
+            asSavedTemplate = !startImmediately,
+            nowMs = now
+        )
+        if (prepared == null) {
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    trEn(
+                        "Program verisi okunamadı.",
+                        "Could not read shared program data."
+                    )
+                )
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            _state.update { it.copy(respondingShareId = share.id) }
+            database.saveWorkoutProgram(prepared)
+            val updatedSaved = database.getSavedWorkoutProgramsSync(userId)
+
+            val apiAction = if (startImmediately) "ACCEPT" else "SAVE"
+            val remoteUpdated = apiClient.respondToSharedWorkoutProgram(share.id, apiAction).getOrNull()
+            val nextStatus = remoteUpdated?.status ?: if (startImmediately) "ACCEPTED" else "SAVED"
+
+            val todayDayIndex = runCatching { LocalDate.parse(_state.value.todayIso).dayOfWeek.ordinal }.getOrDefault(0)
+            val firstTrainingDay = prepared.weekFor(1)?.days?.firstOrNull { !it.isRestDay }?.dayIndex ?: 0
+            val initialDay = if (prepared.dayFor(1, todayDayIndex)?.isRestDay == false) todayDayIndex else firstTrainingDay
+
+            _state.update { current ->
+                val updatedIncoming = current.incomingSharedPrograms.map { item ->
+                    if (item.id == share.id) item.copy(status = nextStatus, respondedAt = now) else item
+                }
+                val nextPending = updatedIncoming.count { it.status.equals("PENDING", ignoreCase = true) }
+                if (startImmediately) {
+                    current.copy(
+                        activeProgram = prepared,
+                        savedPrograms = updatedSaved,
+                        mode = WorkoutPlannerMode.DASHBOARD,
+                        wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                        isEditingEquipmentOnly = false,
+                        selectedWeekNumber = 1,
+                        selectedDayIndex = initialDay,
+                        isWorkoutSessionActive = false,
+                        completedExerciseIds = emptySet(),
+                        incomingSharedPrograms = updatedIncoming,
+                        pendingSharedCount = nextPending,
+                        isSharedInboxSheetOpen = false,
+                        previewingSharedProgram = null,
+                        respondingShareId = null
+                    )
+                } else {
+                    current.copy(
+                        savedPrograms = updatedSaved,
+                        incomingSharedPrograms = updatedIncoming,
+                        pendingSharedCount = nextPending,
+                        previewingSharedProgram = null,
+                        respondingShareId = null
+                    )
+                }
+            }
+
+            _effects.trySend(
+                WorkoutPlannerEffect.ShowToast(
+                    if (startImmediately) {
+                        trEn(
+                            "\"${prepared.name}\" bu hafta için aktif programın olarak başlatıldı!",
+                            "Started \"${prepared.name}\" as your active weekly program!"
+                        )
+                    } else {
+                        trEn(
+                            "\"${prepared.name}\" kayıtlı programlarına eklendi!",
+                            "Saved \"${prepared.name}\" to your workout library!"
+                        )
+                    }
+                )
+            )
+        }
+    }
+
+    private fun declineSharedProgram(shareId: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(respondingShareId = shareId) }
+            val result = apiClient.respondToSharedWorkoutProgram(shareId, "DECLINE")
+            result.onSuccess { updated ->
+                _state.update { current ->
+                    val nextIncoming = current.incomingSharedPrograms.map { item ->
+                        if (item.id == shareId) updated else item
+                    }
+                    current.copy(
+                        incomingSharedPrograms = nextIncoming,
+                        pendingSharedCount = nextIncoming.count { it.status.equals("PENDING", ignoreCase = true) },
+                        previewingSharedProgram = if (current.previewingSharedProgram?.id == shareId) null else current.previewingSharedProgram,
+                        respondingShareId = null
+                    )
+                }
+                _effects.trySend(
+                    WorkoutPlannerEffect.ShowToast(
+                        trEn("Paylaşım reddedildi.", "Shared program declined.")
+                    )
+                )
+            }.onFailure { err ->
+                _state.update { it.copy(respondingShareId = null) }
+                _effects.trySend(
+                    WorkoutPlannerEffect.ShowToast(
+                        formatActionableApiError(
+                            error = err,
+                            operationTr = "Paylaşım reddetme",
+                            operationEn = "Declining share"
+                        )
+                    )
+                )
+            }
+        }
+    }
+
+    private fun deleteSharedProgram(shareId: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(respondingShareId = shareId) }
+            val result = apiClient.deleteSharedWorkoutProgram(shareId)
+            result.onSuccess {
+                _state.update { current ->
+                    val nextIncoming = current.incomingSharedPrograms.filterNot { it.id == shareId }
+                    val nextSent = current.sentSharedPrograms.filterNot { it.id == shareId }
+                    current.copy(
+                        incomingSharedPrograms = nextIncoming,
+                        sentSharedPrograms = nextSent,
+                        pendingSharedCount = nextIncoming.count { it.status.equals("PENDING", ignoreCase = true) },
+                        previewingSharedProgram = if (current.previewingSharedProgram?.id == shareId) null else current.previewingSharedProgram,
+                        respondingShareId = null
+                    )
+                }
+                _effects.trySend(
+                    WorkoutPlannerEffect.ShowToast(
+                        trEn("Paylaşım listeden kaldırıldı.", "Removed from shared list.")
+                    )
+                )
+            }.onFailure { err ->
+                _state.update { it.copy(respondingShareId = null) }
+                _effects.trySend(
+                    WorkoutPlannerEffect.ShowToast(
+                        formatActionableApiError(
+                            error = err,
+                            operationTr = "Paylaşım kaldırma",
+                            operationEn = "Removing share"
+                        )
+                    )
+                )
             }
         }
     }

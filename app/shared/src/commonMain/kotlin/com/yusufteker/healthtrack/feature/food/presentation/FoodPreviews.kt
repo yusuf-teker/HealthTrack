@@ -546,8 +546,8 @@ fun FoodPhotoScanBottomSheetPreviewDark() {
     HealthTrackTheme(darkTheme = true) {
         FoodPhotoScanBottomSheet(
             isAnalyzing = false,
-            initialTarget = FoodScanTarget.INVENTORY,
-            onAnalyze = { _, _, _, _ -> },
+            initialTarget = FoodScanTarget.MEAL_PHOTO,
+            onAnalyze = { _, _, _, _, _ -> },
             onDismiss = {}
         )
     }
@@ -559,9 +559,77 @@ fun FoodPhotoScanBottomSheetPreviewLight() {
     HealthTrackTheme(darkTheme = false) {
         FoodPhotoScanBottomSheet(
             isAnalyzing = false,
-            initialTarget = FoodScanTarget.DAILY_MEAL,
-            onAnalyze = { _, _, _, _ -> },
+            initialTarget = FoodScanTarget.MEAL_PHOTO,
+            onAnalyze = { _, _, _, _, _ -> },
             onDismiss = {}
+        )
+    }
+}
+
+private val sampleMealPhotoAiResult = FoodAiResultDto(
+    dishName = "Kremalı Mantarlı Tavuk",
+    summary = "Yüksek proteinli tavuk göğsü, taze mantar ve kremalı sos ile dengeli bir ana öğün.",
+    totalCalories = 316,
+    items = listOf(
+        FoodItem(
+            id = "p1",
+            name = "Tavuk Göğsü",
+            formattedPortion = "75g",
+            calories = 124,
+            proteinG = 23.2,
+            carbsG = 0.0,
+            fatG = 2.7
+        ),
+        FoodItem(
+            id = "p2",
+            name = "Mantar",
+            formattedPortion = "100g",
+            calories = 22,
+            proteinG = 3.1,
+            carbsG = 3.3,
+            fatG = 0.3,
+            fiberG = 1.0
+        ),
+        FoodItem(
+            id = "p3",
+            name = "Krema",
+            formattedPortion = "50g",
+            calories = 170,
+            proteinG = 1.2,
+            carbsG = 1.8,
+            fatG = 17.5
+        )
+    )
+)
+
+@Preview
+@Composable
+fun FoodAiReviewMealPhotoBreakdownPreviewDark() {
+    HealthTrackTheme(darkTheme = true) {
+        FoodAiReviewBottomSheet(
+            aiResult = sampleMealPhotoAiResult,
+            target = FoodScanTarget.MEAL_PHOTO,
+            selectedMealSlot = MealSlotType.DINNER,
+            onMealSlotChange = {},
+            onDismiss = {},
+            onConfirm = {},
+            onSaveToInventory = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun FoodAiReviewMealPhotoBreakdownPreviewLight() {
+    HealthTrackTheme(darkTheme = false) {
+        FoodAiReviewBottomSheet(
+            aiResult = sampleMealPhotoAiResult,
+            target = FoodScanTarget.MEAL_PHOTO,
+            selectedMealSlot = MealSlotType.DINNER,
+            onMealSlotChange = {},
+            onDismiss = {},
+            onConfirm = {},
+            onSaveToInventory = {}
         )
     }
 }

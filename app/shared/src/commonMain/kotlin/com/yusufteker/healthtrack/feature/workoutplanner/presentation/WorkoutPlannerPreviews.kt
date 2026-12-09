@@ -4,10 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.model.EquipmentInventory
 import com.yusufteker.healthtrack.core.model.FitnessGoal
+import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.SharedWorkoutProgramDto
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
@@ -16,6 +18,9 @@ import com.yusufteker.healthtrack.core.model.WorkoutProgram
 import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
 import com.yusufteker.healthtrack.core.model.WorkoutProgramWeek
 import com.yusufteker.healthtrack.core.model.WorkoutSplitType
+import com.yusufteker.healthtrack.core.model.toShareRequest
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.ShareWorkoutProgramSheetContent
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.SharedProgramsInboxSheetContent
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
 
 private val previewSampleProgram = WorkoutProgram(
@@ -276,6 +281,98 @@ fun WorkoutPlannerGeneratingLightPreview() {
                 )
             ),
             onIntent = {}
+        )
+    }
+}
+
+private val previewFriends = listOf(
+    FriendUserDto(id = 10, name = "Ayşe Yılmaz", username = "aysey"),
+    FriendUserDto(id = 11, name = "Mert Kaya", username = "mertk")
+)
+
+private val previewIncomingShares = listOf(
+    SharedWorkoutProgramDto(
+        id = "share_1",
+        senderUserId = 10,
+        senderName = "Ayşe Yılmaz",
+        senderUsername = "aysey",
+        recipientUserId = 1,
+        recipientName = "Yusuf",
+        programName = "4 Günlük Üst/Alt Güç Programı",
+        note = "Bu hafta beraber bunu deneyelim!",
+        daysPerWeek = 4,
+        exerciseCount = 20,
+        environment = "GYM",
+        programJson = previewSampleProgram.toShareRequest(listOf(1)).programJson,
+        status = "PENDING",
+        createdAt = 1_700_000_000_000L
+    )
+)
+
+@Preview
+@Composable
+fun ShareWorkoutProgramSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        ShareWorkoutProgramSheetContent(
+            program = previewSampleProgram,
+            friends = previewFriends,
+            isLoadingFriends = false,
+            selectedFriendIds = setOf(10),
+            searchQuery = "",
+            noteInput = "Bu haftaki programım, dene!",
+            isSubmitting = false,
+            errorMessage = null,
+            onIntent = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun ShareWorkoutProgramSheetLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        ShareWorkoutProgramSheetContent(
+            program = previewSampleProgram,
+            friends = previewFriends,
+            isLoadingFriends = false,
+            selectedFriendIds = setOf(10, 11),
+            searchQuery = "",
+            noteInput = "",
+            isSubmitting = false,
+            errorMessage = null,
+            onIntent = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun SharedProgramsInboxDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        SharedProgramsInboxSheetContent(
+            incoming = previewIncomingShares,
+            sent = emptyList(),
+            isLoading = false,
+            respondingShareId = null,
+            onIntent = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun SharedProgramsInboxLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        SharedProgramsInboxSheetContent(
+            incoming = emptyList(),
+            sent = emptyList(),
+            isLoading = false,
+            respondingShareId = null,
+            onIntent = {},
+            onDismiss = {}
         )
     }
 }
