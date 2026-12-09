@@ -120,6 +120,7 @@ fun SegmentedEnergyBatteryBar(
     val litSegments = ((safePercent / 100f) * segmentCount)
         .roundToInt()
         .coerceIn(if (safePercent > 0) 1 else 0, segmentCount)
+    val activeColor = batteryReadoutColor(safePercent)
     val unlitBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE2E8F0)
 
     Row(
@@ -133,31 +134,14 @@ fun SegmentedEnergyBatteryBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             for (i in 0 until segmentCount) {
-                val fraction = if (segmentCount <= 1) 1f else i.toFloat() / (segmentCount - 1)
-                val segColor = when {
-                    fraction <= 0.22f -> Color(0xFFDC5A5A)
-                    fraction <= 0.44f -> Color(0xFFE07A47)
-                    fraction <= 0.66f -> Color(0xFFE09F3E)
-                    fraction <= 0.82f -> Color(0xFF7CB854)
-                    else -> Color(0xFF2EB082)
-                }
                 val isLit = i < litSegments
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(barHeight)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(if (isLit) segColor else unlitBg)
-                ) {
-                    if (isLit) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height((barHeight * 0.28f).coerceAtLeast(2.dp))
-                                .background(Color.White.copy(alpha = 0.22f))
-                        )
-                    }
-                }
+                        .background(if (isLit) activeColor else unlitBg)
+                )
             }
         }
         // Subtle battery terminal nub
@@ -166,7 +150,7 @@ fun SegmentedEnergyBatteryBar(
                 .width(3.dp)
                 .height((barHeight * 0.55f).coerceAtLeast(6.dp))
                 .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
-                .background(if (litSegments == segmentCount) Color(0xFF2EB082) else unlitBg)
+                .background(if (litSegments == segmentCount) activeColor else unlitBg)
         )
     }
 }

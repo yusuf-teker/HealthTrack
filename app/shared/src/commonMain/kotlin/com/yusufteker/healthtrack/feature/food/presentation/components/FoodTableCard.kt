@@ -169,7 +169,7 @@ fun FoodTableCard(
                     Icon(
                         imageVector = Icons.Default.RestaurantMenu,
                         contentDescription = null,
-                        tint = HealthColors.Primary,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(

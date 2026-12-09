@@ -1144,17 +1144,26 @@ data class PlannedWorkoutDay(
             val restSecTotal = (sets - 1).coerceAtLeast(0) * planned.restSeconds.coerceIn(20, 180)
             val exerciseHours = ((sets * workSecPerSet) + restSecTotal + 45) / 3600.0
 
-            // Lifted load intensity factor: lifting heavier relative to body weight increases MET
-            val loadFactor = if (planned.weightKg != null && planned.weightKg > 0.0) {
-                val effectiveLoadKg = if (def?.weightMode == ExerciseWeightMode.DUMBBELL_EACH) {
+            // Lifted load intensity factor + mechanical work: lifting heavier relative to body weight increases MET
+            val effectiveLoadKg = if (planned.weightKg != null && planned.weightKg > 0.0) {
+                if (def?.weightMode == ExerciseWeightMode.DUMBBELL_EACH) {
                     planned.weightKg * 2.0
                 } else {
                     planned.weightKg
                 }
+            } else {
+                0.0
+            }
+            val loadFactor = if (effectiveLoadKg > 0.0) {
                 val relativeLoad = effectiveLoadKg / safeWeight
-                (1.0 + (relativeLoad * 0.24)).coerceIn(1.0, 1.30)
+                (0.85 + (relativeLoad * 0.35)).coerceIn(0.85, 1.55)
             } else {
                 1.0
+            }
+            val mechanicalWorkKcal = if (effectiveLoadKg > 0.0 && def?.weightMode != ExerciseWeightMode.DURATION_ONLY) {
+                sets * planned.reps.coerceIn(1, 50) * effectiveLoadKg * 0.0035
+            } else {
+                0.0
             }
 
             // Shorter rest intervals raise cardiovascular / metabolic density
@@ -1165,7 +1174,7 @@ data class PlannedWorkoutDay(
                 else -> 1.0
             }
 
-            totalKcal += baseMet * loadFactor * densityFactor * safeWeight * exerciseHours
+            totalKcal += (baseMet * loadFactor * densityFactor * safeWeight * exerciseHours) + mechanicalWorkKcal
         }
 
         return (totalKcal * compositionFactor * ageFactor).roundToInt().coerceAtLeast(45)

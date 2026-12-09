@@ -70,7 +70,7 @@ object EzBarSkullCrusherAnimation : ExerciseAnimationRenderer {
         drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawTrainingSneaker(ankle, floorY, facingRight = true, accent = accent, isFar = false)
 
-        drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = -84f)
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = -84f)
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.2f)
 
         val elbow = Offset(114f, 130f)

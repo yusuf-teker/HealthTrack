@@ -87,7 +87,7 @@ object CableGluteKickbackAnimation : ExerciseAnimationRenderer {
 object CableWoodchopAnimation : ExerciseAnimationRenderer {
     override fun DrawScope.draw(p: Float, accent: Color, breathFill: Float) {
         val floorY = 236f
-        val cx = 198f
+        val cx = 196f
         drawStudioFloorAndSpotlight(floorY = floorY, accent = accent, spotlightCenter = Offset(180f, 128f))
 
         drawCommercialWeightStack(
@@ -95,7 +95,8 @@ object CableWoodchopAnimation : ExerciseAnimationRenderer {
             totalPlates = 8, movingPlates = 4, liftPx = p * 26f, accent = accent
         )
         val highPulley = Offset(94f, 52f)
-        val hand = Offset(lerp(cx - 46f, cx + 42f, p), lerp(74f, 152f, p))
+        val twistX = lerp(-8f, 10f, p)
+        val hand = Offset(lerp(cx - 32f, cx + 32f, p), lerp(76f, 146f, p))
         drawBraidedCable(listOf(highPulley, hand))
         drawPulleyWheel(highPulley, radius = 5.8f, accent = accent)
 
@@ -113,19 +114,22 @@ object CableWoodchopAnimation : ExerciseAnimationRenderer {
         drawFrontTrainingSneaker(leftAnkle.x, floorY, accent)
         drawFrontTrainingSneaker(rightAnkle.x, floorY, accent)
 
-        drawFrontAthleticTorso(cx = cx, shoulderY = shoulderY, hipY = hipY, accent = accent)
+        drawFrontAthleticTorso(cx = cx + twistX * 0.25f, shoulderY = shoulderY, hipY = hipY, accent = accent)
         drawMuscleActivationGlow(center = Offset(cx - 12f, 132f), rx = 6.5f, ry = 13f, angleDeg = 12f, intensity = p, accent = accent)
         drawMuscleActivationGlow(center = Offset(cx + 12f, 132f), rx = 6.5f, ry = 13f, angleDeg = -12f, intensity = p, accent = accent)
-        drawFrontHead(neckBase = Offset(cx, shoulderY - 5f), tiltDeg = lerp(-8f, 10f, p))
+        drawFrontHead(neckBase = Offset(cx + twistX * 0.25f, shoulderY - 5f), tiltDeg = lerp(-8f, 10f, p))
 
-        val leftShoulder = Offset(cx - 22f, shoulderY + 3f)
-        val rightShoulder = Offset(cx + 22f, shoulderY + 3f)
-        val leftElbow = solveTwoBoneIk(leftShoulder, hand, 33f, 33f, bendDir = 1f)
-        val rightElbow = solveTwoBoneIk(rightShoulder, hand, 33f, 33f, bendDir = -1f)
+        val leftShoulder = Offset(cx - 20f + twistX * 0.6f, shoulderY + 3f)
+        val rightShoulder = Offset(cx + 20f + twistX * 0.6f, shoulderY + 3f)
+        val leftElbow = solveTwoBoneIk(leftShoulder, hand, 32f, 32f, bendDir = if (hand.x < leftShoulder.x) -1f else 1f)
+        val rightElbow = solveTwoBoneIk(rightShoulder, hand, 32f, 32f, bendDir = if (hand.x > rightShoulder.x) 1f else -1f)
 
         drawSculptedLimb(leftShoulder, leftElbow, 8.0f, 5.8f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+        drawSculptedLimb(leftShoulder, Offset(lerp(leftShoulder.x, leftElbow.x, 0.38f), lerp(leftShoulder.y, leftElbow.y, 0.38f)), 9.0f, 7.6f, lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark)
         drawSculptedLimb(leftElbow, hand, 5.6f, 4.4f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+
         drawSculptedLimb(rightShoulder, rightElbow, 8.0f, 5.8f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+        drawSculptedLimb(rightShoulder, Offset(lerp(rightShoulder.x, rightElbow.x, 0.38f), lerp(rightShoulder.y, rightElbow.y, 0.38f)), 9.0f, 7.6f, lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark)
         drawSculptedLimb(rightElbow, hand, 5.6f, 4.4f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawErgonomicHandle(hand, gripLength = 12f, angleDeg = 35f, accent = accent)
         drawGrippingHand(hand, isFar = false)

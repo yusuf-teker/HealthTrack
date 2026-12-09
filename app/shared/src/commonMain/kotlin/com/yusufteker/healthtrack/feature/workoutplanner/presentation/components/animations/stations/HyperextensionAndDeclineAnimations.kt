@@ -92,7 +92,7 @@ object DeclineBenchCrunchAnimation : ExerciseAnimationRenderer {
         drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawRotatedTrainingSneaker(ankle, footAngleDeg = -80f, accent = accent, isFar = false)
 
-        drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = lerp(-62f, -18f, p))
+        drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = lerp(62f, 18f, p))
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
         drawMuscleActivationGlow(center = Offset(lerp(hip.x, shoulder.x, 0.45f) - 4f, lerp(hip.y, shoulder.y, 0.45f) - 6f), rx = 12f, ry = 6.5f, angleDeg = lerp(24f, -45f, p), intensity = p, accent = accent)
 

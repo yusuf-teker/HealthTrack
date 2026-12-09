@@ -24,14 +24,17 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawSteelBeam
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawStudioFloorAndSpotlight
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawTrainingSneaker
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Commercial Seated Ab Crunch Machine (`ab_machine_crunch`).
  * Side-profile view facing right:
  *  - Rear 9-plate selectorized weight stack rising `p * 28f`
- *  - Contoured seat, lumbar pivot pad, lower shin-lock foam roller
- *  - Overhead pivoted crunch lever arm with upper chest/shoulder pad & ear-level grip handles
- *  - `p = 0`: upright torso; `p = 1`: controlled 28° forward abdominal crunch with rectus abdominis glow
+ *  - Contoured seat, lumbar pivot pad, front-mounted shin-lock foam roller
+ *  - Rear-pivoted crunch lever arm rotating rigidly behind the torso up to shoulder pad & forward handles
+ *  - `p = 0`: slight -8° upright lean; `p = 1`: controlled 32° forward abdominal crunch
  */
 object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
 
@@ -58,34 +61,76 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
         )
 
         // 2. Machine Structural Frame
-        val crunchPivot = Offset(148f, 152f)
+        val crunchPivot = Offset(132f, 148f)
         drawRubberMachineFoot(122f, floorY, 18f)
-        drawRubberMachineFoot(226f, floorY, 20f)
-        drawSteelBeam(Offset(96f, floorY - 5f), Offset(232f, floorY - 5f), thickness = 7.5f)
-        drawSteelBeam(Offset(154f, floorY - 5f), Offset(154f, 168f), thickness = 8.0f)
-        drawSteelBeam(Offset(118f, floorY - 5f), Offset(118f, 64f), thickness = 7.5f)
-        drawSteelBeam(Offset(100f, 160f), Offset(156f, 168f), thickness = 6.0f)
+        drawRubberMachineFoot(228f, floorY, 20f)
+        drawSteelBeam(Offset(96f, floorY - 5f), Offset(234f, floorY - 5f), thickness = 7.5f)
+        drawSteelBeam(Offset(162f, floorY - 5f), Offset(162f, 168f), thickness = 8.0f)
+        drawSteelBeam(Offset(118f, floorY - 5f), Offset(118f, 44f), thickness = 7.5f)
+        drawSteelBeam(Offset(118f, 152f), Offset(162f, 168f), thickness = 6.0f)
+        drawSteelBeam(Offset(118f, 148f), crunchPivot, thickness = 6.5f)
 
         // Cable routing
         val pTopTower = Offset(72f, 44f)
         val pRearCam = Offset(118f, 44f)
-        drawBraidedCable(listOf(stackAnchor, pTopTower, pRearCam, Offset(crunchPivot.x - 10f, crunchPivot.y)))
+        drawBraidedCable(listOf(stackAnchor, pTopTower, pRearCam, crunchPivot))
         drawPulleyWheel(pTopTower, radius = 6.0f)
         drawPulleyWheel(pRearCam, radius = 5.2f)
 
         // Contoured Seat & Lumbar Support Pad
-        drawLeatherPad(center = Offset(164f, 162f), width = 66f, height = 14f, angleDeg = -2f, cornerRadius = 6f)
-        drawLeatherPad(center = Offset(132f, 140f), width = 16f, height = 34f, angleDeg = -8f, cornerRadius = 6f)
+        drawLeatherPad(center = Offset(168f, 164f), width = 66f, height = 14f, angleDeg = -2f, cornerRadius = 6f)
+        drawLeatherPad(center = Offset(138f, 142f), width = 16f, height = 34f, angleDeg = -8f, cornerRadius = 6f)
 
-        // 3. Athlete Crunch Kinematics (Upright -> 28° Forward Flexion)
-        val hip = Offset(154f, 150f)
-        val shoulder = Offset(lerp(148f, 174f, p), lerp(100f, 108f, p))
-        val neckBase = Offset(shoulder.x + lerp(1f, 6f, p), shoulder.y - 10f)
+        // 3. Rigid Torso & Lever Kinematics (-8° upright -> 32° forward flexion)
+        val hip = Offset(158f, 152f)
+        val torsoLen = 52f
+        val torsoAngleDeg = lerp(-8f, 32f, p)
+        val torsoRad = torsoAngleDeg * PI.toFloat() / 180f
+
+        val shoulder = Offset(
+            x = hip.x + sin(torsoRad) * torsoLen,
+            y = hip.y - cos(torsoRad) * torsoLen
+        )
+        val neckBase = Offset(
+            x = shoulder.x + sin(torsoRad) * 9f + 2f,
+            y = shoulder.y - cos(torsoRad) * 9f
+        )
+
+        val leverAngleDeg = torsoAngleDeg - 14f
+        val leverRad = leverAngleDeg * PI.toFloat() / 180f
+        val leverElbow = Offset(
+            x = crunchPivot.x + sin(leverRad) * 56f,
+            y = crunchPivot.y - cos(leverRad) * 56f
+        )
+
+        val shoulderPadPos = Offset(
+            x = shoulder.x + cos(torsoRad) * 8f,
+            y = shoulder.y + sin(torsoRad) * 8f
+        )
+        val nearHandle = Offset(
+            x = shoulder.x + cos(torsoRad) * 24f + sin(torsoRad) * 4f,
+            y = shoulder.y + sin(torsoRad) * 24f - cos(torsoRad) * 4f
+        )
+        val farHandle = nearHandle + Offset(5f, -3f)
+
+        // Far arm (behind torso) gripping far handle
+        val farShoulder = shoulder + Offset(4f, -2f)
+        val farElbow = solveTwoBoneIk(farShoulder, farHandle, 20f, 19f, bendDir = 1f)
+        drawErgonomicHandle(farHandle, gripLength = 12f, angleDeg = 14f, accent = accent.copy(alpha = 0.5f))
+        drawSculptedLimb(
+            farShoulder, farElbow, r1 = 7.6f, r2 = 5.4f,
+            lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
+        )
+        drawSculptedLimb(
+            farElbow, farHandle, r1 = 5.2f, r2 = 4.0f,
+            lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
+        )
+        drawGrippingHand(farHandle, isFar = true)
 
         // Far leg & near leg anchored under shin roller
         val farHip = hip + Offset(4f, -2f)
-        val farKnee = Offset(208f, 154f)
-        val farAnkle = Offset(212f, floorY - 9f)
+        val farKnee = Offset(212f, 156f)
+        val farAnkle = Offset(210f, floorY - 9f)
         drawSculptedLimb(
             farHip, farKnee, r1 = 12.0f, r2 = 8.4f,
             lightColor = Color(0xFF1A2232), midColor = Color(0xFF111724), shadowColor = Color(0xFF0A0E17)
@@ -96,8 +141,8 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
         )
         drawTrainingSneaker(farAnkle, floorY, facingRight = true, accent = accent, isFar = true)
 
-        val nearKnee = Offset(203f, 156f)
-        val nearAnkle = Offset(207f, floorY - 8.5f)
+        val nearKnee = Offset(207f, 158f)
+        val nearAnkle = Offset(205f, floorY - 8.5f)
         drawSculptedLimb(
             hip, nearKnee, r1 = 12.8f, r2 = 8.8f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
@@ -114,39 +159,37 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
         )
         drawTrainingSneaker(nearAnkle, floorY, facingRight = true, accent = accent, isFar = false)
 
-        // Shin lock roller pad
-        val shinLockPos = Offset(215f, 198f)
-        drawSteelBeam(Offset(204f, floorY - 6f), shinLockPos, thickness = 4.8f)
+        // Front-mounted Shin Lock Roller Pad (does not cross ankle)
+        val shinLockPos = Offset(216f, 202f)
+        drawSteelBeam(Offset(224f, floorY - 5f), shinLockPos, thickness = 4.8f)
         drawFoamRollerPad(center = shinLockPos, radius = 8.2f, accent = accent)
 
         // Head & Torso
-        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(2f, 24f, p))
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(0f, 30f, p))
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
 
         // Rectus Abdominis Bio-Telemetry Glow
         drawMuscleActivationGlow(
-            center = Offset(lerp(hip.x, shoulder.x, 0.42f) + 10f, lerp(hip.y, shoulder.y, 0.42f)),
-            rx = 7.2f, ry = 13.5f, angleDeg = lerp(-4f, 24f, p), intensity = p, accent = accent
+            center = Offset(lerp(hip.x, shoulder.x, 0.44f) + 9f, lerp(hip.y, shoulder.y, 0.44f)),
+            rx = 7.2f, ry = 13.5f, angleDeg = torsoAngleDeg, intensity = p, accent = accent
         )
 
-        // 4. Pivoted Overhead Crunch Lever Arm, Chest Pad & Ear-Level Handles
-        val chestPadCenter = Offset(shoulder.x + 12f, shoulder.y + 8f)
-        val nearHandle = Offset(shoulder.x + 8f, shoulder.y - 16f)
-        val farHandle = nearHandle + Offset(5f, -2f)
+        // 4. Rigid Rear-Pivoted Crunch Lever Arm, Shoulder Pad & Forward Handles
+        drawSteelBeam(crunchPivot, leverElbow, thickness = 6.0f)
+        drawChromeBar(leverElbow, shoulderPadPos, thickness = 4.6f)
+        drawChromeBar(shoulderPadPos, nearHandle, thickness = 4.4f)
+        drawPivotCamHub(center = crunchPivot, radius = 9.0f, rotationDeg = p * 36f, accent = accent)
+        drawLeatherPad(
+            center = shoulderPadPos,
+            width = 14f,
+            height = 20f,
+            angleDeg = torsoAngleDeg,
+            cornerRadius = 5.5f
+        )
+        drawErgonomicHandle(nearHandle, gripLength = 13f, angleDeg = 14f, accent = accent)
 
-        // Far handle
-        drawErgonomicHandle(farHandle, gripLength = 12f, angleDeg = 12f, accent = accent.copy(alpha = 0.5f))
-
-        // Main crunch lever arm from crunchPivot up to chest pad & handle
-        drawSteelBeam(crunchPivot, Offset(crunchPivot.x - 10f, shoulder.y + 12f), thickness = 6.0f)
-        drawChromeBar(Offset(crunchPivot.x - 10f, shoulder.y + 12f), chestPadCenter, thickness = 4.6f)
-        drawChromeBar(chestPadCenter, nearHandle, thickness = 4.4f)
-        drawPivotCamHub(center = crunchPivot, radius = 9.0f, rotationDeg = p * 28f, accent = accent)
-        drawLeatherPad(center = chestPadCenter, width = 14f, height = 22f, angleDeg = lerp(8f, 34f, p), cornerRadius = 5.5f)
-        drawErgonomicHandle(nearHandle, gripLength = 13f, angleDeg = 12f, accent = accent)
-
-        // Near arm gripping ear-level handle
-        val nearElbow = solveTwoBoneIk(shoulder, nearHandle, 22f, 22f, bendDir = 1f)
+        // Near arm gripping forward handle
+        val nearElbow = solveTwoBoneIk(shoulder, nearHandle, 21f, 20f, bendDir = 1f)
         drawSculptedLimb(
             shoulder, nearElbow, r1 = 8.4f, r2 = 6.0f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow

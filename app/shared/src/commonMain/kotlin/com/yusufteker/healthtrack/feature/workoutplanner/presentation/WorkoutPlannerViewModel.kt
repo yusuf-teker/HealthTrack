@@ -344,6 +344,13 @@ class WorkoutPlannerViewModel(
                     inventory = current.inventory.copy(dayMuscleFocus = emptyMap())
                 )
             }
+            WorkoutPlannerIntent.OnSetAllWizardDaysFullBody -> _state.update { current ->
+                val activeDays = (0..6).filterNot { current.inventory.isRestDay(it) }
+                val allFullBody = activeDays.associateWith { setOf(MuscleCategory.FULL_BODY) }
+                current.copy(
+                    inventory = current.inventory.copy(dayMuscleFocus = allFullBody)
+                )
+            }
             is WorkoutPlannerIntent.OnSetEquipmentGridColumns -> _state.update {
                 it.copy(equipmentGridColumns = intent.columns.coerceIn(2, 3))
             }

@@ -160,6 +160,7 @@ sealed interface WorkoutPlannerIntent {
     data class OnToggleWizardDayMuscle(val dayIndex: Int, val muscle: MuscleCategory) : WorkoutPlannerIntent
     data class OnClearWizardDayFocus(val dayIndex: Int) : WorkoutPlannerIntent
     data object OnResetAllWizardDayFocus : WorkoutPlannerIntent
+    data object OnSetAllWizardDaysFullBody : WorkoutPlannerIntent
 
     // Wizard Step 4: Equipment & Home Weights
     data class OnSetEquipmentGridColumns(val columns: Int) : WorkoutPlannerIntent

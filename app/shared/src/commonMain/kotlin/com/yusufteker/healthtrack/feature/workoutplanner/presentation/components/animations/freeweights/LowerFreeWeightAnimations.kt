@@ -26,6 +26,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawTrainingSneaker
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawWeightPlateDisc
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 object BarbellBackSquatAnimation : ExerciseAnimationRenderer {
@@ -143,9 +144,18 @@ object RomanianDeadliftDbAnimation : ExerciseAnimationRenderer {
         val floorY = 236f
         drawStudioFloorAndSpotlight(floorY = floorY, accent = accent, spotlightCenter = Offset(180f, 140f))
 
-        val hip = Offset(lerp(172f, 144f, p), lerp(134f, 140f, p))
-        val shoulder = Offset(lerp(176f, 206f, p), lerp(84f, 126f, p))
-        val neckBase = Offset(shoulder.x + 2f, shoulder.y - 10f)
+        val hip = Offset(lerp(172f, 146f, p), lerp(134f, 140f, p))
+        val torsoLen = 52f
+        val torsoAngleDeg = lerp(4f, 64f, p)
+        val torsoRad = torsoAngleDeg * PI.toFloat() / 180f
+        val shoulder = Offset(
+            x = hip.x + sin(torsoRad) * torsoLen,
+            y = hip.y - cos(torsoRad) * torsoLen
+        )
+        val neckBase = Offset(
+            x = shoulder.x + sin(torsoRad) * 9f + 1f,
+            y = shoulder.y - cos(torsoRad) * 9f
+        )
         val knee = Offset(lerp(176f, 168f, p), 182f)
         val ankle = Offset(174f, floorY - 8.5f)
 
@@ -155,10 +165,10 @@ object RomanianDeadliftDbAnimation : ExerciseAnimationRenderer {
         drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawTrainingSneaker(ankle, floorY, facingRight = true, accent = accent, isFar = false)
 
-        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(0f, 45f, p))
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(2f, 52f, p))
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
 
-        val hand = Offset(lerp(178f, 198f, p), lerp(144f, 186f, p))
+        val hand = Offset(shoulder.x - 2f, shoulder.y + 52f)
         drawSculptedLimb(shoulder, hand, 7.2f, 4.6f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawDumbbell(center = hand, angleDeg = 0f, accent = accent)
         drawGrippingHand(hand, isFar = false)
@@ -173,22 +183,31 @@ object BarbellHipThrustAnimation : ExerciseAnimationRenderer {
         drawExerciseMat(floorY = floorY, leftX = 154f, rightX = 286f, accent = accent)
 
         val shoulder = Offset(128f, 162f)
-        val neckBase = Offset(118f, 158f)
+        val neckBase = Offset(shoulder.x - 6f, shoulder.y - 6f)
         val hip = Offset(172f, lerp(212f, 166f, p))
         val knee = Offset(222f, 168f)
         val ankle = Offset(226f, floorY - 8.5f)
+
+        // Far leg behind near leg
+        val farKnee = knee + Offset(4f, -3f)
+        val farAnkle = ankle + Offset(4f, -1f)
+        drawSculptedLimb(hip + Offset(3f, -2f), farKnee, 11.8f, 8.2f, lightColor = Color(0xFF1A2232), midColor = Color(0xFF111724), shadowColor = Color(0xFF0A0E17))
+        drawSculptedLimb(farKnee, farAnkle, 7.8f, 4.8f, lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427))
+        drawTrainingSneaker(farAnkle, floorY, facingRight = true, accent = accent, isFar = true)
 
         drawSculptedLimb(hip, knee, 13.0f, 8.8f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawSculptedLimb(hip, Offset(lerp(hip.x, knee.x, 0.56f), lerp(hip.y, knee.y, 0.56f)), 14.0f, 11.4f, lightColor = GymStudioPalette.ShortsLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ShortsDark)
         drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawTrainingSneaker(ankle, floorY, facingRight = true, accent = accent, isFar = false)
 
-        drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = -55f)
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(-42f, -64f, p))
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
         drawMuscleActivationGlow(center = Offset(hip.x, hip.y + 4f), rx = 10f, ry = 9f, angleDeg = 0f, intensity = p, accent = accent)
 
         drawWeightPlateDisc(center = hip, radius = 20f, accent = accent)
-        drawSculptedLimb(shoulder, hip, 6.8f, 4.6f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+        val elbow = solveTwoBoneIk(shoulder, hip, 26f, 24f, bendDir = 1f)
+        drawSculptedLimb(shoulder, elbow, 7.8f, 5.6f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+        drawSculptedLimb(elbow, hip, 5.6f, 4.4f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawGrippingHand(hip, isFar = false)
     }
 }

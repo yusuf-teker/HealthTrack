@@ -104,7 +104,7 @@ object BicycleCrunchAnimation : ExerciseAnimationRenderer {
         drawSculptedLimb(knee1, ankle1, 8.2f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawRotatedTrainingSneaker(ankle1, footAngleDeg = -75f, accent = accent, isFar = false)
 
-        drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = -46f)
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = -46f)
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
         drawMuscleActivationGlow(center = Offset(146f, 204f), rx = 12f, ry = 6.5f, angleDeg = -20f, intensity = 0.65f, accent = accent)
 
@@ -196,7 +196,7 @@ object DeadBugAnimation : ExerciseAnimationRenderer {
         drawSculptedLimb(knee, ankle, 8.2f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawRotatedTrainingSneaker(ankle, footAngleDeg = -80f, accent = accent, isFar = false)
 
-        drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = -84f)
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = -84f)
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
         drawMuscleActivationGlow(center = Offset(144f, 210f), rx = 14f, ry = 6.5f, angleDeg = 0f, intensity = 0.25f + p * 0.72f, accent = accent)
 

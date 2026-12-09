@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Person
+import healthtrack.app.shared.generated.resources.Res
+import healthtrack.app.shared.generated.resources.ic_analytics
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -100,9 +102,10 @@ fun HealthTrackTopBar(
                 modifier = Modifier.size(38.dp).bounceClick()
             ) {
                 Icon(
-                    imageVector = Icons.Default.AutoAwesome,
+                    painter = painterResource(Res.drawable.ic_analytics),
                     contentDescription = str("AI Analiz & Rapor", "AI Analytics & Reports"),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
@@ -114,7 +117,7 @@ fun HealthTrackTopBar(
                     Icon(
                         imageVector = Icons.Default.EmojiEvents,
                         contentDescription = str("Liderlik Tablosu", "Leaderboard"),
-                        tint = Color(0xFFFACC15)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

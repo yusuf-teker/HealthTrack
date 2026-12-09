@@ -8,6 +8,7 @@ import com.yusufteker.healthtrack.core.model.EquipmentInventory
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.MuscleCategory
+import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
@@ -345,6 +346,49 @@ class WorkoutProgramGeneratorTest {
         val highFatBurn = sampleDay.estimatedCalories(85.0, biometrics = higherFatBio)
         assertTrue(heavyBurn > lightBurn, "Heavier load ($heavyBurn kcal) should burn more than lighter load ($lightBurn kcal)")
         assertTrue(heavyBurn > highFatBurn, "Leaner 85kg athlete ($heavyBurn kcal) should burn more than 32% fat 85kg ($highFatBurn kcal)")
+
+        // Reducing a single exercise's weight (including heavy >1.25xBW and moderate loads) visibly reduces estimatedCalories
+        val heavySingleDay = PlannedWorkoutDay(
+            dayIndex = 0,
+            titleTr = "Bacak & Kol",
+            titleEn = "Legs & Arms",
+            environment = TrainingEnvironment.GYM,
+            exercises = listOf(
+                PlannedExercise(
+                    id = "1",
+                    exerciseId = "leg_press",
+                    sets = 4,
+                    reps = 10,
+                    weightKg = 140.0,
+                    restSeconds = 90
+                ),
+                PlannedExercise(
+                    id = "2",
+                    exerciseId = "dumbbell_curl",
+                    sets = 3,
+                    reps = 12,
+                    weightKg = 20.0,
+                    restSeconds = 60
+                )
+            )
+        )
+        val reducedHeavyDay = heavySingleDay.copy(
+            exercises = listOf(
+                heavySingleDay.exercises[0].copy(weightKg = 100.0),
+                heavySingleDay.exercises[1]
+            )
+        )
+        val reducedModerateDay = heavySingleDay.copy(
+            exercises = listOf(
+                heavySingleDay.exercises[0],
+                heavySingleDay.exercises[1].copy(weightKg = 10.0)
+            )
+        )
+        val baseSingleKcal = heavySingleDay.estimatedCalories(80.0)
+        val afterHeavyDropKcal = reducedHeavyDay.estimatedCalories(80.0)
+        val afterModerateDropKcal = reducedModerateDay.estimatedCalories(80.0)
+        assertTrue(afterHeavyDropKcal < baseSingleKcal, "Reducing leg press 140->100kg should drop calories ($baseSingleKcal -> $afterHeavyDropKcal)")
+        assertTrue(afterModerateDropKcal < baseSingleKcal, "Reducing dumbbell curl 20->10kg should drop calories ($baseSingleKcal -> $afterModerateDropKcal)")
     }
 
     @Test

@@ -137,7 +137,7 @@ private fun DrawScope.drawMatBridge(p: Float, accent: Color, breathFill: Float, 
     drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
     drawTrainingSneaker(ankle, floorY, facingRight = true, accent = accent, isFar = false)
 
-    drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = -84f)
+    drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = -84f)
     drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
     drawMuscleActivationGlow(center = Offset(hip.x, hip.y + 4f), rx = 10f, ry = 8f, angleDeg = 0f, intensity = p, accent = accent)
     drawSculptedLimb(shoulder, Offset(shoulder.x + 42f, floorY - 8f), 6.8f, 4.4f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)

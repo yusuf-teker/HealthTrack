@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -266,11 +267,16 @@ fun ExerciseAnimationBox(
 
     LaunchedEffect(isPlaying, exercise.id, exercise.repCycleDurationMs, hasKinematic, forcedMotionProgress) {
         if (!isPlaying || forcedMotionProgress != null) return@LaunchedEffect
-        val tickMs = if (hasKinematic) 16L else 36L
-        val step = tickMs.toFloat() / exercise.repCycleDurationMs.toFloat()
+        val cycleMs = exercise.repCycleDurationMs.coerceAtLeast(1600).toFloat()
+        var lastFrameNanos = 0L
         while (true) {
-            delay(tickMs)
-            cycleProgress = (cycleProgress + step) % 1f
+            withFrameNanos { frameNanos ->
+                if (lastFrameNanos != 0L) {
+                    val dtMs = ((frameNanos - lastFrameNanos) / 1_000_000f).coerceIn(0f, 100f)
+                    cycleProgress = (cycleProgress + dtMs / cycleMs) % 1f
+                }
+                lastFrameNanos = frameNanos
+            }
         }
     }
 

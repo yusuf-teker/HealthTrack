@@ -135,14 +135,14 @@ fun DaysStripSelector(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(HealthColors.Primary.copy(alpha = if (isDark) 0.18f else 0.14f))
+                        .background(if (isDark) HealthColors.SurfaceContainerHigh else HealthColors.SurfaceVariantLight)
                         .bounceClick()
                 ) {
                     Icon(
                         imageVector = Icons.Default.CalendarMonth,
                         contentDescription = str("Takvimden Tarih Seç", "Select Date from Calendar"),
                         modifier = Modifier.size(15.dp),
-                        tint = HealthColors.Primary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(

@@ -136,14 +136,14 @@ private fun MicronutrientsBentoCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = str("Genel Mikrolar", "General Micros"),
-                        tint = HealthColors.Primary,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(12.dp)
                     )
                 }
                 Icon(
                     imageVector = Icons.Default.Biotech,
                     contentDescription = null,
-                    tint = HealthColors.Primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -318,7 +318,7 @@ private fun WeightScaleBentoCard(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = str("Kilo Detayı", "Weight Details"),
-                            tint = HealthColors.Primary,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(12.dp)
                         )
                     }
@@ -326,7 +326,7 @@ private fun WeightScaleBentoCard(
                 Icon(
                     imageVector = Icons.Default.MonitorWeight,
                     contentDescription = null,
-                    tint = HealthColors.Primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }

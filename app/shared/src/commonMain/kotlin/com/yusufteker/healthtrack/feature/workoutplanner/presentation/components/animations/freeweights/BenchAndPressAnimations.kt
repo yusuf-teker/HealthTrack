@@ -75,7 +75,7 @@ object DumbbellFloorPressAnimation : ExerciseAnimationRenderer {
         drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
         drawTrainingSneaker(ankle, floorY, facingRight = true, accent = accent, isFar = false)
 
-        drawProfileHead(neckBase = neckBase, facingRight = false, tiltDeg = -84f)
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = -84f)
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.2f)
         drawMuscleActivationGlow(center = Offset(shoulder.x + 8f, shoulder.y - 10f), rx = 10f, ry = 8f, angleDeg = 0f, intensity = 0.25f + p * 0.72f, accent = accent)
 
@@ -111,7 +111,7 @@ private fun DrawScope.drawSupineBenchPress(
     drawSculptedLimb(knee, ankle, 8.4f, 5.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
     drawTrainingSneaker(ankle, floorY, facingRight = true, accent = accent, isFar = false)
 
-    drawProfileHead(neckBase = neckBase, facingRight = if (isIncline) true else false, tiltDeg = if (isIncline) 42f else -84f)
+    drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = if (isIncline) -46f else -84f)
     drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.3f)
 
     val liftFactor = if (isLoweredStart) p else (1f - p)

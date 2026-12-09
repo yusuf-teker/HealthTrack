@@ -40,15 +40,15 @@ enum class AppThemeColor(
         id = "ocean",
         titleTr = "Okyanus Mavisi",
         titleEn = "Ocean Blue",
-        primary = Color(0xFF0284C7),
-        primaryGlow = Color(0xFF38BDF8),
-        primaryVariant = Color(0xFF0369A1),
+        primary = Color(0xFF1D6FA5),
+        primaryGlow = Color(0xFF3B8AC4),
+        primaryVariant = Color(0xFF15537D),
         onPrimary = Color.White,
         primaryContainer = Color(0xFF0C4A6E),
         onPrimaryContainer = Color(0xFFBAE6FD),
         lightPrimaryContainer = Color(0xFFE0F2FE),
         lightOnPrimaryContainer = Color(0xFF0C4A6E),
-        gradient = listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+        gradient = listOf(Color(0xFF3B8AC4), Color(0xFF1D6FA5))
     ),
     PURPLE(
         id = "purple",

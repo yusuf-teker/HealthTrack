@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -461,13 +462,13 @@ fun FoodScreen(
                                         modifier = Modifier
                                             .size(34.dp)
                                             .clip(CircleShape)
-                                            .background(HealthColors.Primary.copy(alpha = 0.14f))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
                                             .bounceClick()
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Mic,
                                             contentDescription = str("Sesle Söyle", "Voice Input"),
-                                            tint = HealthColors.Primary,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -566,7 +567,7 @@ fun FoodScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(999.dp))
@@ -584,17 +585,17 @@ fun FoodScreen(
                                     .padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Inventory2,
+                                    imageVector = Icons.Rounded.Kitchen,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = str("Envanter", "Inventory"),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
@@ -604,7 +605,7 @@ fun FoodScreen(
 
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = HealthColors.Primary.copy(alpha = 0.14f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(999.dp))
@@ -621,15 +622,15 @@ fun FoodScreen(
                                 Icon(
                                     imageVector = Icons.Default.RestaurantMenu,
                                     contentDescription = null,
-                                    tint = HealthColors.Primary,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = str("Hazır · Manuel", "Presets · Manual"),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = HealthColors.Primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis

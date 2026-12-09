@@ -839,7 +839,10 @@ fun WorkoutWizardDayFocusStep(
         activeDays.firstOrNull() ?: 0
     }
     val focusedMuscles = state.inventory.dayMuscleFocus[focusedDay].orEmpty()
-    val hasAnyCustomFocus = state.inventory.dayMuscleFocus.values.any { it.isNotEmpty() }
+    val allDaysAuto = activeDays.all { state.inventory.dayMuscleFocus[it].orEmpty().isEmpty() }
+    val allDaysFullBody = activeDays.isNotEmpty() && activeDays.all {
+        MuscleCategory.FULL_BODY in state.inventory.dayMuscleFocus[it].orEmpty()
+    }
     val selectableMuscles = MuscleCategory.entries.filter { it != MuscleCategory.FULL_BODY }
 
     fun focusSummaryForDay(dayIdx: Int): String {
@@ -860,43 +863,98 @@ fun WorkoutWizardDayFocusStep(
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = str("Günlere Göre Bölgeler", "Focus by Day"),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = str(
+                    "İstersen her gün için özel bölge seç, istersen otomatik bırak.",
+                    "Pick specific areas for any day, or leave it on Auto."
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // 1-Tap Quick-Apply Row for All Active Days (Auto vs Full Body)
+        val fbAccent = Color(MuscleCategory.FULL_BODY.accentHex)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onIntent(WorkoutPlannerIntent.OnResetAllWizardDayFocus) },
+                color = if (allDaysAuto) {
+                    HealthColors.Primary.copy(alpha = 0.16f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (allDaysAuto) HealthColors.Primary else Color.Transparent
+                ),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text(
-                    text = str("Günlere Göre Bölgeler", "Focus by Day"),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = str(
-                        "İstersen her gün için özel bölge seç, istersen otomatik bırak.",
-                        "Pick specific areas for any day, or leave it on Auto."
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (hasAnyCustomFocus) {
-                Surface(
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onIntent(WorkoutPlannerIntent.OnResetAllWizardDayFocus) },
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(10.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = str("Otomatik Dağıt", "Reset All"),
+                        text = str("Tüm Günler: Otomatik", "All Days: Auto"),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = HealthColors.Primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (allDaysAuto) HealthColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onIntent(WorkoutPlannerIntent.OnSetAllWizardDaysFullBody) },
+                color = if (allDaysFullBody) {
+                    fbAccent.copy(alpha = 0.16f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (allDaysFullBody) fbAccent else Color.Transparent
+                ),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MuscleCategoryIcon(
+                        muscle = MuscleCategory.FULL_BODY,
+                        tint = if (allDaysFullBody) fbAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = str("Tüm Günler: Full Body", "All Days: Full Body"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (allDaysFullBody) fbAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
             }
