@@ -38,6 +38,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 
@@ -1406,7 +1407,7 @@ fun QuickFoodPresetsView(
                             FoodCategory.FAVORITES -> str("Henüz favori yiyecek eklemediniz", "You haven't added any favorite foods yet")
                             FoodCategory.FREQUENT -> str("Sık kullandığınız öğünler burada listelenir", "Your frequently logged meals will appear here")
                             FoodCategory.CUSTOM -> str("Envanterinizde henüz ürün bulunmuyor", "Your inventory has no items yet")
-                            else -> str("\"$searchQuery\" ile eşleşen besin bulunamadı", "No foods found matching \"$searchQuery\"")
+                            else -> strFmt("\"{0}\" ile eşleşen besin bulunamadı", "No foods found matching \"{0}\"", searchQuery)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
@@ -1611,7 +1612,7 @@ private fun PresetFoodCard(
                             ) {
                                 Text(
                                     text = if (preset.isMix) {
-                                        str("🏷️ ${preset.ingredientCount} İçerik", "🏷️ ${preset.ingredientCount} Items")
+                                        strFmt("🏷️ {0} İçerik", "🏷️ {0} Items", preset.ingredientCount)
                                     } else {
                                         preset.brand ?: str("Envanterim", "Inventory")
                                     },
@@ -1714,7 +1715,7 @@ private fun PresetFoodCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = str("${totalCarbs}g K", "${totalCarbs}g C"),
+                    text = strFmt("{0}g K", "{0}g C", totalCarbs),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = HealthColors.NutrientCarbs,
                     fontWeight = FontWeight.Medium
@@ -1725,7 +1726,7 @@ private fun PresetFoodCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
                 Text(
-                    text = str("${totalFat}g Y", "${totalFat}g F"),
+                    text = strFmt("{0}g Y", "{0}g F", totalFat),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = HealthColors.NutrientLipids,
                     fontWeight = FontWeight.Medium
@@ -1774,7 +1775,7 @@ private fun PresetFoodCard(
                     color = HealthColors.Secondary.copy(alpha = 0.12f)
                 ) {
                     Text(
-                        text = str("🧬 ${preset.micronutrients.size} Mikro Besin", "🧬 ${preset.micronutrients.size} Micronutrients"),
+                        text = strFmt("🧬 {0} Mikro Besin", "🧬 {0} Micronutrients", preset.micronutrients.size),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         fontWeight = FontWeight.Bold,
                         color = HealthColors.Secondary,

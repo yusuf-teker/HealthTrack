@@ -7,6 +7,7 @@ import com.yusufteker.healthtrack.core.data.SeasonalProduceCatalog
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.KitchenAppliance
@@ -731,10 +732,7 @@ class MealPlannerViewModel(
         }
         if (plan.customGroceryItems.any { it.equals(clean, ignoreCase = true) }) {
             emitToast(
-                trEn(
-                    "\"$clean\" zaten alışveriş listende.",
-                    "\"$clean\" is already on your grocery list."
-                )
+                trEnFmt("\"{0}\" zaten alışveriş listende.", "\"{0}\" is already on your grocery list.", clean)
             )
             return
         }
@@ -745,10 +743,7 @@ class MealPlannerViewModel(
             )
         )
         emitToast(
-            trEn(
-                "\"$clean\" alışveriş listesine eklendi!",
-                "Added \"$clean\" to grocery list!"
-            )
+            trEnFmt("\"{0}\" alışveriş listesine eklendi!", "Added \"{0}\" to grocery list!", clean)
         )
     }
 
@@ -838,10 +833,7 @@ class MealPlannerViewModel(
             return
         }
 
-        val title = trEn(
-            "Haftalık Market Listesi (${plan.servingsCount} Kişilik)",
-            "Weekly Grocery List (${plan.servingsCount} Servings)"
-        )
+        val title = trEnFmt("Haftalık Market Listesi ({0} Kişilik)", "Weekly Grocery List ({0} Servings)", plan.servingsCount)
         val success = launcher.sendToPlanoraTodo(title, remaining)
         emitToast(
             if (success) {

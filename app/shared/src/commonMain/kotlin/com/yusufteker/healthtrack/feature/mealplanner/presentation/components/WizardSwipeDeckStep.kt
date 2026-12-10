@@ -64,6 +64,7 @@ import com.yusufteker.healthtrack.core.model.WeeklyStyleTag
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlinx.coroutines.launch
@@ -189,10 +190,7 @@ fun WizardSwipeDeckStep(
         ) {
             Text(
                 text = if (!isFinished) {
-                    str(
-                        "Kategori ${currentIndex + 1} / ${categories.size}",
-                        "Category ${currentIndex + 1} / ${categories.size}"
-                    )
+                    strFmt("Kategori {0} / {1}", "Category {0} / {1}", currentIndex + 1, categories.size)
                 } else {
                     str("Tüm kategoriler tamamlandı!", "All categories reviewed!")
                 },
@@ -256,10 +254,7 @@ fun WizardSwipeDeckStep(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = str(
-                                "$likedCount sevdiğin kategori öne çıkarılacak, $dislikedCount sevmediğin kategori planından uzak tutulacak.",
-                                "$likedCount loved categories will be prioritized, and $dislikedCount disliked ones will be avoided."
-                            ),
+                            text = strFmt("{0} sevdiğin kategori öne çıkarılacak, {1} sevmediğin kategori planından uzak tutulacak.", "{0} loved categories will be prioritized, and {1} disliked ones will be avoided.", likedCount, dislikedCount),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

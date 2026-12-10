@@ -53,6 +53,7 @@ import com.yusufteker.healthtrack.core.model.WeeklyMealPlan
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlinx.datetime.DayOfWeek
@@ -153,10 +154,7 @@ fun WeeklyPlanDashboard(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = str(
-                                    "$groceryCount ürün • ${plan.servingsCount} kişi",
-                                    "$groceryCount items • ${plan.servingsCount} ppl"
-                                ),
+                                text = strFmt("{0} ürün • {1} kişi", "{0} items • {1} ppl", groceryCount, plan.servingsCount),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HealthColors.Primary,
                                 fontWeight = FontWeight.SemiBold,
@@ -254,10 +252,7 @@ fun WeeklyPlanDashboard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = str(
-                                "Ücretsiz Kota • Yeni Plan: ${weeklyQuota.plansRemaining}/${weeklyQuota.weeklyPlanLimit} • Değiştir: ${weeklyQuota.swapsRemaining}/${weeklyQuota.weeklySwapLimit}",
-                                "Free Quota • New Plan: ${weeklyQuota.plansRemaining}/${weeklyQuota.weeklyPlanLimit} • Swap: ${weeklyQuota.swapsRemaining}/${weeklyQuota.weeklySwapLimit}"
-                            ),
+                            text = strFmt("Ücretsiz Kota • Yeni Plan: {0}/{1} • Değiştir: {2}/{3}", "Free Quota • New Plan: {0}/{1} • Swap: {2}/{3}", weeklyQuota.plansRemaining, weeklyQuota.weeklyPlanLimit, weeklyQuota.swapsRemaining, weeklyQuota.weeklySwapLimit),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -648,7 +643,7 @@ private fun PlannedMealCard(
                     val isSwapLocked = !isPremium && !canSwapWithoutPro
                     val swapLabel = when {
                         isPremium -> str("Değiştir", "Swap")
-                        canSwapWithoutPro -> str("Değiştir ($swapsRemaining)", "Swap ($swapsRemaining)")
+                        canSwapWithoutPro -> strFmt("Değiştir ({0})", "Swap ({0})", swapsRemaining)
                         else -> str("Değiştir • PRO", "Swap • PRO")
                     }
                     Surface(

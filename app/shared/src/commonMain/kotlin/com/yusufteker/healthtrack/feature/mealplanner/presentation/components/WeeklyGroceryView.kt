@@ -65,6 +65,7 @@ import com.yusufteker.healthtrack.core.sync.WeeklyGroceryAggregator
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -126,19 +127,13 @@ fun WeeklyGroceryView(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = str(
-                                    "7 Günlük Toplam Liste (${plan.servingsCount} Kişilik)",
-                                    "7-Day Master List (${plan.servingsCount} Servings)"
-                                ),
+                                text = strFmt("7 Günlük Toplam Liste ({0} Kişilik)", "7-Day Master List ({0} Servings)", plan.servingsCount),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = str(
-                                    "$readyCount / ${items.size} malzeme hazır • $toBuyCount alınacak",
-                                    "$readyCount / ${items.size} items ready • $toBuyCount to buy"
-                                ),
+                                text = strFmt("{0} / {1} malzeme hazır • {2} alınacak", "{0} / {1} items ready • {2} to buy", readyCount, items.size, toBuyCount),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -507,7 +502,7 @@ private fun GroceryIngredientRow(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = str("🏠 Evde: $ownedText", "🏠 Home: $ownedText"),
+                            text = strFmt("🏠 Evde: {0}", "🏠 Home: {0}", ownedText),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (localOwned > 0.001) DoneGreen else MaterialTheme.colorScheme.onSurfaceVariant
@@ -516,7 +511,7 @@ private fun GroceryIngredientRow(
                             text = if (liveFullyOwned) {
                                 str("Tamam, almana gerek yok ✓", "All set at home ✓")
                             } else {
-                                str("Alınacak: $remainingText", "To buy: $remainingText")
+                                strFmt("Alınacak: {0}", "To buy: {0}", remainingText)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,

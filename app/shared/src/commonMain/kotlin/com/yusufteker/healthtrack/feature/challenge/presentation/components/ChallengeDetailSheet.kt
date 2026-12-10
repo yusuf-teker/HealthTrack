@@ -40,6 +40,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.AvatarImage
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
@@ -225,12 +226,9 @@ fun ChallengeDetailSheetContent(
                 Text(
                     text = when (ch.statusEnum) {
                         ChallengeStatus.ACTIVE -> if (isCoop) {
-                            str("🤝 Ortak Hedef • %${ch.coopProgressPercent}", "🤝 Co-op Goal • ${ch.coopProgressPercent}%")
+                            strFmt("🤝 Ortak Hedef • %{0}", "🤝 Co-op Goal • {0}%", ch.coopProgressPercent)
                         } else {
-                            str(
-                                "${ch.currentRoundNumber}/${ch.durationWeeks}. Hafta",
-                                "Week ${ch.currentRoundNumber}/${ch.durationWeeks}"
-                            )
+                            strFmt("{0}/{1}. Hafta", "Week {0}/{1}", ch.currentRoundNumber, ch.durationWeeks)
                         }
                         ChallengeStatus.COMPLETED -> if (isCoop) {
                             if (ch.coopSucceeded) str("🎉 Hedefe Ulaşıldı!", "🎉 Goal Achieved!")
@@ -245,9 +243,9 @@ fun ChallengeDetailSheetContent(
                     val daysLeft = if (isCoop) ch.daysRemainingTotal else ch.daysRemainingInRound
                     Text(
                         text = if (isCoop) {
-                            str("$daysLeft gün kaldı", "${daysLeft}d left")
+                            strFmt("{0} gün kaldı", "{0}d left", daysLeft)
                         } else {
-                            str("Bu turda $daysLeft gün kaldı", "${daysLeft}d left in round")
+                            strFmt("Bu turda {0} gün kaldı", "{0}d left in round", daysLeft)
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -257,7 +255,7 @@ fun ChallengeDetailSheetContent(
                     Text(
                         text = when {
                             ch.isTie -> str("Ortak Şampiyonluk 🤝", "Shared Victory 🤝")
-                            winnerName != null -> str("Şampiyon: $winnerName", "Champion: $winnerName")
+                            winnerName != null -> strFmt("Şampiyon: {0}", "Champion: {0}", winnerName)
                             else -> ""
                         },
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -386,10 +384,7 @@ fun ChallengeDetailSheetContent(
                             )
                             Text(
                                 text = if (ch.coopRemainingValue > 0) {
-                                    str(
-                                        "Ödüle kalan: ${formatChallengeNumber(ch.coopRemainingValue)} $unit",
-                                        "${formatChallengeNumber(ch.coopRemainingValue)} $unit left to reward"
-                                    )
+                                    strFmt("Ödüle kalan: {0} {1}", "{0} {1} left to reward", formatChallengeNumber(ch.coopRemainingValue), unit)
                                 } else {
                                     str("Hedef tamamlandı! 🎉", "Goal completed! 🎉")
                                 },
@@ -526,15 +521,9 @@ fun ChallengeDetailSheetContent(
                                 )
                                 Text(
                                     text = if (isCoop) {
-                                        str(
-                                            "Bu hafta ${p.currentRoundQualifiedDays} tikli gün",
-                                            "${p.currentRoundQualifiedDays} checked days this week"
-                                        )
+                                        strFmt("Bu hafta {0} tikli gün", "{0} checked days this week", p.currentRoundQualifiedDays)
                                     } else {
-                                        str(
-                                            "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} gün • Toplam ${p.roundPoints} tur puanı",
-                                            "${p.currentRoundQualifiedDays}/${ch.targetDaysPerWeek} days • ${p.roundPoints} round pts"
-                                        )
+                                        strFmt("{0}/{1} gün • Toplam {2} tur puanı", "{0}/{1} days • {2} round pts", p.currentRoundQualifiedDays, ch.targetDaysPerWeek, p.roundPoints)
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (p.hasMetCurrentRoundTarget && !isCoop) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -612,7 +601,7 @@ fun ChallengeDetailSheetContent(
                                     verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
-                                        text = str("G${day.dayIndex}", "D${day.dayIndex}"),
+                                        text = strFmt("G{0}", "D{0}", day.dayIndex),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -762,7 +751,7 @@ fun ChallengeDetailSheetContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = str("${round.roundNumber}. Hafta", "Week ${round.roundNumber}"),
+                                    text = strFmt("{0}. Hafta", "Week {0}", round.roundNumber),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
                                 )
                                 Text(
@@ -836,7 +825,7 @@ fun ChallengeDetailSheetContent(
                             Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = str("$remainingText sonra", "In $remainingText"),
+                                text = strFmt("{0} sonra", "In {0}", remainingText),
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,

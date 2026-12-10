@@ -44,6 +44,7 @@ import com.yusufteker.healthtrack.feature.food.presentation.SmartMealFilterType
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -214,7 +215,7 @@ internal fun SmartMealMatcherContent(
         // ── 2-Segment Tab Switcher ──
         val prefCount = excludedIngredients.size + favoriteIngredients.size
         val prefTabTitle = if (prefCount > 0) {
-            str("Alerji & Favori ($prefCount)", "Allergies & Favs ($prefCount)")
+            strFmt("Alerji & Favori ({0})", "Allergies & Favs ({0})", prefCount)
         } else {
             str("Alerji & Favori", "Allergies & Favs")
         }
@@ -550,7 +551,7 @@ internal fun SmartMealMatcherContent(
                     )
                 ) {
                     Text(
-                        text = str("Önerileri Gör (${suggestions.size})", "View Suggestions (${suggestions.size})"),
+                        text = strFmt("Önerileri Gör ({0})", "View Suggestions ({0})", suggestions.size),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -888,7 +889,7 @@ private fun SmartMealCard(
                     val timeText = when {
                         meal.prepTimeMinutes <= 0 -> str("Aç Ye", "Ready")
                         meal.prepTimeMinutes == 1 -> str("1 dk", "1m")
-                        else -> str("${meal.prepTimeMinutes} dk", "${meal.prepTimeMinutes}m")
+                        else -> strFmt("{0} dk", "{0}m", meal.prepTimeMinutes)
                     }
                     Text(
                         text = timeText,

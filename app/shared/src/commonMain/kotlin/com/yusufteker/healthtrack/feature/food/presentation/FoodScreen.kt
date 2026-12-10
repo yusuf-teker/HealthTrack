@@ -122,6 +122,7 @@ import com.yusufteker.healthtrack.theme.LocalBottomBarVisibility
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.BioTelemetrySheetType
 import com.yusufteker.healthtrack.ui.components.CalorieProgressGauge
 import com.yusufteker.healthtrack.ui.components.CalorieTelemetryColors
@@ -689,15 +690,9 @@ fun FoodScreen(
                         if (routine != null) {
                             val itemPreview = routine.items.joinToString(", ") { it.name }
                             val headerLabel = if (routine.isFromYesterdayFallback) {
-                                str(
-                                    "🕒 Dünkü ${routine.slot.localizedLabel(lang)}",
-                                    "🕒 Yesterday's ${routine.slot.localizedLabel(lang)}"
-                                )
+                                strFmt("🕒 Dünkü {0}", "🕒 Yesterday's {0}", routine.slot.localizedLabel(lang))
                             } else {
-                                str(
-                                    "✨ ${routine.slot.localizedLabel(lang)} Rutinin",
-                                    "✨ Your ${routine.slot.localizedLabel(lang)} Routine"
-                                )
+                                strFmt("✨ {0} Rutinin", "✨ Your {0} Routine", routine.slot.localizedLabel(lang))
                             }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -966,10 +961,7 @@ fun FoodScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = str(
-                                "\"${deleted.item.name}\" silindi",
-                                "Removed \"${deleted.item.name}\""
-                            ),
+                            text = strFmt("\"{0}\" silindi", "Removed \"{0}\"", deleted.item.name),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White,
                             maxLines = 1,
@@ -1331,15 +1323,9 @@ fun FoodScreen(
                         }
                         Text(
                             text = if (warning.isToday) {
-                                str(
-                                    "Bugünlük kalori sınırını ${warning.exceededByCalories} kcal aştın. Hedefini korumak için bugün daha fazla bir şey yememeye çalış, bol su içmeyi unutma.",
-                                    "You've exceeded today's calorie limit by ${warning.exceededByCalories} kcal. Try not to eat anything else today to stay on track, and stay hydrated."
-                                )
+                                strFmt("Bugünlük kalori sınırını {0} kcal aştın. Hedefini korumak için bugün daha fazla bir şey yememeye çalış, bol su içmeyi unutma.", "You've exceeded today's calorie limit by {0} kcal. Try not to eat anything else today to stay on track, and stay hydrated.", warning.exceededByCalories)
                             } else {
-                                str(
-                                    "Bu günün kalori sınırını ${warning.exceededByCalories} kcal aştın. Porsiyonları dengelemek için kayıtlarını gözden geçirebilirsin.",
-                                    "You exceeded this day's calorie limit by ${warning.exceededByCalories} kcal."
-                                )
+                                strFmt("Bu günün kalori sınırını {0} kcal aştın. Porsiyonları dengelemek için kayıtlarını gözden geçirebilirsin.", "You exceeded this day's calorie limit by {0} kcal.", warning.exceededByCalories)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1818,10 +1804,10 @@ private fun ManualAddBottomSheet(
                             ) {
                                 Text(
                                     text = when {
-                                        projectedRatio > 1.0f -> str("+${projectedTotal - dailyTargetCalories} kcal aşılacak", "+${projectedTotal - dailyTargetCalories} kcal over")
-                                        projectedRatio >= 0.75f -> str("Sınıra Yakın (%${(projectedRatio * 100).toInt()})", "Near Limit (${(projectedRatio * 100).toInt()}%)")
-                                        projectedRatio >= 0.50f -> str("Dengeli (%${(projectedRatio * 100).toInt()})", "Balanced (${(projectedRatio * 100).toInt()}%)")
-                                        else -> str("Başlangıç (%${(projectedRatio * 100).toInt()})", "Light (${(projectedRatio * 100).toInt()}%)")
+                                        projectedRatio > 1.0f -> strFmt("+{0} kcal aşılacak", "+{0} kcal over", projectedTotal - dailyTargetCalories)
+                                        projectedRatio >= 0.75f -> strFmt("Sınıra Yakın (%{0})", "Near Limit ({0}%)", (projectedRatio * 100).toInt())
+                                        projectedRatio >= 0.50f -> strFmt("Dengeli (%{0})", "Balanced ({0}%)", (projectedRatio * 100).toInt())
+                                        else -> strFmt("Başlangıç (%{0})", "Light ({0}%)", (projectedRatio * 100).toInt())
                                     },
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                     fontWeight = FontWeight.Bold,
@@ -1868,15 +1854,9 @@ private fun ManualAddBottomSheet(
                     if (enteredCal > 0) {
                         Text(
                             text = if (projectedRatio > 1.0f) {
-                                str(
-                                    "⚠️ Bu öğünle birlikte günlük limit ${projectedTotal - dailyTargetCalories} kcal aşılacak ($projectedTotal / $dailyTargetCalories kcal)",
-                                    "⚠️ This meal exceeds your daily limit by ${projectedTotal - dailyTargetCalories} kcal ($projectedTotal / $dailyTargetCalories kcal)"
-                                )
+                                strFmt("⚠️ Bu öğünle birlikte günlük limit {0} kcal aşılacak ({1} / {2} kcal)", "⚠️ This meal exceeds your daily limit by {0} kcal ({1} / {2} kcal)", projectedTotal - dailyTargetCalories, projectedTotal, dailyTargetCalories)
                             } else {
-                                str(
-                                    "Günlük toplam: $projectedTotal / $dailyTargetCalories kcal • Kalan: ${(dailyTargetCalories - projectedTotal).coerceAtLeast(0)} kcal",
-                                    "Daily total: $projectedTotal / $dailyTargetCalories kcal • Remaining: ${(dailyTargetCalories - projectedTotal).coerceAtLeast(0)} kcal"
-                                )
+                                strFmt("Günlük toplam: {0} / {1} kcal • Kalan: {2} kcal", "Daily total: {0} / {1} kcal • Remaining: {2} kcal", projectedTotal, dailyTargetCalories, (dailyTargetCalories - projectedTotal).coerceAtLeast(0))
                             },
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             fontWeight = FontWeight.Medium,

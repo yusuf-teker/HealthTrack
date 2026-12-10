@@ -6,6 +6,7 @@ import com.russhwolf.settings.Settings
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.AuthResponse
 import com.yusufteker.healthtrack.core.model.LoginRequest
 import com.yusufteker.healthtrack.core.model.RegisterRequest
@@ -171,11 +172,7 @@ class AuthViewModel(
                     it.copy(
                         isLoading = false,
                         isRegisterCodeSent = true,
-                        infoMessage = trEn(
-                            "Doğrulama kodu $email adresine gönderildi.",
-                            "Verification code sent to $email.",
-                            lang
-                        )
+                        infoMessage = trEnFmt("Doğrulama kodu {0} adresine gönderildi.", "Verification code sent to {0}.", email, lang = lang)
                     )
                 }
             }.onFailure { err ->
@@ -288,11 +285,7 @@ class AuthViewModel(
         if (shouldMigrateGuest && migratedCount > 0) {
             _effects.send(
                 AuthEffect.ShowToast(
-                    trEn(
-                        "Misafir verilerin ($migratedCount kayıt) hesabına aktarıldı!",
-                        "Your guest data ($migratedCount records) has been transferred to your account!",
-                        _state.value.language
-                    )
+                    trEnFmt("Misafir verilerin ({0} kayıt) hesabına aktarıldı!", "Your guest data ({0} records) has been transferred to your account!", migratedCount, lang = _state.value.language)
                 )
             )
         }

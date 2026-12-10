@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.DeviceHealthSnapshot
 import com.yusufteker.healthtrack.core.model.DeviceWeightRecord
 import com.yusufteker.healthtrack.core.model.HealthReminderType
@@ -160,11 +161,7 @@ class WeightViewModel(
                 val msg = if (intent.frequency == com.yusufteker.healthtrack.core.model.WeightReminderFrequency.OFF) {
                     trEn("Tartı hatırlatıcısı kapatıldı.", "Weigh-in reminder turned off.", lang)
                 } else {
-                    trEn(
-                        "Tartı hatırlatıcısı güncellendi: ${intent.frequency.localizedTitle(lang)} ($timeStr)",
-                        "Weigh-in reminder updated: ${intent.frequency.localizedTitle(lang)} ($timeStr)",
-                        lang
-                    )
+                    trEnFmt("Tartı hatırlatıcısı güncellendi: {0} ({1})", "Weigh-in reminder updated: {0} ({1})", intent.frequency.localizedTitle(lang), timeStr, lang = lang)
                 }
                 _state.update { it.copy(infoMessage = msg) }
             }
@@ -350,11 +347,7 @@ class WeightViewModel(
                                 lang
                             )
                         } else {
-                            trEn(
-                                "Lütfen 10 kg ile kilonuz ($weight kg) arasında geçerli bir kas kütlesi giriniz.",
-                                "Please enter a valid muscle mass between 10 kg and your weight ($weight kg).",
-                                lang
-                            )
+                            trEnFmt("Lütfen 10 kg ile kilonuz ({0} kg) arasında geçerli bir kas kütlesi giriniz.", "Please enter a valid muscle mass between 10 kg and your weight ({0} kg).", weight, lang = lang)
                         }
                     )
                 }
@@ -444,11 +437,7 @@ class WeightViewModel(
             val fatSuffix = reading.bodyFatPercent?.let { " • %$it ${trEn("Yağ", "Fat", lang)}" }.orEmpty()
             val muscleSuffix = reading.musclePercent?.let { " • %$it ${trEn("Kas", "Muscle", lang)}" }.orEmpty()
             val msg = if (summary.totalChanges > 0) {
-                trEn(
-                    "${reading.scaleModel} ölçümü kaydedildi: ${reading.weightKg} kg$fatSuffix$muscleSuffix",
-                    "${reading.scaleModel} reading saved: ${reading.weightKg} kg$fatSuffix$muscleSuffix",
-                    lang
-                )
+                trEnFmt("{0} ölçümü kaydedildi: {1} kg{2}{3}", "{0} reading saved: {1} kg{2}{3}", reading.scaleModel, reading.weightKg, fatSuffix, muscleSuffix, lang = lang)
             } else {
                 summary.toUserMessage(lang)
             }
@@ -474,7 +463,7 @@ class WeightViewModel(
             return
         }
         profilePrefs.setTargetWeight(newTarget)
-        val updatedMsg = trEn("Hedef kilo güncellendi: $newTarget kg", "Target weight updated: $newTarget kg", lang)
+        val updatedMsg = trEnFmt("Hedef kilo güncellendi: {0} kg", "Target weight updated: {0} kg", newTarget, lang = lang)
         _state.update {
             it.copy(
                 targetWeightKg = newTarget,

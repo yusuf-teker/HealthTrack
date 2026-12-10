@@ -43,6 +43,34 @@ internal object KinematicsEngine {
         Offset(lerp(a.x, b.x, t), lerp(a.y, b.y, t))
 
     /**
+     * Returns a point at exact distance [radius] from [pivot] at [angleRad] (0 = right, +PI/2 = down).
+     * Guarantees rigid bone-length conservation (zero collapsing limbs mid-rep).
+     */
+    fun arcPoint(pivot: Offset, radius: Float, angleRad: Float): Offset =
+        Offset(
+            x = pivot.x + cos(angleRad) * radius,
+            y = pivot.y + sin(angleRad) * radius
+        )
+
+    /**
+     * Clamps [target] within the valid 2-bone IK reach annulus `[minReach, maxReach]` around [origin].
+     */
+    fun clampReach(
+        origin: Offset,
+        target: Offset,
+        maxReach: Float,
+        minReach: Float = 2f
+    ): Offset {
+        val dx = target.x - origin.x
+        val dy = target.y - origin.y
+        val dist = hypot(dx, dy).coerceAtLeast(0.001f)
+        val clamped = dist.coerceIn(minReach, maxReach)
+        if (abs(clamped - dist) < 0.01f) return target
+        val ratio = clamped / dist
+        return Offset(origin.x + dx * ratio, origin.y + dy * ratio)
+    }
+
+    /**
      * Exact 2-bone analytic Inverse Kinematics solver in Canvas coordinates (+X right, +Y down).
      * [bendDir] = +1f bends clockwise (down/right); -1f bends counter-clockwise (up/left).
      */
@@ -858,16 +886,18 @@ internal fun DrawScope.drawProfileTorso(
     hip: Offset,
     shoulder: Offset,
     accent: Color,
-    chestExpandPx: Float = 0f
+    chestExpandPx: Float = 0f,
+    facingRight: Boolean = true
 ) {
     val dx = shoulder.x - hip.x
     val dy = shoulder.y - hip.y
     val len = hypot(dx, dy).coerceAtLeast(1f)
     val ux = dx / len
     val uy = dy / len
-    // Forward normal (+X when upright)
-    val fx = -uy
-    val fy = ux
+    // Forward normal (+X when upright facing right; flipped when facing left/supine)
+    val fSign = if (facingRight) 1f else -1f
+    val fx = -uy * fSign
+    val fy = ux * fSign
 
     val backLow = Offset(hip.x - fx * 11.5f, hip.y - fy * 11.5f)
     val backMid = Offset(
@@ -973,8 +1003,8 @@ internal fun DrawScope.drawTrainingSneaker(
     )
 
     // Cushioned midsole
-    val leftX = minOf(heelX - 1f, toeX + 1f)
-    val rightX = maxOf(heelX - 1f, toeX + 1f)
+    val leftX = minOf(heelX, toeX) - 1f
+    val rightX = maxOf(heelX, toeX) + 1f
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = if (isFar) {
@@ -1011,11 +1041,15 @@ internal fun DrawScope.drawRotatedTrainingSneaker(
     ankle: Offset,
     footAngleDeg: Float,
     accent: Color,
-    isFar: Boolean = false
+    isFar: Boolean = false,
+    facingRight: Boolean = true
 ) {
     withTransform({
         translate(ankle.x, ankle.y)
         rotate(degrees = footAngleDeg, pivot = Offset.Zero)
+        if (!facingRight) {
+            scale(scaleX = -1f, scaleY = 1f, pivot = Offset.Zero)
+        }
     }) {
         val heelX = -7.5f
         val toeX = 18.0f
@@ -1281,6 +1315,75 @@ internal fun DrawScope.drawFrontHead(
                 colors = listOf(GymStudioPalette.HairHighlight, GymStudioPalette.HairDark),
                 startY = -40f,
                 endY = -25f
+            )
+        )
+    }
+}
+
+/**
+ * Draws a realistic athletic head & neck seen from behind (for rear-view exercises such as
+ * Reverse Pec Deck and Band Pull-Apart) with full posterior hair fade and nape contour.
+ */
+internal fun DrawScope.drawBackHead(
+    neckBase: Offset,
+    tiltDeg: Float = 0f
+) {
+    withTransform({
+        translate(neckBase.x, neckBase.y)
+        rotate(degrees = tiltDeg, pivot = Offset.Zero)
+    }) {
+        // Posterior neck & trapezius transition
+        val neckPath = Path().apply {
+            moveTo(-6.2f, 3.5f)
+            lineTo(-5.4f, -13f)
+            lineTo(5.4f, -13f)
+            lineTo(6.2f, 3.5f)
+            close()
+        }
+        drawPath(
+            path = neckPath,
+            brush = Brush.horizontalGradient(
+                colors = listOf(GymStudioPalette.SkinShadow, GymStudioPalette.SkinMid, GymStudioPalette.SkinShadow),
+                startX = -6.2f,
+                endX = 6.2f
+            )
+        )
+        // Ears peeking from rear view
+        drawOval(color = GymStudioPalette.SkinMid, topLeft = Offset(-12.2f, -26.5f), size = Size(3.4f, 6.0f))
+        drawOval(color = GymStudioPalette.SkinMid, topLeft = Offset(8.8f, -26.5f), size = Size(3.4f, 6.0f))
+
+        // Lower nape skin under hairline
+        val napePath = Path().apply {
+            moveTo(-9.6f, -22f)
+            cubicTo(-9.4f, -15.5f, -5.8f, -13.0f, 0f, -12.8f)
+            cubicTo(5.8f, -13.0f, 9.4f, -15.5f, 9.6f, -22f)
+            close()
+        }
+        drawPath(
+            path = napePath,
+            brush = Brush.verticalGradient(
+                colors = listOf(GymStudioPalette.SkinShadow, GymStudioPalette.SkinMid),
+                startY = -22f,
+                endY = -12.8f
+            )
+        )
+
+        // Full back-of-head athletic hair cap with tapered fade
+        val backHairPath = Path().apply {
+            moveTo(-10.6f, -24.0f)
+            cubicTo(-11.4f, -35.8f, -6.2f, -40.2f, 0f, -40.2f)
+            cubicTo(6.2f, -40.2f, 11.4f, -35.8f, 10.6f, -24.0f)
+            cubicTo(10.0f, -18.5f, 7.2f, -15.8f, 4.8f, -15.5f)
+            lineTo(-4.8f, -15.5f)
+            cubicTo(-7.2f, -15.8f, -10.0f, -18.5f, -10.6f, -24.0f)
+            close()
+        }
+        drawPath(
+            path = backHairPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(GymStudioPalette.HairHighlight, GymStudioPalette.HairDark, Color(0xFF0A0E17)),
+                startY = -40.2f,
+                endY = -15.5f
             )
         )
     }
@@ -1616,4 +1719,190 @@ internal fun DrawScope.drawPullUpBarFrame(
     drawSteelBeam(Offset(cx - 72f, floorY - 5f), Offset(cx - 72f, barY), thickness = 7.5f)
     drawSteelBeam(Offset(cx + 72f, floorY - 5f), Offset(cx + 72f, barY), thickness = 7.5f)
     drawChromeBar(Offset(cx - 74f, barY), Offset(cx + 74f, barY), thickness = 5.0f)
+}
+
+/**
+ * Draws a complete commercial functional-trainer cable column:
+ * selectorized weight stack + vertical chrome height-adjustment post + sliding pulley carriage +
+ * overhead boom/crown pulley, and routes the braided steel cable continuously from the moving
+ * weight stack through the pulleys to [cableTarget].
+ *
+ * Returns the exact carriage pulley center so callers can layer handles or extra routing cleanly.
+ */
+internal fun DrawScope.drawCableTower(
+    stackLeftX: Float,
+    topY: Float,
+    floorY: Float,
+    stackWidth: Float = 54f,
+    pulleyOnLeftSide: Boolean,
+    pulleyY: Float,
+    boomReachPx: Float = 0f,
+    totalPlates: Int = 9,
+    movingPlates: Int = 4,
+    liftPx: Float,
+    cableTarget: Offset,
+    accent: Color,
+    drawCableToTarget: Boolean = true
+): Offset {
+    val stackTop = drawCommercialWeightStack(
+        leftX = stackLeftX,
+        topY = topY,
+        bottomY = floorY,
+        width = stackWidth,
+        totalPlates = totalPlates,
+        movingPlates = movingPlates,
+        liftPx = liftPx,
+        accent = accent
+    )
+
+    val dir = if (pulleyOnLeftSide) -1f else 1f
+    val columnX = if (pulleyOnLeftSide) stackLeftX - 10f else stackLeftX + stackWidth + 10f
+    val crownY = topY + 6f
+    val stackCrown = Offset(stackTop.x, crownY)
+    val columnCrown = Offset(columnX, crownY)
+
+    // Structural top cross-beam & base tie connecting stack to cable post
+    drawSteelBeam(Offset(stackTop.x, crownY), columnCrown, thickness = 7.0f)
+    drawSteelBeam(Offset(stackLeftX + if (pulleyOnLeftSide) 4f else stackWidth - 4f, floorY - 6f), Offset(columnX, floorY - 6f), thickness = 7.0f)
+
+    // Vertical chrome adjustment rail & steel backing channel
+    drawSteelBeam(Offset(columnX - dir * 3f, crownY), Offset(columnX - dir * 3f, floorY - 5f), thickness = 5.5f)
+    drawChromeBar(Offset(columnX + dir * 2.5f, crownY + 4f), Offset(columnX + dir * 2.5f, floorY - 7f), thickness = 2.6f)
+    drawRubberMachineFoot(columnX, floorY, 16f)
+
+    // Optional overhead boom arm (e.g. Tricep Rope Pushdown / Lat Pulldown)
+    val pulleyCenter = if (boomReachPx > 0.5f) {
+        val boomEnd = Offset(columnX + dir * boomReachPx, crownY)
+        drawSteelBeam(columnCrown, boomEnd, thickness = 6.5f)
+        Offset(boomEnd.x, boomEnd.y + 7f)
+    } else {
+        // Sliding adjustable carriage block at pulleyY
+        val carriageTop = pulleyY - 8f
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(GymStudioPalette.SteelHighlight, GymStudioPalette.SteelDark),
+                startY = carriageTop,
+                endY = carriageTop + 16f
+            ),
+            topLeft = Offset(columnX - 7f, carriageTop),
+            size = Size(14f, 16f),
+            cornerRadius = CornerRadius(3.5f, 3.5f)
+        )
+        drawCircle(color = accent, radius = 2.2f, center = Offset(columnX - dir * 3f, pulleyY))
+        Offset(columnX + dir * 8f, pulleyY)
+    }
+
+    // Continuous braided cable from moving weight stack -> crown pulleys -> active pulley -> target
+    val cablePoints = buildList {
+        add(stackTop)
+        add(stackCrown)
+        add(columnCrown)
+        add(pulleyCenter)
+        if (drawCableToTarget) add(cableTarget)
+    }
+    drawBraidedCable(cablePoints)
+
+    // Pulley wheels rendered cleanly on top of cable bends
+    drawPulleyWheel(stackCrown, radius = 4.8f, accent = null)
+    drawPulleyWheel(columnCrown, radius = 4.8f, accent = null)
+    drawPulleyWheel(pulleyCenter, radius = 5.8f, accent = accent)
+
+    return pulleyCenter
+}
+
+/**
+ * Draws a braided black nylon V-rope attachment (with chrome carabiner & rubber end-knobs)
+ * connecting [cableAnchor] to [gripPoint] (and optional [farGripPoint] for 3D dual-tail spread).
+ */
+internal fun DrawScope.drawTricepRopeAttachment(
+    cableAnchor: Offset,
+    gripPoint: Offset,
+    farGripPoint: Offset? = null,
+    accent: Color
+) {
+    // Chrome swivel carabiner at top of rope
+    drawCircle(color = GymStudioPalette.ChromeMid, radius = 3.2f, center = cableAnchor)
+    drawCircle(color = Color(0xFF0B111C), radius = 1.4f, center = cableAnchor)
+
+    fun drawRopeTail(endPt: Offset, isFar: Boolean) {
+        val color = if (isFar) Color(0xFF1E293B) else Color(0xFF334155)
+        drawLine(
+            color = Color(0xFF06090F),
+            start = cableAnchor,
+            end = endPt,
+            strokeWidth = 5.2f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = cableAnchor,
+            end = endPt,
+            strokeWidth = 3.2f,
+            cap = StrokeCap.Round
+        )
+        // Molded rubber stopper bell at end of rope
+        val dx = endPt.x - cableAnchor.x
+        val dy = endPt.y - cableAnchor.y
+        val len = hypot(dx, dy).coerceAtLeast(1f)
+        val knobCenter = Offset(endPt.x + (dx / len) * 4.5f, endPt.y + (dy / len) * 4.5f)
+        drawCircle(color = Color(0xFF0F172A), radius = 4.6f, center = knobCenter)
+        drawCircle(color = accent.copy(alpha = if (isFar) 0.4f else 0.8f), radius = 2.0f, center = knobCenter)
+    }
+
+    if (farGripPoint != null) drawRopeTail(farGripPoint, isFar = true)
+    drawRopeTail(gripPoint, isFar = false)
+}
+
+/**
+ * Draws a padded neoprene cable ankle cuff with metal D-ring around [ankle].
+ */
+internal fun DrawScope.drawAnkleCuff(
+    ankle: Offset,
+    dRingOffset: Offset,
+    accent: Color
+) {
+    drawCircle(
+        color = Color(0xFF0F172A),
+        radius = 7.0f,
+        center = ankle
+    )
+    drawCircle(
+        color = accent.copy(alpha = 0.8f),
+        radius = 7.0f,
+        center = ankle,
+        style = Stroke(width = 1.6f)
+    )
+    // Metal D-ring attaching to cable carabiner
+    drawCircle(
+        color = GymStudioPalette.ChromeBright,
+        radius = 3.2f,
+        center = dRingOffset,
+        style = Stroke(width = 1.4f)
+    )
+}
+
+/**
+ * Draws a sculpted shoulder/deltoid cap seamlessly bridging torso and upper arm.
+ */
+internal fun DrawScope.drawDeltoidCap(
+    shoulder: Offset,
+    radius: Float = 9.5f,
+    isFar: Boolean = false,
+    isClothed: Boolean = true
+) {
+    val colors = when {
+        isClothed && isFar -> listOf(GymStudioPalette.ApparelMid, GymStudioPalette.ApparelDark)
+        isClothed -> listOf(GymStudioPalette.ApparelLight, GymStudioPalette.ApparelMid, GymStudioPalette.ApparelDark)
+        isFar -> listOf(GymStudioPalette.SkinFarLight, GymStudioPalette.SkinFarDark)
+        else -> listOf(GymStudioPalette.SkinLight, GymStudioPalette.SkinMid, GymStudioPalette.SkinShadow)
+    }
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = colors,
+            center = Offset(shoulder.x - 2f, shoulder.y - 2f),
+            radius = radius * 1.25f
+        ),
+        radius = radius,
+        center = shoulder
+    )
 }

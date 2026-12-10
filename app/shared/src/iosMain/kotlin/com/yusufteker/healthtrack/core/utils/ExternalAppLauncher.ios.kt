@@ -57,6 +57,19 @@ class IosExternalAppLauncher : ExternalAppLauncher {
         platform.UIKit.UIPasteboard.generalPasteboard.string = formattedBody
         return false
     }
+
+    override fun sendEmail(to: String, subject: String, body: String): Boolean {
+        val encodedSubject = subject.encodeURLParameter().replace("+", "%20")
+        val encodedBody = body.encodeURLParameter().replace("+", "%20")
+        val urlStr = "mailto:$to?subject=$encodedSubject&body=$encodedBody"
+        val url = NSURL.URLWithString(urlStr)
+        if (url != null && UIApplication.sharedApplication.canOpenURL(url)) {
+            UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>(), null)
+            return true
+        }
+        platform.UIKit.UIPasteboard.generalPasteboard.string = to
+        return false
+    }
 }
 
 @Composable

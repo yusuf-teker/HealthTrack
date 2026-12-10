@@ -16,6 +16,7 @@ import com.yusufteker.healthtrack.core.model.RestModeConfig
 import com.yusufteker.healthtrack.core.model.RestModeReason
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
+import com.yusufteker.healthtrack.feature.profile.presentation.components.FeedbackBottomSheetContent
 import com.yusufteker.healthtrack.feature.profile.presentation.components.MealPreferencesBottomSheetContent
 import com.yusufteker.healthtrack.feature.profile.presentation.components.RestModeBottomSheetContent
 import com.yusufteker.healthtrack.theme.AppThemeColor
@@ -327,6 +328,42 @@ fun LayoutCustomizationSheetLightPreview() {
                 onMoveWeightSection = { _, _ -> },
                 onToggleWeightSectionVisibility = {},
                 onResetDefaults = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun FeedbackBottomSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true, themeAccent = AppThemeColor.TEAL) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeedbackBottomSheetContent(
+                appVersion = "1.4.2",
+                platformName = "Android 35",
+                username = "yusufteker",
+                isGuest = false,
+                onSendEmail = { _, _ -> },
+                onCopyEmail = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun FeedbackBottomSheetLightPreview() {
+    HealthTrackTheme(darkTheme = false, themeAccent = AppThemeColor.TEAL) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeedbackBottomSheetContent(
+                appVersion = "1.4.2",
+                platformName = "iOS 18.2",
+                username = "",
+                isGuest = true,
+                onSendEmail = { _, _ -> },
+                onCopyEmail = {},
+                onDismiss = {}
             )
         }
     }

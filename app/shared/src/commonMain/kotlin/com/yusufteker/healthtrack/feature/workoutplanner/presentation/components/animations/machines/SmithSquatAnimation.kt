@@ -8,6 +8,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.lerp
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.solveTwoBoneIk
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawChromeBar
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawMuscleActivationGlow
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawProfileHead
@@ -18,12 +19,16 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawStudioFloorAndSpotlight
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawTrainingSneaker
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawWeightPlateDisc
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Commercial Guided Smith Machine Squat (`smith_squat`).
  * Side-profile view facing right (`INHALE_TO_PEAK_EXHALE_RETURN`):
  *  - `p = 0`: Standing tall under guided bar with feet slightly forward
- *  - `p = 1`: Deep controlled parallel squat with bar sliding strictly vertically along chrome guide rod
+ *  - `p = 1`: Deep controlled parallel squat with rigid torso & bar sliding vertically along chrome guide rod
  */
 object SmithSquatAnimation : ExerciseAnimationRenderer {
 
@@ -51,13 +56,18 @@ object SmithSquatAnimation : ExerciseAnimationRenderer {
         // Safety catch stop collar near bottom
         drawSteelBeam(Offset(railX - 8f, 162f), Offset(railX + 8f, 162f), thickness = 5.5f)
 
-        // 2. Athlete Kinematics (Standing -> Deep Parallel Squat)
+        // 2. Athlete Kinematics (Rigid Torso & Legs: Standing -> Deep Parallel Squat)
         val barPos = Offset(railX, lerp(78f, 128f, p))
-        val shoulder = Offset(railX + 2f, barPos.y + 4f)
-        val hip = Offset(lerp(174f, 146f, p), lerp(134f, 176f, p))
+        val shoulder = Offset(railX + 3f, barPos.y + 4f)
+        val torsoLen = 54f
+        val leanRad = lerp(6f, 32f, p) * PI.toFloat() / 180f
+        val hip = Offset(
+            x = shoulder.x - sin(leanRad) * torsoLen,
+            y = shoulder.y + cos(leanRad) * torsoLen
+        )
         val neckBase = Offset(shoulder.x + 2f, shoulder.y - 10f)
 
-        val nearAnkle = Offset(194f, floorY - 9f)
+        val nearAnkle = Offset(196f, floorY - 9f)
         val farAnkle = nearAnkle + Offset(5f, -1f)
         val farHip = hip + Offset(5f, -2f)
 
@@ -66,10 +76,10 @@ object SmithSquatAnimation : ExerciseAnimationRenderer {
         val farKnee = solveTwoBoneIk(farHip, farAnkle, thighLen, shinLen, bendDir = -1f)
         val nearKnee = solveTwoBoneIk(hip, nearAnkle, thighLen, shinLen, bendDir = -1f)
 
-        // Far arm gripping bar on upper traps
+        // Far arm gripping bar behind upper traps (elbows pointing cleanly DOWN-BACK via bendDir = -1f)
         val farShoulder = shoulder + Offset(5f, -2f)
-        val farHand = barPos + Offset(4f, -2f)
-        val farElbow = solveTwoBoneIk(farShoulder, farHand, 24f, 24f, bendDir = 1f)
+        val farHand = barPos + Offset(3f, -2f)
+        val farElbow = solveTwoBoneIk(farShoulder, farHand, 24f, 24f, bendDir = -1f)
         drawSculptedLimb(
             farShoulder, farElbow, r1 = 7.2f, r2 = 5.2f,
             lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
@@ -102,9 +112,10 @@ object SmithSquatAnimation : ExerciseAnimationRenderer {
             lightColor = GymStudioPalette.ShortsLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ShortsDark
         )
         // Quads & Glutes Bio-Telemetry Glow
+        val thighAngleDeg = atan2(nearKnee.y - hip.y, nearKnee.x - hip.x) * 180f / PI.toFloat()
         drawMuscleActivationGlow(
             center = Offset(lerp(hip.x, nearKnee.x, 0.55f), lerp(hip.y, nearKnee.y, 0.55f) - 4f),
-            rx = 16.5f, ry = 6.5f, angleDeg = lerp(65f, 12f, p), intensity = 0.25f + p * 0.72f, accent = accent
+            rx = 16.5f, ry = 6.5f, angleDeg = thighAngleDeg, intensity = 0.25f + p * 0.72f, accent = accent
         )
         drawMuscleActivationGlow(
             center = Offset(hip.x - 4f, hip.y - 2f),
@@ -119,25 +130,26 @@ object SmithSquatAnimation : ExerciseAnimationRenderer {
         drawTrainingSneaker(nearAnkle, floorY, facingRight = true, accent = accent, isFar = false)
 
         // Head & Torso
-        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(2f, 10f, p))
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(2f, 14f, p))
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.3f)
 
-        // 3. Guided Olympic Bar, Linear Bearing Carriage & Bumper Weight Plate
-        drawSteelBeam(barPos + Offset(-6f, -9f), barPos + Offset(6f, 9f), thickness = 6.0f)
-        drawWeightPlateDisc(center = barPos, radius = 20f, accent = accent)
+        // 3. Guided Olympic Bar, Vertical Linear Bearing Sleeve & Bumper Weight Plate (behind near hand for clear grip)
+        drawSteelBeam(barPos + Offset(0f, -11f), barPos + Offset(0f, 11f), thickness = 7.5f)
+        drawWeightPlateDisc(center = barPos, radius = 19f, accent = accent)
 
-        // Near arm gripping bar on shoulders
-        val nearHand = barPos + Offset(-3f, -2f)
-        val nearElbow = solveTwoBoneIk(shoulder, nearHand, 24f, 24f, bendDir = 1f)
+        // Near arm gripping bar shaft cleanly with elbow pointing DOWN-BACK
+        val nearHand = barPos + Offset(-3f, -1f)
+        val nearElbow = solveTwoBoneIk(shoulder, nearHand, 24f, 24f, bendDir = -1f)
         drawSculptedLimb(
             shoulder, nearElbow, r1 = 8.6f, r2 = 6.2f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
         )
-        val sleeveEnd = Offset(lerp(shoulder.x, nearElbow.x, 0.42f), lerp(shoulder.y, nearElbow.y, 0.42f))
+        val sleeveEnd = Offset(lerp(shoulder.x, nearElbow.x, 0.44f), lerp(shoulder.y, nearElbow.y, 0.44f))
         drawSculptedLimb(
             shoulder, sleeveEnd, r1 = 9.6f, r2 = 8.2f,
             lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
         )
+        drawDeltoidCap(shoulder, radius = 8.5f, isClothed = true)
         drawSculptedLimb(
             nearElbow, nearHand, r1 = 6.0f, r2 = 4.4f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow

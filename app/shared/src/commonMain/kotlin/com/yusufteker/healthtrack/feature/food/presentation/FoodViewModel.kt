@@ -7,6 +7,7 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.AiQuotaExceededException
 import com.yusufteker.healthtrack.core.network.HealthApiClient
@@ -544,7 +545,7 @@ class FoodViewModel(
                 val formattedTitle = if (intent.title.isBlank()) {
                     trEn("Market Alışveriş Listesi", "Grocery Shopping List")
                 } else {
-                    trEn("Market: ${intent.title}", "Grocery: ${intent.title}")
+                    trEnFmt("Market: {0}", "Grocery: {0}", intent.title)
                 }
                 _state.update {
                     it.copy(
@@ -688,10 +689,7 @@ class FoodViewModel(
                 _state.update {
                     it.copy(
                         isGeneratingDailyMealPlan = false,
-                        errorMessage = trEn(
-                            "Günün öğün önerisi oluşturulurken bir hata oluştu: ${e.message}",
-                            "Error generating daily meal plan: ${e.message}"
-                        )
+                        errorMessage = trEnFmt("Günün öğün önerisi oluşturulurken bir hata oluştu: {0}", "Error generating daily meal plan: {0}", e.message)
                     )
                 }
             }
@@ -705,16 +703,13 @@ class FoodViewModel(
         val slotLabel = slot.slot.localizedLabel(LocalizationManager.currentLanguage)
         addMultipleItems(
             taggedItems,
-            trEn("$slotLabel eklendi: ${slot.title}", "$slotLabel added: ${slot.title}")
+            trEnFmt("{0} eklendi: {1}", "{0} added: {1}", slotLabel, slot.title)
         )
         _state.update { it.copy(addedMealSlotTypes = it.addedMealSlotTypes + slot.slot) }
         viewModelScope.launch {
             _effects.send(
                 FoodEffect.ShowToast(
-                    trEn(
-                        "$slotLabel başarıyla günlüğe eklendi!",
-                        "$slotLabel added to your log!"
-                    )
+                    trEnFmt("{0} başarıyla günlüğe eklendi!", "{0} added to your log!", slotLabel)
                 )
             )
         }
@@ -891,22 +886,10 @@ class FoodViewModel(
             }
             _state.update { it.copy(isAddCustomFoodDialogOpen = false) }
             val label = when {
-                intent.addToTodayMeal && newItem.isMix -> trEn(
-                    "${newItem.name} envantere ve öğünlerine eklendi.",
-                    "${newItem.name} saved to inventory and added to meals."
-                )
-                intent.addToTodayMeal -> trEn(
-                    "${newItem.name} envantere ve öğünlerine eklendi.",
-                    "${newItem.name} saved to inventory and added to meals."
-                )
-                newItem.isMix -> trEn(
-                    "${newItem.name} karışımı envanterinize eklendi.",
-                    "${newItem.name} mix added to your inventory."
-                )
-                else -> trEn(
-                    "${newItem.name} envanterinize eklendi.",
-                    "${newItem.name} added to your inventory."
-                )
+                intent.addToTodayMeal && newItem.isMix -> trEnFmt("{0} envantere ve öğünlerine eklendi.", "{0} saved to inventory and added to meals.", newItem.name)
+                intent.addToTodayMeal -> trEnFmt("{0} envantere ve öğünlerine eklendi.", "{0} saved to inventory and added to meals.", newItem.name)
+                newItem.isMix -> trEnFmt("{0} karışımı envanterinize eklendi.", "{0} mix added to your inventory.", newItem.name)
+                else -> trEnFmt("{0} envanterinize eklendi.", "{0} added to your inventory.", newItem.name)
             }
             _effects.send(FoodEffect.ShowToast(label))
         }
@@ -1304,10 +1287,7 @@ class FoodViewModel(
                     it.copy(
                         isAiReviewSheetOpen = false,
                         pendingAiResult = null,
-                        errorMessage = trEn(
-                            "Besin kaydedilirken bir sorun oluştu: ${e.message}",
-                            "Error saving food: ${e.message}"
-                        )
+                        errorMessage = trEnFmt("Besin kaydedilirken bir sorun oluştu: {0}", "Error saving food: {0}", e.message)
                     )
                 }
             }
@@ -1391,10 +1371,7 @@ class FoodViewModel(
         val currentItems = mergeDuplicateFoodItems(listOf(cloned) + _state.value.items)
         updateItemsInDb(currentItems)
         checkCalorieLimitExceeded(previousCalories = previousCalories, newCalories = currentItems.sumOf { it.calories })
-        val msg = trEn(
-            "✓ ${item.name} (${item.calories} kcal) • AI kotasız eklendi",
-            "✓ ${item.name} (${item.calories} kcal) • Added without AI quota"
-        )
+        val msg = trEnFmt("✓ {0} ({1} kcal) • AI kotasız eklendi", "✓ {0} ({1} kcal) • Added without AI quota", item.name, item.calories)
         _state.update { it.copy(infoMessage = msg) }
         viewModelScope.launch {
             _effects.send(FoodEffect.ShowToast(msg))
@@ -1413,10 +1390,7 @@ class FoodViewModel(
             )
         }
         val totalKcal = clonedItems.sumOf { it.calories }
-        val msg = trEn(
-            "✓ Dünkü ${clonedItems.size} öğün ($totalKcal kcal) AI kotasız eklendi",
-            "✓ Repeated ${clonedItems.size} meals from yesterday ($totalKcal kcal, 0 AI quota)"
-        )
+        val msg = trEnFmt("✓ Dünkü {0} öğün ({1} kcal) AI kotasız eklendi", "✓ Repeated {0} meals from yesterday ({1} kcal, 0 AI quota)", clonedItems.size, totalKcal)
         addMultipleItems(clonedItems, msg)
         viewModelScope.launch {
             _effects.send(FoodEffect.ShowToast(msg))
@@ -1632,10 +1606,7 @@ class FoodViewModel(
         val restoredItem = deleted.item.copy(
             id = deleted.item.id.ifBlank { Uuid.random().toString() }
         )
-        val msg = trEn(
-            "✓ ${restoredItem.name} geri alındı",
-            "✓ Restored ${restoredItem.name}"
-        )
+        val msg = trEnFmt("✓ {0} geri alındı", "✓ Restored {0}", restoredItem.name)
 
         if (_state.value.selectedDate == deleted.date) {
             val restoredList = mergeDuplicateFoodItems(listOf(restoredItem) + _state.value.items)
@@ -1709,10 +1680,7 @@ class FoodViewModel(
                     totalCalories = merged.sumOf { it.calories },
                     nutrientBars = calculateBars(merged, current.nutritionGoal, current.effectiveProteinTarget),
                     routineSuggestion = routine,
-                    infoMessage = trEn(
-                        "✓ ${updatedItem.name} güncellendi (${updatedItem.calories} kcal)",
-                        "✓ Updated ${updatedItem.name} (${updatedItem.calories} kcal)"
-                    )
+                    infoMessage = trEnFmt("✓ {0} güncellendi ({1} kcal)", "✓ Updated {0} ({1} kcal)", updatedItem.name, updatedItem.calories)
                 )
             )
         }
@@ -1751,10 +1719,7 @@ class FoodViewModel(
             )
         }
         val slotLabel = routine.slot.localizedLabel(LocalizationManager.currentLanguage)
-        val msg = trEn(
-            "✓ $slotLabel rutini (${routine.totalCalories} kcal) eklendi",
-            "✓ Added $slotLabel routine (${routine.totalCalories} kcal)"
-        )
+        val msg = trEnFmt("✓ {0} rutini ({1} kcal) eklendi", "✓ Added {0} routine ({1} kcal)", slotLabel, routine.totalCalories)
         _state.update { it.copy(routineSuggestion = null) }
         addMultipleItems(itemsToAdd, msg)
     }
@@ -1781,10 +1746,7 @@ class FoodViewModel(
         }
         val slotLabel = slot.localizedLabel(LocalizationManager.currentLanguage)
         val totalKcal = cloned.sumOf { it.calories }
-        val msg = trEn(
-            "✓ Dünkü $slotLabel ($totalKcal kcal) eklendi",
-            "✓ Repeated yesterday's $slotLabel ($totalKcal kcal)"
-        )
+        val msg = trEnFmt("✓ Dünkü {0} ({1} kcal) eklendi", "✓ Repeated yesterday's {0} ({1} kcal)", slotLabel, totalKcal)
         addMultipleItems(cloned, msg)
     }
 
@@ -1891,18 +1853,12 @@ class FoodViewModel(
                     effectiveProteinTarget = dayWeightInfo.targetProtein,
                     nutrientBars = calculateBars(current.items, updated, dayWeightInfo.targetProtein),
                     isEditGoalsDialogOpen = false,
-                    infoMessage = trEn(
-                        "Besin hedefleri ve $goalLabel hedefiniz güncellendi.",
-                        "Nutrition targets and your $goalLabel goal have been updated."
-                    )
+                    infoMessage = trEnFmt("Besin hedefleri ve {0} hedefiniz güncellendi.", "Nutrition targets and your {0} goal have been updated.", goalLabel)
                 )
             }
             _effects.send(
                 FoodEffect.ShowToast(
-                    trEn(
-                        "$goalLabel hedefine göre besin hedefleri güncellendi.",
-                        "Nutrition targets updated for $goalLabel goal."
-                    )
+                    trEnFmt("{0} hedefine göre besin hedefleri güncellendi.", "Nutrition targets updated for {0} goal.", goalLabel)
                 )
             )
             launch { syncEngine.sync() }
@@ -2011,10 +1967,7 @@ class FoodViewModel(
             if (deltaMl > 0 && date != getTodayIso()) {
                 _effects.send(
                     FoodEffect.ShowToast(
-                        trEn(
-                            "+${deltaMl}ml su eklendi (${updated.amountMl}/${target}ml)",
-                            "+${deltaMl}ml water added (${updated.amountMl}/${target}ml)"
-                        )
+                        trEnFmt("+{0}ml su eklendi ({1}/{2}ml)", "+{0}ml water added ({1}/{2}ml)", deltaMl, updated.amountMl, target)
                     )
                 )
             }
@@ -2183,10 +2136,7 @@ class FoodViewModel(
         viewModelScope.launch {
             _effects.send(
                 FoodEffect.ShowToast(
-                    trEn(
-                        "\"${meal.title}\" günlüğe eklendi.",
-                        "\"${meal.title}\" added to your log."
-                    )
+                    trEnFmt("\"{0}\" günlüğe eklendi.", "\"{0}\" added to your log.", meal.title)
                 )
             )
         }
@@ -2311,10 +2261,7 @@ class FoodViewModel(
                     st.copy(
                         isGeneratingAiCustomRecipe = false,
                         latestAiRecipe = customSuggestion,
-                        infoMessage = trEn(
-                            "✨ \"$recipeTitle\" tarifi başarıyla hazırlandı!",
-                            "✨ \"$recipeTitle\" recipe is ready!"
-                        )
+                        infoMessage = trEnFmt("✨ \"{0}\" tarifi başarıyla hazırlandı!", "✨ \"{0}\" recipe is ready!", recipeTitle)
                     )
                 }
                 refreshAiQuota()
@@ -2322,10 +2269,7 @@ class FoodViewModel(
                 val displayMsg = if (err is AiQuotaExceededException) {
                     err.message
                 } else {
-                    trEn(
-                        "AI önerisi oluşturulamadı: ${err.message}",
-                        "Could not generate AI suggestion: ${err.message}"
-                    )
+                    trEnFmt("AI önerisi oluşturulamadı: {0}", "Could not generate AI suggestion: {0}", err.message)
                 }
                 _state.update {
                     it.copy(
@@ -2361,10 +2305,7 @@ class FoodViewModel(
 
         val cleanCustomName = customName?.trim()?.takeIf { it.isNotBlank() }
         val promptInput = if (cleanCustomName != null) {
-            trEn(
-                "$textOrPrompt (Ürün adı: $cleanCustomName)",
-                "$textOrPrompt (Product name: $cleanCustomName)"
-            )
+            trEnFmt("{0} (Ürün adı: {1})", "{0} (Product name: {1})", textOrPrompt, cleanCustomName)
         } else {
             textOrPrompt
         }
@@ -2604,18 +2545,12 @@ class FoodViewModel(
                     it.copy(
                         isAiReviewSheetOpen = false,
                         pendingAiResult = null,
-                        infoMessage = trEn(
-                            "${items.size} ürün envanterinize kaydedildi! 🏷️",
-                            "${items.size} items saved to your inventory! 🏷️"
-                        )
+                        infoMessage = trEnFmt("{0} ürün envanterinize kaydedildi! 🏷️", "{0} items saved to your inventory! 🏷️", items.size)
                     )
                 }
                 _effects.send(
                     FoodEffect.ShowToast(
-                        trEn(
-                            "${items.size} ürün envanterinize başarıyla eklendi!",
-                            "${items.size} items successfully added to your inventory!"
-                        )
+                        trEnFmt("{0} ürün envanterinize başarıyla eklendi!", "{0} items successfully added to your inventory!", items.size)
                     )
                 )
             } catch (e: Exception) {
@@ -2623,10 +2558,7 @@ class FoodViewModel(
                     it.copy(
                         isAiReviewSheetOpen = false,
                         pendingAiResult = null,
-                        errorMessage = trEn(
-                            "Ürünler envantere kaydedilirken hata oluştu: ${e.message}",
-                            "Error saving items to inventory: ${e.message}"
-                        )
+                        errorMessage = trEnFmt("Ürünler envantere kaydedilirken hata oluştu: {0}", "Error saving items to inventory: {0}", e.message)
                     )
                 }
             }
@@ -2659,19 +2591,13 @@ class FoodViewModel(
                 database.upsertCustomFood(customItem)
                 _effects.send(
                     FoodEffect.ShowToast(
-                        trEn(
-                            "${item.name} envanterinize eklendi! 🏷️",
-                            "${item.name} added to your inventory! 🏷️"
-                        )
+                        trEnFmt("{0} envanterinize eklendi! 🏷️", "{0} added to your inventory! 🏷️", item.name)
                     )
                 )
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
-                        errorMessage = trEn(
-                            "Ürün eklenirken hata: ${e.message}",
-                            "Error adding item: ${e.message}"
-                        )
+                        errorMessage = trEnFmt("Ürün eklenirken hata: {0}", "Error adding item: {0}", e.message)
                     )
                 }
             }
@@ -2711,10 +2637,7 @@ class FoodViewModel(
             if (success) {
                 _effects.send(
                     FoodEffect.ShowToast(
-                        trEn(
-                            "${itemsToSend.size} malzeme Planora görev listesine aktarıldı.",
-                            "${itemsToSend.size} ingredients sent to Planora to-do list."
-                        )
+                        trEnFmt("{0} malzeme Planora görev listesine aktarıldı.", "{0} ingredients sent to Planora to-do list.", itemsToSend.size)
                     )
                 )
             } else {

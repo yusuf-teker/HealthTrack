@@ -64,6 +64,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -513,7 +514,7 @@ fun ExerciseBreathingCoachBar(
     val percent = (repState.breathFill * 100f).roundToInt().coerceIn(0, 100)
     val tenths = (repState.activePhaseDurationMs / 100f).roundToInt()
     val secNumber = if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
-    val durationText = str("$secNumber sn", "${secNumber}s")
+    val durationText = strFmt("{0} sn", "{0}s", secNumber)
 
     Surface(
         modifier = modifier.fillMaxWidth(),

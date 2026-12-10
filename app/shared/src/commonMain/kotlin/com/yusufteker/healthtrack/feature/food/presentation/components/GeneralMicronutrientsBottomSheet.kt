@@ -29,6 +29,7 @@ import com.yusufteker.healthtrack.core.model.NutrientProgress
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -161,7 +162,7 @@ fun GeneralMicronutrientsBottomSheet(
                 )
                 QuickStatCard(
                     title = str("Ort. Karşılama", "Avg. Fulfilled"),
-                    value = str("%$averagePercentage", "$averagePercentage%"),
+                    value = strFmt("%{0}", "{0}%", averagePercentage),
                     unit = str("Denge", "Balance"),
                     icon = Icons.Default.Bolt,
                     color = HealthColors.Tertiary,
@@ -309,7 +310,7 @@ private fun DetailedCapsulePill(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = str("%${item.percentage.toInt()}", "${item.percentage.toInt()}%"),
+                text = strFmt("%{0}", "{0}%", item.percentage.toInt()),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -451,9 +452,9 @@ private fun NutrientDetailRowCard(
                 ) {
                     Text(
                         text = if (isMet) {
-                            str("Tamamlandı (%${item.percentage.toInt()})", "Completed (${item.percentage.toInt()}%)")
+                            strFmt("Tamamlandı (%{0})", "Completed ({0}%)", item.percentage.toInt())
                         } else {
-                            str("%${item.percentage.toInt()}", "${item.percentage.toInt()}%")
+                            strFmt("%{0}", "{0}%", item.percentage.toInt())
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,

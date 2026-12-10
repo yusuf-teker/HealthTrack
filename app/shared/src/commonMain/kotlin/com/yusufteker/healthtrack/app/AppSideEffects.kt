@@ -16,6 +16,7 @@ import com.yusufteker.healthtrack.HealthTab
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.CheckAppVersionUseCase
 import com.yusufteker.healthtrack.core.model.FriendActivityType
 import com.yusufteker.healthtrack.core.model.HealthReminderType
@@ -421,11 +422,7 @@ fun AppSideEffects(
         } else {
             val detail = event.reason?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
             onShowToast(
-                trEn(
-                    "Huawei Sağlık bağlantısı tamamlanamadı$detail.",
-                    "Could not connect Huawei Health$detail.",
-                    currentLanguage
-                )
+                trEnFmt("Huawei Sağlık bağlantısı tamamlanamadı{0}.", "Could not connect Huawei Health{0}.", detail, lang = currentLanguage)
             )
         }
     }

@@ -48,6 +48,7 @@ import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlin.math.roundToInt
@@ -142,7 +143,7 @@ fun FavoriteRecipesView(
                         .bounceClick()
                 ) {
                     Text(
-                        text = str("Tümü (${favoriteRecipes.size})", "All (${favoriteRecipes.size})"),
+                        text = strFmt("Tümü ({0})", "All ({0})", favoriteRecipes.size),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,

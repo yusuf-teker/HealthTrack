@@ -32,6 +32,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlin.math.abs
@@ -265,9 +266,9 @@ fun WeightLineChart(
                         )
                         Text(
                             text = if (selectedIndex != null) {
-                                str("Seçilen: ${formatDisplayDateTr(activeEntry.date, lang)}", "Selected: ${formatDisplayDateTr(activeEntry.date, lang)}")
+                                strFmt("Seçilen: {0}", "Selected: {0}", formatDisplayDateTr(activeEntry.date, lang))
                             } else {
-                                str("Son: ${formatDisplayDateTr(activeEntry.date, lang)}", "Latest: ${formatDisplayDateTr(activeEntry.date, lang)}")
+                                strFmt("Son: {0}", "Latest: {0}", formatDisplayDateTr(activeEntry.date, lang))
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface
@@ -524,7 +525,7 @@ fun WeightLineChart(
                                     .background(targetLineColor)
                             )
                             Text(
-                                text = str("Hedef ($targetWeightKg kg)", "Goal ($targetWeightKg kg)"),
+                                text = strFmt("Hedef ({0} kg)", "Goal ({0} kg)", targetWeightKg),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = targetLineColor,
                                 fontWeight = FontWeight.Bold

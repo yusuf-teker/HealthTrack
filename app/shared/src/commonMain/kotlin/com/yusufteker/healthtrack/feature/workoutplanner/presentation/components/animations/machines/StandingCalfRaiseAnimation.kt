@@ -12,6 +12,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.solveTwoBoneIk
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawErgonomicHandle
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawLeatherPad
@@ -25,15 +26,19 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawSculptedLimb
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawSteelBeam
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawStudioFloorAndSpotlight
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Commercial Standing Calf Raise Machine (`standing_calf_raise`).
  * Side-profile view facing right:
  *  - Rear 9-plate selectorized weight stack rising `p * 28f`
- *  - Elevated calf block platform (`y = 218`) with balls of feet anchored on the front edge
- *  - Hinged shoulder yoke lever arm with thick leather shoulder pads + front grip handles
- *  - `p = 0`: deep heel drop stretch below platform; `p = 1`: high tip-toe plantarflexion
- *    with dynamic gastrocnemius calf bulge and glow
+ *  - Elevated calf block platform (`y = 216`) with balls of feet anchored cleanly on the block edge
+ *    while heels hang free off the rear edge
+ *  - Rigid hinged shoulder yoke lever arm with thick leather shoulder pads + bilateral grip handles
+ *  - `p = 0`: deep heel drop dorsiflexion stretch (-28°); `p = 1`: high tip-toe plantarflexion (+44°)
  */
 object StandingCalfRaiseAnimation : ExerciseAnimationRenderer {
 
@@ -59,51 +64,87 @@ object StandingCalfRaiseAnimation : ExerciseAnimationRenderer {
             accent = accent
         )
 
-        // 2. Machine Base & Elevated Calf Block Platform
-        val yokePivot = Offset(116f, 72f)
-        drawRubberMachineFoot(124f, floorY, 18f)
-        drawRubberMachineFoot(220f, floorY, 20f)
-        drawSteelBeam(Offset(98f, floorY - 5f), Offset(228f, floorY - 5f), thickness = 7.5f)
-        drawSteelBeam(Offset(116f, floorY - 5f), yokePivot, thickness = 8.0f)
+        // 2. Machine Base, Upright Tower & Elevated Calf Block Platform
+        val yokePivot = Offset(116f, 70f)
+        val pTopTower = Offset(76f, 42f)
+        val pRearMid = Offset(116f, 42f)
 
-        // Raised non-slip calf block platform
+        drawRubberMachineFoot(124f, floorY, 18f)
+        drawRubberMachineFoot(222f, floorY, 20f)
+        drawSteelBeam(Offset(98f, floorY - 5f), Offset(228f, floorY - 5f), thickness = 7.5f)
+        // Main upright extending up to pRearMid pulley mount
+        drawSteelBeam(Offset(116f, floorY - 5f), pRearMid, thickness = 8.0f)
+        drawSteelBeam(pTopTower, pRearMid, thickness = 5.5f)
+
+        // Raised non-slip calf block platform (positioned under forefoot/toes so heels drop freely behind x=196)
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colors = listOf(Color(0xFF475569), Color(0xFF1E293B), Color(0xFF0F172A)),
                 startY = 216f,
                 endY = floorY - 4f
             ),
-            topLeft = Offset(180f, 216f),
-            size = Size(38f, 17f),
+            topLeft = Offset(196f, 216f),
+            size = Size(32f, 17f),
             cornerRadius = CornerRadius(3.5f, 3.5f)
         )
         drawLine(
             color = accent.copy(alpha = 0.55f),
-            start = Offset(182f, 216.8f),
-            end = Offset(216f, 216.8f),
+            start = Offset(198f, 216.8f),
+            end = Offset(226f, 216.8f),
             strokeWidth = 1.4f
         )
 
-        // Cable routing
-        val pTopTower = Offset(76f, 42f)
-        val pRearMid = Offset(112f, 42f)
-        drawBraidedCable(listOf(stackAnchor, pTopTower, pRearMid, yokePivot + Offset(4f, -6f)))
+        // Cable routing: lifts weight stack as yoke rotates upward (counter-clockwise)
+        drawBraidedCable(listOf(stackAnchor, pTopTower, pRearMid, yokePivot + Offset(0f, -8f)))
         drawPulleyWheel(pTopTower, radius = 6.0f)
         drawPulleyWheel(pRearMid, radius = 5.2f)
 
-        // 3. Athlete Kinematics (Deep Heel Stretch -> High Tip-Toe Rise)
-        val bodyLift = lerp(0f, -20f, p)
-        val toePivot = Offset(198f, 214f)
-        val nearAnkle = Offset(lerp(182f, 190f, p), lerp(218f, 194f, p))
+        // 3. Exact Metatarsal-Pivot Kinematics (Deep Heel Stretch -> High Tip-Toe Rise)
+        // Ball of foot in drawRotatedTrainingSneaker is at local (14f, 8.8f).
+        // Rotate by footAngleDeg: -26° = heel drops below block; +44° = high tip-toe rise.
+        val ballAnchor = Offset(205f, 215.5f)
+        val footAngleDeg = lerp(-26f, 44f, p)
+        val footRad = footAngleDeg * PI.toFloat() / 180f
+        val bx = 14f
+        val by = 8.8f
+        val nearAnkle = Offset(
+            x = ballAnchor.x - (bx * cos(footRad) - by * sin(footRad)),
+            y = ballAnchor.y - (bx * sin(footRad) + by * cos(footRad))
+        )
         val farAnkle = nearAnkle + Offset(4f, -2f)
-        val footAngleDeg = lerp(16f, -38f, p)
 
-        val nearKnee = Offset(185f, 166f + bodyLift)
+        // Rigid skeletal chain rising directly with ankle height
+        val nearKnee = Offset(nearAnkle.x - 1f, nearAnkle.y - 48f)
         val farKnee = nearKnee + Offset(5f, -2f)
-        val hip = Offset(180f, 124f + bodyLift)
+        val hip = Offset(nearKnee.x - 4f, nearKnee.y - 46f)
         val farHip = hip + Offset(4f, -2f)
-        val shoulder = Offset(176f, 76f + bodyLift)
-        val neckBase = Offset(177f, 66f + bodyLift)
+        val shoulder = Offset(hip.x - 3f, hip.y - 48f)
+        val neckBase = Offset(shoulder.x + 1f, shoulder.y - 10f)
+
+        // Rigid Yoke Lever Geometry pivoting cleanly around yokePivot
+        val yokePadCenter = Offset(shoulder.x - 1f, shoulder.y - 6f)
+        val yokeAngleRad = atan2(yokePadCenter.y - yokePivot.y, yokePadCenter.x - yokePivot.x)
+        val yokeAngleDeg = yokeAngleRad * 180f / PI.toFloat()
+        val gripHandle = Offset(
+            yokePadCenter.x + cos(yokeAngleRad) * 28f - sin(yokeAngleRad) * 14f,
+            yokePadCenter.y + sin(yokeAngleRad) * 28f + cos(yokeAngleRad) * 14f
+        )
+        val farGripHandle = gripHandle + Offset(5f, -3f)
+        val farShoulder = shoulder + Offset(5f, -2f)
+
+        // Far yoke pad & handle + Far arm
+        drawLeatherPad(center = yokePadCenter + Offset(5f, -3f), width = 24f, height = 10f, angleDeg = yokeAngleDeg, cornerRadius = 5f)
+        drawErgonomicHandle(farGripHandle, gripLength = 12f, angleDeg = 20f + yokeAngleDeg, accent = accent.copy(alpha = 0.5f))
+        val farElbow = solveTwoBoneIk(farShoulder, farGripHandle, 26f, 26f, bendDir = 1f)
+        drawSculptedLimb(
+            farShoulder, farElbow, r1 = 7.4f, r2 = 5.4f,
+            lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
+        )
+        drawSculptedLimb(
+            farElbow, farGripHandle, r1 = 5.2f, r2 = 4.0f,
+            lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
+        )
+        drawGrippingHand(farGripHandle, isFar = true)
 
         // Far leg
         drawSculptedLimb(
@@ -129,7 +170,7 @@ object StandingCalfRaiseAnimation : ExerciseAnimationRenderer {
         )
         drawSculptedLimb(
             nearKnee, nearAnkle, r1 = 8.6f, r2 = 5.0f,
-            muscleBulgeFront = 0.05f, muscleBulgeBack = lerp(0.20f, 0.34f, p), bulgePos = 0.34f,
+            muscleBulgeFront = 0.05f, muscleBulgeBack = lerp(0.20f, 0.36f, p), bulgePos = 0.34f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
         )
         // Gastrocnemius Calf Bio-Telemetry Glow
@@ -144,16 +185,14 @@ object StandingCalfRaiseAnimation : ExerciseAnimationRenderer {
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.2f)
 
         // 4. Hinged Shoulder Yoke Lever Arm, Shoulder Pad & Front Handle
-        val yokePadCenter = Offset(shoulder.x - 1f, shoulder.y - 6f)
-        val gripHandle = Offset(shoulder.x + 28f, shoulder.y + 8f)
-        drawSteelBeam(yokePivot, yokePadCenter + Offset(-6f, -6f), thickness = 6.8f)
-        drawSteelBeam(yokePadCenter + Offset(-4f, -6f), gripHandle, thickness = 5.5f)
-        drawPivotCamHub(center = yokePivot, radius = 9.0f, rotationDeg = -p * 24f, accent = accent)
-        drawLeatherPad(center = yokePadCenter, width = 28f, height = 12f, angleDeg = -6f, cornerRadius = 5.5f)
-        drawErgonomicHandle(gripHandle, gripLength = 13f, angleDeg = 20f, accent = accent)
+        drawSteelBeam(yokePivot, yokePadCenter + Offset(-4f, -5f), thickness = 6.8f)
+        drawSteelBeam(yokePadCenter + Offset(-2f, -5f), gripHandle, thickness = 5.5f)
+        drawPivotCamHub(center = yokePivot, radius = 9.0f, rotationDeg = yokeAngleDeg, accent = accent)
+        drawLeatherPad(center = yokePadCenter, width = 28f, height = 12f, angleDeg = yokeAngleDeg, cornerRadius = 5.5f)
+        drawErgonomicHandle(gripHandle, gripLength = 13f, angleDeg = 20f + yokeAngleDeg, accent = accent)
 
         // Near arm gripping front yoke handle
-        val nearElbow = solveTwoBoneIk(shoulder, gripHandle, 24f, 24f, bendDir = 1f)
+        val nearElbow = solveTwoBoneIk(shoulder, gripHandle, 26f, 26f, bendDir = 1f)
         drawSculptedLimb(
             shoulder, nearElbow, r1 = 8.4f, r2 = 6.0f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
@@ -163,13 +202,11 @@ object StandingCalfRaiseAnimation : ExerciseAnimationRenderer {
             shoulder, sleeveEnd, r1 = 9.4f, r2 = 8.0f,
             lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
         )
+        drawDeltoidCap(shoulder, radius = 8.2f, isClothed = true)
         drawSculptedLimb(
             nearElbow, gripHandle, r1 = 5.8f, r2 = 4.4f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
         )
         drawGrippingHand(gripHandle, isFar = false)
-
-        // Keep toePivot anchor clean
-        if (toePivot.x < 0f) return
     }
 }

@@ -148,6 +148,7 @@ fun ProfileScreenRoot(
         onStartChallenge = onStartChallenge,
         onOpenLayoutCustomization = { showLayoutCustomizationSheet = true },
         onLogout = onLogout,
+        onShowToast = onShowToast,
         hasNotificationPermission = hasNotifPermission,
         onRequestNotificationPermission = {
             dailyReminderNotifier.requestPermission { _ -> }

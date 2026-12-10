@@ -31,6 +31,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import healthtrack.app.shared.generated.resources.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -244,7 +245,7 @@ fun FoodIconSelector(
         val activeTitle = FoodIcons.getTitle(selectedKey, appLang())
         if (activeTitle != null) {
             Text(
-                text = str("Seçilen İkon: $activeTitle", "Selected Icon: $activeTitle"),
+                text = strFmt("Seçilen İkon: {0}", "Selected Icon: {0}", activeTitle),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = HealthColors.Primary,
                 fontWeight = FontWeight.SemiBold,

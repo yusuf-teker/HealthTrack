@@ -40,6 +40,7 @@ import com.yusufteker.healthtrack.core.utils.normalizeSearchText
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.bounceClick
 
 enum class WorkoutAutocompleteSource(val labelTr: String, val labelEn: String) {
@@ -268,7 +269,7 @@ fun WorkoutAutocompleteDropdown(
                                 append(candidate.source.localizedLabel(language))
                                 if (candidate.lastDurationMinutes != null) {
                                     append(" • ")
-                                    append(str("Son: ${candidate.lastDurationMinutes} dk", "Last: ${candidate.lastDurationMinutes} min"))
+                                    append(strFmt("Son: {0} dk", "Last: {0} min", candidate.lastDurationMinutes))
                                 }
                                 if (candidate.lastCaloriesBurned != null) {
                                     append(" (${candidate.lastCaloriesBurned} kcal)")

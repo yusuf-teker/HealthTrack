@@ -79,6 +79,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.AvatarImage
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
@@ -227,10 +228,7 @@ fun ShareWorkoutProgramSheetContent(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = str(
-                                "$activeDays gün/hafta • $totalExercises hareket • ${program.inventory.environment.localizedLabel(lang)}",
-                                "$activeDays days/wk • $totalExercises exercises • ${program.inventory.environment.localizedLabel(lang)}"
-                            ),
+                            text = strFmt("{0} gün/hafta • {1} hareket • {2}", "{0} days/wk • {1} exercises • {2}", activeDays, totalExercises, program.inventory.environment.localizedLabel(lang)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -316,7 +314,7 @@ fun ShareWorkoutProgramSheetContent(
                     text = if (selectedFriendIds.isEmpty()) {
                         str("En az 1 kişi seç", "Pick 1+")
                     } else {
-                        str("${selectedFriendIds.size} kişi seçili", "${selectedFriendIds.size} selected")
+                        strFmt("{0} kişi seçili", "{0} selected", selectedFriendIds.size)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
@@ -502,10 +500,7 @@ fun ShareWorkoutProgramSheetContent(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (selectedFriendIds.isNotEmpty()) {
-                        str(
-                            "Programı Paylaş (${selectedFriendIds.size} kişi)",
-                            "Share Program (${selectedFriendIds.size})"
-                        )
+                        strFmt("Programı Paylaş ({0} kişi)", "Share Program ({0})", selectedFriendIds.size)
                     } else {
                         str("Programı Paylaş", "Share Program")
                     },
@@ -619,9 +614,9 @@ fun SharedProgramsInboxSheetContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val tabs = listOf(
-                    if (pendingCount > 0) str("Gelenler ($pendingCount yeni)", "Incoming ($pendingCount new)")
-                    else str("Gelenler (${incoming.size})", "Incoming (${incoming.size})"),
-                    str("Gönderilenler (${sent.size})", "Sent (${sent.size})")
+                    if (pendingCount > 0) strFmt("Gelenler ({0} yeni)", "Incoming ({0} new)", pendingCount)
+                    else strFmt("Gelenler ({0})", "Incoming ({0})", incoming.size),
+                    strFmt("Gönderilenler ({0})", "Sent ({0})", sent.size)
                 )
                 tabs.forEachIndexed { idx, label ->
                     val isSelected = selectedTab == idx
@@ -780,9 +775,9 @@ private fun SharedProgramInboxCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isIncoming) {
-                            str("$peerName paylaştı", "Shared by $peerName")
+                            strFmt("{0} paylaştı", "Shared by {0}", peerName)
                         } else {
-                            str("$peerName kişisine gönderildi", "Sent to $peerName")
+                            strFmt("{0} kişisine gönderildi", "Sent to {0}", peerName)
                         },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
@@ -821,10 +816,7 @@ private fun SharedProgramInboxCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = str(
-                        "${share.daysPerWeek} gün/hafta • ${share.exerciseCount} hareket • ${share.parsedEnvironment.localizedLabel(language)}",
-                        "${share.daysPerWeek} days/wk • ${share.exerciseCount} exercises • ${share.parsedEnvironment.localizedLabel(language)}"
-                    ),
+                    text = strFmt("{0} gün/hafta • {1} hareket • {2}", "{0} days/wk • {1} exercises • {2}", share.daysPerWeek, share.exerciseCount, share.parsedEnvironment.localizedLabel(language)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -993,10 +985,7 @@ fun SharedProgramPreviewSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = str(
-                            "${share.senderName} • ${share.daysPerWeek} gün • ${share.exerciseCount} hareket",
-                            "${share.senderName} • ${share.daysPerWeek} days • ${share.exerciseCount} exercises"
-                        ),
+                        text = strFmt("{0} • {1} gün • {2} hareket", "{0} • {1} days • {2} exercises", share.senderName, share.daysPerWeek, share.exerciseCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

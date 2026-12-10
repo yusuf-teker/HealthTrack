@@ -43,6 +43,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.AvatarImage
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
@@ -371,7 +372,7 @@ private fun ActiveChallengesSection(
 
     if (overview.pendingInvites.isNotEmpty()) {
         Text(
-            text = str("Gelen Davetler (${overview.pendingInvites.size})", "Incoming Invites (${overview.pendingInvites.size})"),
+            text = strFmt("Gelen Davetler ({0})", "Incoming Invites ({0})", overview.pendingInvites.size),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
         )
         overview.pendingInvites.forEach { invite ->
@@ -615,10 +616,7 @@ private fun DuelChallengeCard(
                     color = accent.copy(alpha = 0.15f)
                 ) {
                     Text(
-                        text = str(
-                            "${challenge.currentRoundNumber}/${challenge.durationWeeks}.H • ${challenge.daysRemainingInRound}g",
-                            "W${challenge.currentRoundNumber}/${challenge.durationWeeks} • ${challenge.daysRemainingInRound}d"
-                        ),
+                        text = strFmt("{0}/{1}.H • {2}g", "W{0}/{1} • {2}d", challenge.currentRoundNumber, challenge.durationWeeks, challenge.daysRemainingInRound),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = accent,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -961,10 +959,7 @@ private fun SentPendingChallengeCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = str(
-                        "Beklenen: $names • ${challenge.localizedDurationLabel(lang)}",
-                        "Waiting on: $names • ${challenge.localizedDurationLabel(lang)}"
-                    ),
+                    text = strFmt("Beklenen: {0} • {1}", "Waiting on: {0} • {1}", names, challenge.localizedDurationLabel(lang)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1157,10 +1152,7 @@ private fun ChampionsAndHistorySection(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = str(
-                                    "${champ.totalRoundPoints} tur puanı • ${champ.totalWeekStars} hafta yıldızı",
-                                    "${champ.totalRoundPoints} round pts • ${champ.totalWeekStars} week stars"
-                                ),
+                                text = strFmt("{0} tur puanı • {1} hafta yıldızı", "{0} round pts • {1} week stars", champ.totalRoundPoints, champ.totalWeekStars),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1226,10 +1218,7 @@ private fun ChampionsAndHistorySection(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = str(
-                                    "${h2h.totalChallengesTogether} challenge • Skor ${h2h.myTotalRoundPoints}-${h2h.friendTotalRoundPoints}",
-                                    "${h2h.totalChallengesTogether} challenges • Pts ${h2h.myTotalRoundPoints}-${h2h.friendTotalRoundPoints}"
-                                ),
+                                text = strFmt("{0} challenge • Skor {1}-{2}", "{0} challenges • Pts {1}-{2}", h2h.totalChallengesTogether, h2h.myTotalRoundPoints, h2h.friendTotalRoundPoints),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1239,10 +1228,7 @@ private fun ChampionsAndHistorySection(
                             color = if (isDark) Color(0xFF172033) else Color(0xFFEAF0F7)
                         ) {
                             Text(
-                                text = str(
-                                    "${h2h.duelWins}G - ${h2h.duelLosses}M - ${h2h.duelTies}B",
-                                    "${h2h.duelWins}W - ${h2h.duelLosses}L - ${h2h.duelTies}T"
-                                ),
+                                text = strFmt("{0}G - {1}M - {2}B", "{0}W - {1}L - {2}T", h2h.duelWins, h2h.duelLosses, h2h.duelTies),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -1429,7 +1415,7 @@ fun CoopChallengeCard(
 
                 if (challenge.daysRemainingTotal > 0) {
                     Text(
-                        text = str("${challenge.daysRemainingTotal} gün kaldı", "${challenge.daysRemainingTotal}d left"),
+                        text = strFmt("{0} gün kaldı", "{0}d left", challenge.daysRemainingTotal),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1487,10 +1473,7 @@ fun CoopChallengeCard(
             ) {
                 Text(
                     text = if (challenge.coopRemainingValue > 0) {
-                        str(
-                            "🔥 Ödüle kalan: ${formatChallengeNumber(challenge.coopRemainingValue)} $unit",
-                            "🔥 Left: ${formatChallengeNumber(challenge.coopRemainingValue)} $unit"
-                        )
+                        strFmt("🔥 Ödüle kalan: {0} {1}", "🔥 Left: {0} {1}", formatChallengeNumber(challenge.coopRemainingValue), unit)
                     } else {
                         str("🎉 Ödül Kilidi Açıldı!", "🎉 Reward Unlocked!")
                     },

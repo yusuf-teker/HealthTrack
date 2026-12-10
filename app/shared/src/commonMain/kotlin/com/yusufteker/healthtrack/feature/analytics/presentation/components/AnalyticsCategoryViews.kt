@@ -92,6 +92,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -687,7 +688,7 @@ internal fun MetabolismTdeeCategoryView(
                             CalmMetricColumn(
                                 label = str("Önerilen", "Recommended"),
                                 value = "${result.recommendedTargetCalories}",
-                                unit = str("Mevcut: ${result.currentTargetCalories}", "Now: ${result.currentTargetCalories}"),
+                                unit = strFmt("Mevcut: {0}", "Now: {0}", result.currentTargetCalories),
                                 accent = Color(0xFF10B981),
                                 modifier = Modifier.weight(1f)
                             )
@@ -717,10 +718,7 @@ internal fun MetabolismTdeeCategoryView(
                                 Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = str(
-                                        "Hedefi ${result.recommendedTargetCalories} kcal Olarak Güncelle",
-                                        "Calibrate Target to ${result.recommendedTargetCalories} kcal"
-                                    ),
+                                    text = strFmt("Hedefi {0} kcal Olarak Güncelle", "Calibrate Target to {0} kcal", result.recommendedTargetCalories),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1200,7 +1198,7 @@ internal fun ReportArchiveCategoryView(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ArchiveFilterChip(
-                    label = str("Tümü (${state.recentReports.size})", "All (${state.recentReports.size})"),
+                    label = strFmt("Tümü ({0})", "All ({0})", state.recentReports.size),
                     isSelected = filter == ArchiveFilter.ALL,
                     onClick = { filter = ArchiveFilter.ALL }
                 )

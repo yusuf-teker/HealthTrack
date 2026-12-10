@@ -10,6 +10,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawChromeBar
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawErgonomicHandle
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFoamRollerPad
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
@@ -32,8 +33,8 @@ import kotlin.math.sin
  * Commercial Seated Ab Crunch Machine (`ab_machine_crunch`).
  * Side-profile view facing right:
  *  - Rear 9-plate selectorized weight stack rising `p * 28f`
- *  - Contoured seat, lumbar pivot pad, front-mounted shin-lock foam roller
- *  - Rear-pivoted crunch lever arm rotating rigidly behind the torso up to shoulder pad & forward handles
+ *  - Contoured seat, lumbar pivot pad, front-mounted shin-lock foam roller clear of shins
+ *  - Rigid rear-pivoted crunch lever arm rotating behind torso up to shoulder pad & bilateral handles
  *  - `p = 0`: slight -8° upright lean; `p = 1`: controlled 32° forward abdominal crunch
  */
 object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
@@ -108,15 +109,17 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
             y = shoulder.y + sin(torsoRad) * 8f
         )
         val nearHandle = Offset(
-            x = shoulder.x + cos(torsoRad) * 24f + sin(torsoRad) * 4f,
-            y = shoulder.y + sin(torsoRad) * 24f - cos(torsoRad) * 4f
+            x = shoulder.x + cos(torsoRad) * 29f + sin(torsoRad) * 4f,
+            y = shoulder.y + sin(torsoRad) * 29f - cos(torsoRad) * 4f
         )
         val farHandle = nearHandle + Offset(5f, -3f)
+        val handleAngleDeg = 14f + torsoAngleDeg
 
-        // Far arm (behind torso) gripping far handle
+        // Far handle strut & far arm gripping far handle
+        drawChromeBar(shoulderPadPos + Offset(4f, -2f), farHandle, thickness = 4.0f)
+        drawErgonomicHandle(farHandle, gripLength = 12f, angleDeg = handleAngleDeg, accent = accent.copy(alpha = 0.5f))
         val farShoulder = shoulder + Offset(4f, -2f)
-        val farElbow = solveTwoBoneIk(farShoulder, farHandle, 20f, 19f, bendDir = 1f)
-        drawErgonomicHandle(farHandle, gripLength = 12f, angleDeg = 14f, accent = accent.copy(alpha = 0.5f))
+        val farElbow = solveTwoBoneIk(farShoulder, farHandle, 28f, 27f, bendDir = 1f)
         drawSculptedLimb(
             farShoulder, farElbow, r1 = 7.6f, r2 = 5.4f,
             lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
@@ -127,7 +130,7 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
         )
         drawGrippingHand(farHandle, isFar = true)
 
-        // Far leg & near leg anchored under shin roller
+        // Far leg & near leg anchored behind shin roller
         val farHip = hip + Offset(4f, -2f)
         val farKnee = Offset(212f, 156f)
         val farAnkle = Offset(210f, floorY - 9f)
@@ -159,18 +162,19 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
         )
         drawTrainingSneaker(nearAnkle, floorY, facingRight = true, accent = accent, isFar = false)
 
-        // Front-mounted Shin Lock Roller Pad (does not cross ankle)
-        val shinLockPos = Offset(216f, 202f)
-        drawSteelBeam(Offset(224f, floorY - 5f), shinLockPos, thickness = 4.8f)
+        // Front-mounted Shin Lock Roller Pad resting cleanly in front of shins
+        val shinLockPos = Offset(220f, 202f)
+        drawSteelBeam(Offset(228f, floorY - 5f), shinLockPos, thickness = 4.8f)
         drawFoamRollerPad(center = shinLockPos, radius = 8.2f, accent = accent)
 
         // Head & Torso
         drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = lerp(0f, 30f, p))
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.1f)
 
-        // Rectus Abdominis Bio-Telemetry Glow
+        // Rectus Abdominis Bio-Telemetry Glow (aligned along rotated torso forward normal)
+        val abMid = Offset(lerp(hip.x, shoulder.x, 0.46f), lerp(hip.y, shoulder.y, 0.46f))
         drawMuscleActivationGlow(
-            center = Offset(lerp(hip.x, shoulder.x, 0.44f) + 9f, lerp(hip.y, shoulder.y, 0.44f)),
+            center = Offset(abMid.x + cos(torsoRad) * 9.5f, abMid.y + sin(torsoRad) * 9.5f),
             rx = 7.2f, ry = 13.5f, angleDeg = torsoAngleDeg, intensity = p, accent = accent
         )
 
@@ -186,10 +190,10 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
             angleDeg = torsoAngleDeg,
             cornerRadius = 5.5f
         )
-        drawErgonomicHandle(nearHandle, gripLength = 13f, angleDeg = 14f, accent = accent)
+        drawErgonomicHandle(nearHandle, gripLength = 13f, angleDeg = handleAngleDeg, accent = accent)
 
-        // Near arm gripping forward handle
-        val nearElbow = solveTwoBoneIk(shoulder, nearHandle, 21f, 20f, bendDir = 1f)
+        // Near arm gripping forward handle (realistic upperArm/forearm lengths)
+        val nearElbow = solveTwoBoneIk(shoulder, nearHandle, 28f, 27f, bendDir = 1f)
         drawSculptedLimb(
             shoulder, nearElbow, r1 = 8.4f, r2 = 6.0f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
@@ -199,6 +203,7 @@ object AbMachineCrunchAnimation : ExerciseAnimationRenderer {
             shoulder, sleeveEnd, r1 = 9.4f, r2 = 8.0f,
             lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
         )
+        drawDeltoidCap(shoulder, radius = 8.2f, isClothed = true)
         drawSculptedLimb(
             nearElbow, nearHandle, r1 = 5.8f, r2 = 4.4f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow

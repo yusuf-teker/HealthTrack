@@ -181,3 +181,59 @@ fun AbCrunchMachineLightPreview() {
         MachineThreePosePreviewStrip("ab_machine_crunch")
     }
 }
+
+@Preview
+@Composable
+fun CableFacePullDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MachineThreePosePreviewStrip("cable_face_pull")
+    }
+}
+
+@Preview
+@Composable
+fun CableFacePullLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        MachineThreePosePreviewStrip("cable_face_pull")
+    }
+}
+
+@Preview
+@Composable
+fun OverheadCableTricepDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MachineThreePosePreviewStrip("overhead_cable_tricep_ext")
+    }
+}
+
+@Preview
+@Composable
+fun BarbellDeadliftDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MachineThreePosePreviewStrip("barbell_deadlift")
+    }
+}
+
+@Preview
+@Composable
+fun SidePlankDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MachineThreePosePreviewStrip("side_plank")
+    }
+}
+
+@Preview
+@Composable
+fun SidePlankLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        MachineThreePosePreviewStrip("side_plank")
+    }
+}
+
+@Preview
+@Composable
+fun JumpRopeDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        MachineThreePosePreviewStrip("jump_rope")
+    }
+}

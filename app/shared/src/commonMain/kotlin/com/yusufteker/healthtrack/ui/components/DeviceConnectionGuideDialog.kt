@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 
 /**
  * Supported watch and smart scale brands for device sync guidance.
@@ -124,18 +125,15 @@ private fun brandStepCopy(
             checklistSteps = listOf(
                 str("Huawei Sağlık uygulamasında Ben → Ayarlar → Verileri bulutla eşitle açık olsun.", "In Huawei Health app, keep Me → Settings → Sync data to cloud enabled."),
                 str("Aşağıdaki butonla HUAWEI ID üzerinden tüm izinleri onaylayın.", "Tap the button below and approve all permissions via HUAWEI ID."),
-                str("İsteğe bağlı olarak $platformName üzerinden yerel köprü de kullanabilirsiniz.", "Optionally, you can also sync via local $platformName bridge.")
+                strFmt("İsteğe bağlı olarak {0} üzerinden yerel köprü de kullanabilirsiniz.", "Optionally, you can also sync via local {0} bridge.", platformName)
             )
         )
 
         DeviceSyncBrand.SAMSUNG -> BrandStepCopy(
             title = str("Samsung Health", "Samsung Health"),
-            nextActionSummary = str(
-                "Samsung Health içinden $platformName paylaşımını açın.",
-                "Enable $platformName sharing inside Samsung Health."
-            ),
+            nextActionSummary = strFmt("Samsung Health içinden {0} paylaşımını açın.", "Enable {0} sharing inside Samsung Health.", platformName),
             checklistSteps = listOf(
-                str("Samsung Health → Ayarlar → $platformName menüsünü açın.", "Open Samsung Health → Settings → $platformName."),
+                strFmt("Samsung Health → Ayarlar → {0} menüsünü açın.", "Open Samsung Health → Settings → {0}.", platformName),
                 str("Egzersiz, Adım, Nabız ve Kilo izinlerini açın.", "Allow Exercise, Steps, Heart Rate, and Weight."),
                 str("HealthTrack'e dönüp Devam Et'e dokunun.", "Return to HealthTrack and tap Continue.")
             )
@@ -143,12 +141,9 @@ private fun brandStepCopy(
 
         DeviceSyncBrand.XIAOMI -> BrandStepCopy(
             title = str("Xiaomi Saat & Tartı", "Xiaomi Band & Scale"),
-            nextActionSummary = str(
-                "Mi Fitness veya Zepp Life üzerinden $platformName paylaşımını aktif edin.",
-                "Enable $platformName sharing in Mi Fitness or Zepp Life."
-            ),
+            nextActionSummary = strFmt("Mi Fitness veya Zepp Life üzerinden {0} paylaşımını aktif edin.", "Enable {0} sharing in Mi Fitness or Zepp Life.", platformName),
             checklistSteps = listOf(
-                str("Mi Fitness / Zepp: Profil → Üçüncü Taraf Verileri → $platformName'i açın.", "Mi Fitness / Zepp: Profile → Third-Party Data → enable $platformName."),
+                strFmt("Mi Fitness / Zepp: Profil → Üçüncü Taraf Verileri → {0}'i açın.", "Mi Fitness / Zepp: Profile → Third-Party Data → enable {0}.", platformName),
                 str("Zepp Life (eski Mi Fit) için Google Fit köprüsünü etkinleştirin.", "For Zepp Life, connect Google Fit and sync it with $platformName."),
                 str("Mi Scale 1 & 2 için Kilo sekmesindeki Tartıl butonunu doğrudan kullanabilirsiniz.", "For Mi Scale 1 & 2, tap Scale directly on the Weight screen.")
             )
@@ -156,65 +151,50 @@ private fun brandStepCopy(
 
         DeviceSyncBrand.GARMIN -> BrandStepCopy(
             title = str("Garmin Connect", "Garmin Connect"),
-            nextActionSummary = str(
-                "Garmin Connect üzerinden $platformName paylaşımını etkinleştirin.",
-                "Enable $platformName sharing inside Garmin Connect."
-            ),
+            nextActionSummary = strFmt("Garmin Connect üzerinden {0} paylaşımını etkinleştirin.", "Enable {0} sharing inside Garmin Connect.", platformName),
             checklistSteps = listOf(
                 str("Garmin Connect → Ayarlar → Bağlı Uygulamalar'a girin.", "Open Garmin Connect → Settings → Connected Apps."),
-                str("\"$platformName\" seçeneğini aktif edip veri izinlerini açın.", "Enable \"$platformName\" and allow data sharing."),
+                strFmt("\"{0}\" seçeneğini aktif edip veri izinlerini açın.", "Enable \"{0}\" and allow data sharing.", platformName),
                 str("Geri dönüp Devam Et'e dokunun.", "Return and tap Continue.")
             )
         )
 
         DeviceSyncBrand.AMAZFIT -> BrandStepCopy(
             title = str("Amazfit (Zepp)", "Amazfit (Zepp)"),
-            nextActionSummary = str(
-                "Zepp uygulamasından $platformName paylaşımını onaylayın.",
-                "Approve $platformName sharing in the Zepp app."
-            ),
+            nextActionSummary = strFmt("Zepp uygulamasından {0} paylaşımını onaylayın.", "Approve {0} sharing in the Zepp app.", platformName),
             checklistSteps = listOf(
                 str("Zepp → Profil → Hesap Ekle menüsüne girin.", "Open Zepp → Profile → Add Accounts."),
-                str("\"$platformName\" seçeneğini seçip izinleri onaylayın.", "Select \"$platformName\" and grant permissions."),
+                strFmt("\"{0}\" seçeneğini seçip izinleri onaylayın.", "Select \"{0}\" and grant permissions.", platformName),
                 str("HealthTrack'e dönüp eşitleyin.", "Return to HealthTrack and sync.")
             )
         )
 
         DeviceSyncBrand.WEAR_OS -> BrandStepCopy(
             title = str("WearOS & Google Fit", "WearOS & Google Fit"),
-            nextActionSummary = str(
-                "Saat verileri için $platformName okuma izinlerini onaylayın.",
-                "Allow $platformName read permissions for your watch data."
-            ),
+            nextActionSummary = strFmt("Saat verileri için {0} okuma izinlerini onaylayın.", "Allow {0} read permissions for your watch data.", platformName),
             checklistSteps = listOf(
-                str("Aşağıdan $platformName ayarlarını açın.", "Open $platformName settings below."),
-                str("Google Fit kullanıyorsanız Fit ayarlarından $platformName senkronunu açın.", "If using Google Fit, enable $platformName sync in Fit settings."),
+                strFmt("Aşağıdan {0} ayarlarını açın.", "Open {0} settings below.", platformName),
+                strFmt("Google Fit kullanıyorsanız Fit ayarlarından {0} senkronunu açın.", "If using Google Fit, enable {0} sync in Fit settings.", platformName),
                 str("Geri dönüp Devam Et'e dokunun.", "Return and tap Continue.")
             )
         )
 
         DeviceSyncBrand.POLAR_FITBIT -> BrandStepCopy(
             title = str("Polar & Fitbit", "Polar & Fitbit"),
-            nextActionSummary = str(
-                "Polar Flow veya Fitbit ayarlarından $platformName senkronunu açın.",
-                "Turn on $platformName sync in Polar Flow or Fitbit settings."
-            ),
+            nextActionSummary = strFmt("Polar Flow veya Fitbit ayarlarından {0} senkronunu açın.", "Turn on {0} sync in Polar Flow or Fitbit settings.", platformName),
             checklistSteps = listOf(
                 str("Uygulamanızda Ayarlar → Bağlı Uygulamalar bölümünü açın.", "Open Settings → Connected Apps in your companion app."),
-                str("\"$platformName\" veri yazma iznini etkinleştirin.", "Enable writing data to \"$platformName\"."),
+                strFmt("\"{0}\" veri yazma iznini etkinleştirin.", "Enable writing data to \"{0}\".", platformName),
                 str("HealthTrack'e dönüp eşitleyin.", "Return to HealthTrack and sync.")
             )
         )
 
         DeviceSyncBrand.OTHER -> BrandStepCopy(
             title = str("Diğer Saat & Tartı", "Other Watch & Scale"),
-            nextActionSummary = str(
-                "Cihaz uygulamanızda $platformName veri yazma iznini açın.",
-                "Allow writing data to $platformName in your device's companion app."
-            ),
+            nextActionSummary = strFmt("Cihaz uygulamanızda {0} veri yazma iznini açın.", "Allow writing data to {0} in your device's companion app.", platformName),
             checklistSteps = listOf(
                 str("Cihaz uygulamanızda Ayarlar → Bağlı Uygulamalar'ı açın.", "Open Settings → Connected Apps in your device app."),
-                str("\"$platformName\" paylaşımını aktif edin.", "Enable sharing with \"$platformName\"."),
+                strFmt("\"{0}\" paylaşımını aktif edin.", "Enable sharing with \"{0}\".", platformName),
                 str("HealthTrack'e dönüp Devam Et'e dokunun.", "Return to HealthTrack and tap Continue.")
             )
         )
@@ -430,7 +410,7 @@ fun DeviceConnectionGuideDialog(
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            text = str("Adım $currentStep/3", "Step $currentStep/3"),
+                            text = strFmt("Adım {0}/3", "Step {0}/3", currentStep),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = HealthColors.Primary,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -830,7 +810,7 @@ private fun WizardStepConnectBrand(
                     Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = str("$platformName Ayarlarını Aç", "Open $platformName Settings"),
+                        text = strFmt("{0} Ayarlarını Aç", "Open {0} Settings", platformName),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }

@@ -18,6 +18,7 @@
 		<string>planora</string>
 		<string>whatsapp</string>
 		<string>x-apple-health</string>
+		<string>mailto</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Akıllı tartılardan (Xiaomi vb.) kilo, vücut yağ ve kas oranını doğrudan Bluetooth ile okumak için kullanılır.</string>

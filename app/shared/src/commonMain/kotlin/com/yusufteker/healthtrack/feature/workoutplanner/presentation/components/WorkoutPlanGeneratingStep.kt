@@ -54,6 +54,7 @@ import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import kotlin.math.roundToInt
 
@@ -101,9 +102,9 @@ fun WorkoutPlanGeneratingStep(
 
     val gearCount = inventory.combinedEquipment().size
     val jointModeText = if (biometrics.needsJointProtection) {
-        str("$gearCount ekipman • Eklem Dostu", "$gearCount gear • Joint-Safe")
+        strFmt("{0} ekipman • Eklem Dostu", "{0} gear • Joint-Safe", gearCount)
     } else {
-        str("$gearCount ekipman • Tam Kapasite", "$gearCount gear • Full Capacity")
+        strFmt("{0} ekipman • Tam Kapasite", "{0} gear • Full Capacity", gearCount)
     }
 
     val rows = listOf(

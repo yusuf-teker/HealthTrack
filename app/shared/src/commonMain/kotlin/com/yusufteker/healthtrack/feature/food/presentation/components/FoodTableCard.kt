@@ -34,6 +34,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.CalorieTelemetryColors
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
@@ -191,7 +192,7 @@ fun FoodTableCard(
                             .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = str("${items.size} Öğe", "${items.size} Items"),
+                            text = strFmt("{0} Öğe", "{0} Items", items.size),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -396,7 +397,7 @@ fun FoodTableCard(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Add,
-                                                contentDescription = str("${slot.localizedLabel(lang)} ekle", "Add ${slot.localizedLabel(lang)}"),
+                                                contentDescription = strFmt("{0} ekle", "Add {0}", slot.localizedLabel(lang)),
                                                 tint = slotColor,
                                                 modifier = Modifier.size(15.dp)
                                             )
@@ -507,10 +508,7 @@ private fun YesterdaySlotRepeatPill(
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = str(
-                    "Dünkü ${slot.localizedLabel(lang)} (+$calories kcal)",
-                    "Yesterday's ${slot.localizedLabel(lang)} (+$calories kcal)"
-                ),
+                text = strFmt("Dünkü {0} (+{1} kcal)", "Yesterday's {0} (+{1} kcal)", slot.localizedLabel(lang), calories),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -695,7 +693,7 @@ private fun FoodTableRowItem(
                     }
                     if (item.micronutrients.isNotEmpty()) {
                         Text(
-                            text = str("• 🧬 ${item.micronutrients.size}", "• 🧬 ${item.micronutrients.size}"),
+                            text = strFmt("• 🧬 {0}", "• 🧬 {0}", item.micronutrients.size),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                             color = HealthColors.Secondary,
                             fontWeight = FontWeight.Medium,

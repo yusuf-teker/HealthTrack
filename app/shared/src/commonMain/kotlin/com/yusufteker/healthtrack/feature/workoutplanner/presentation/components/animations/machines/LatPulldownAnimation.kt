@@ -9,11 +9,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.ExerciseAnimationRenderer
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.GymStudioPalette
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.arcPoint
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.lerp
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.solveTwoBoneIk
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawChromeBar
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFloorShadow
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFoamRollerPad
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFrontAthleticTorso
@@ -27,6 +29,8 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawSculptedLimb
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawSteelBeam
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawStudioFloorAndSpotlight
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * Commercial Wide-Grip Lat Pulldown (`lat_pulldown`).
@@ -62,7 +66,7 @@ private fun DrawScope.drawLatPulldownMachine(
     val stackLiftPx = p * 28f
 
     // 1. Rear Centered Commercial Weight Stack Tower
-    drawCommercialWeightStack(
+    val stackAnchor = drawCommercialWeightStack(
         leftX = cx - 32f,
         topY = 22f,
         bottomY = floorY,
@@ -81,18 +85,17 @@ private fun DrawScope.drawLatPulldownMachine(
 
     // Seat column & thigh-lock support upright
     drawSteelBeam(Offset(cx, floorY - 5f), Offset(cx, 180f), thickness = 8.5f)
-    drawChromeBar(Offset(cx, 166f), Offset(cx, 186f), thickness = 5.0f)
+    drawChromeBar(Offset(cx, 158f), Offset(cx, 186f), thickness = 5.0f)
 
-    // 3. Bar Vertical Travel & Taut Steel Cable
-    val barY = if (isCloseGrip) lerp(48f, 114f, p) else lerp(46f, 106f, p)
+    // Rear stack cable segment feeding overhead pulley
+    val barY = if (isCloseGrip) lerp(48f, 110f, p) else lerp(46f, 106f, p)
     val pulleyCenter = Offset(cx, 24f)
-    drawBraidedCable(listOf(pulleyCenter, Offset(cx, barY)))
+    drawBraidedCable(listOf(stackAnchor, pulleyCenter))
     drawPulleyWheel(pulleyCenter, radius = 6.2f, accent = accent)
 
-    // 4. Seat Pad & Seated Legs (Symmetric Front View)
+    // 3. Seat Pad & Seated Legs (Symmetric Front View)
     drawLeatherPad(center = Offset(cx, 178f), width = 68f, height = 13f, angleDeg = 0f, cornerRadius = 6f)
 
-    // Thighs & calves
     val leftKnee = Offset(cx - 21f, 176f)
     val rightKnee = Offset(cx + 21f, 176f)
     val leftAnkle = Offset(cx - 23f, floorY - 10f)
@@ -113,13 +116,7 @@ private fun DrawScope.drawLatPulldownMachine(
     drawCircle(color = GymStudioPalette.ShortsLight, radius = 10.5f, center = leftKnee)
     drawCircle(color = GymStudioPalette.ShortsLight, radius = 10.5f, center = rightKnee)
 
-    // Dual Horizontal Thigh-Lock Foam Rollers (securing knees downward)
-    drawLeatherPad(center = Offset(cx - 23f, 162f), width = 28f, height = 12f, angleDeg = 0f, cornerRadius = 6f)
-    drawLeatherPad(center = Offset(cx + 23f, 162f), width = 28f, height = 12f, angleDeg = 0f, cornerRadius = 6f)
-    drawFoamRollerPad(center = Offset(cx - 35f, 162f), radius = 5.8f, accent = accent)
-    drawFoamRollerPad(center = Offset(cx + 35f, 162f), radius = 5.8f, accent = accent)
-
-    // 5. Sculpted Front-View Athlete Torso & Head
+    // 4. Sculpted Front-View Athlete Torso & Head
     val shoulderY = 110f
     val hipY = 166f
     drawFloorShadow(cx, floorY, 32f, 4f, 0.3f)
@@ -131,6 +128,13 @@ private fun DrawScope.drawLatPulldownMachine(
         waistHalfW = 16.5f,
         accent = accent
     )
+
+    // Dual Horizontal Thigh-Lock Foam Rollers + Center Crossbar (drawn in front of shorts/thighs)
+    drawSteelBeam(Offset(cx - 36f, 162f), Offset(cx + 36f, 162f), thickness = 4.6f)
+    drawLeatherPad(center = Offset(cx - 23f, 162f), width = 26f, height = 11f, angleDeg = 0f, cornerRadius = 5.5f)
+    drawLeatherPad(center = Offset(cx + 23f, 162f), width = 26f, height = 11f, angleDeg = 0f, cornerRadius = 5.5f)
+    drawFoamRollerPad(center = Offset(cx - 36f, 162f), radius = 5.6f, accent = accent)
+    drawFoamRollerPad(center = Offset(cx + 36f, 162f), radius = 5.6f, accent = accent)
 
     // Bilateral Latissimus Dorsi Bio-Telemetry Glow
     drawMuscleActivationGlow(
@@ -144,26 +148,30 @@ private fun DrawScope.drawLatPulldownMachine(
 
     drawFrontHead(neckBase = Offset(cx, shoulderY - 5f), tiltDeg = 0f)
 
-    // 6. Symmetric 2-Bone IK Arms & Attachment Bar
+    // 5. Front Cable Drop (descends cleanly in front of head/chest to bar center)
+    drawBraidedCable(listOf(pulleyCenter, Offset(cx, barY)))
+
+    // 6. Symmetric Non-Collapsing Arms & Attachment Bar
     val leftShoulder = Offset(cx - 24f, shoulderY + 3f)
     val rightShoulder = Offset(cx + 24f, shoulderY + 3f)
 
-    val gripHalfW = if (isCloseGrip) 14f else 56f
+    val gripHalfW = if (isCloseGrip) 15f else 56f
     val leftHand = Offset(cx - gripHalfW, barY + (if (isCloseGrip) 8f else 5f))
     val rightHand = Offset(cx + gripHalfW, barY + (if (isCloseGrip) 8f else 5f))
 
-    val armL1 = if (isCloseGrip) 33f else 37f
-    val armL2 = if (isCloseGrip) 33f else 37f
-    // Elbows flare outward and drive downward cleanly without crossing centerline
-    val leftElbow = if (isCloseGrip) {
-        Offset(cx - lerp(30f, 34f, p), lerp(82f, 140f, p))
+    val leftElbow: Offset
+    val rightElbow: Offset
+    if (isCloseGrip) {
+        // 3D-projected sagittal pull arc: upper arms swing smoothly downward & forward without collapsing
+        val arcDeg = lerp(-102f, -242f, p)
+        val armRad = arcDeg * PI.toFloat() / 180f
+        val foreshortenedR = 30f - sin(p * PI.toFloat()) * 4f
+        leftElbow = arcPoint(leftShoulder, foreshortenedR, armRad)
+        val rightArcRad = (180f - arcDeg) * PI.toFloat() / 180f
+        rightElbow = arcPoint(rightShoulder, foreshortenedR, rightArcRad)
     } else {
-        solveTwoBoneIk(leftShoulder, leftHand, armL1, armL2, bendDir = -1f)
-    }
-    val rightElbow = if (isCloseGrip) {
-        Offset(cx + lerp(30f, 34f, p), lerp(82f, 140f, p))
-    } else {
-        solveTwoBoneIk(rightShoulder, rightHand, armL1, armL2, bendDir = 1f)
+        leftElbow = solveTwoBoneIk(leftShoulder, leftHand, 38f, 38f, bendDir = -1f)
+        rightElbow = solveTwoBoneIk(rightShoulder, rightHand, 38f, 38f, bendDir = 1f)
     }
 
     // Left arm
@@ -177,6 +185,7 @@ private fun DrawScope.drawLatPulldownMachine(
         r1 = 9.4f, r2 = 8.0f,
         lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
     )
+    drawDeltoidCap(leftShoulder, radius = 8.0f, isClothed = true)
     drawSculptedLimb(
         leftElbow, leftHand, r1 = 6.0f, r2 = 4.4f,
         lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
@@ -193,6 +202,7 @@ private fun DrawScope.drawLatPulldownMachine(
         r1 = 9.4f, r2 = 8.0f,
         lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
     )
+    drawDeltoidCap(rightShoulder, radius = 8.0f, isClothed = true)
     drawSculptedLimb(
         rightElbow, rightHand, r1 = 6.0f, r2 = 4.4f,
         lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow

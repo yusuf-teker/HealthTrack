@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.sync
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
@@ -90,20 +91,12 @@ class HealthReportAiGenerator(
 
         if (proteinG >= targetProteinG * 0.9) {
             highlights.add(
-                trEn(
-                    "Günlük protein hedefinizi (${proteinG.toInt()}g / ${targetProteinG.toInt()}g) başarıyla yakaladınız ($goalTitle hedefiyle tam uyumlu).",
-                    "You successfully hit your daily protein target (${proteinG.toInt()}g / ${targetProteinG.toInt()}g), aligned with your $goalTitle goal.",
-                    language
-                )
+                trEnFmt("Günlük protein hedefinizi ({0}g / {1}g) başarıyla yakaladınız ({2} hedefiyle tam uyumlu).", "You successfully hit your daily protein target ({0}g / {1}g), aligned with your {2} goal.", proteinG.toInt(), targetProteinG.toInt(), goalTitle, lang = language)
             )
         } else {
             val missingProtein = (targetProteinG - proteinG).roundToInt().coerceAtLeast(5)
             warnings.add(
-                trEn(
-                    "Protein alımı hedefin ${missingProtein}g altında kaldı (${proteinG.toInt()}g / ${targetProteinG.toInt()}g).",
-                    "Protein intake was ${missingProtein}g below target (${proteinG.toInt()}g / ${targetProteinG.toInt()}g).",
-                    language
-                )
+                trEnFmt("Protein alımı hedefin {0}g altında kaldı ({1}g / {2}g).", "Protein intake was {0}g below target ({1}g / {2}g).", missingProtein, proteinG.toInt(), targetProteinG.toInt(), lang = language)
             )
             recommendations.add(
                 trEn(
@@ -116,11 +109,7 @@ class HealthReportAiGenerator(
 
         if (dayWorkouts.isNotEmpty()) {
             highlights.add(
-                trEn(
-                    "Bugün ${dayWorkouts.size} antrenman ile toplam $workoutMinutes dk aktif kaldınız ve $caloriesBurned kcal yaktınız.",
-                    "You stayed active with ${dayWorkouts.size} workout(s) totaling $workoutMinutes min and burned $caloriesBurned kcal today.",
-                    language
-                )
+                trEnFmt("Bugün {0} antrenman ile toplam {1} dk aktif kaldınız ve {2} kcal yaktınız.", "You stayed active with {0} workout(s) totaling {1} min and burned {2} kcal today.", dayWorkouts.size, workoutMinutes, caloriesBurned, lang = language)
             )
         } else {
             warnings.add(
@@ -143,19 +132,11 @@ class HealthReportAiGenerator(
             FitnessGoal.LOSE_WEIGHT -> {
                 if (caloriesIntake > 0 && netCalories <= targetCalories) {
                     highlights.add(
-                        trEn(
-                            "Yağ yakımı için ideal net kalori dengesinde ($netCalories kcal) kaldınız.",
-                            "You stayed in an ideal net calorie balance ($netCalories kcal) for fat loss.",
-                            language
-                        )
+                        trEnFmt("Yağ yakımı için ideal net kalori dengesinde ({0} kcal) kaldınız.", "You stayed in an ideal net calorie balance ({0} kcal) for fat loss.", netCalories, lang = language)
                     )
                 } else if (netCalories > targetCalories + 200) {
                     warnings.add(
-                        trEn(
-                            "Net kalori ($netCalories kcal), kilo verme hedefinizin ($targetCalories kcal) üzerinde.",
-                            "Net calories ($netCalories kcal) exceeded your fat-loss target ($targetCalories kcal).",
-                            language
-                        )
+                        trEnFmt("Net kalori ({0} kcal), kilo verme hedefinizin ({1} kcal) üzerinde.", "Net calories ({0} kcal) exceeded your fat-loss target ({1} kcal).", netCalories, targetCalories, lang = language)
                     )
                     recommendations.add(
                         trEn(
@@ -169,19 +150,11 @@ class HealthReportAiGenerator(
             FitnessGoal.BODY_RECOMP -> {
                 if (caloriesIntake > 0 && netCalories <= targetCalories + 150 && proteinG >= targetProteinG * 0.85) {
                     highlights.add(
-                        trEn(
-                            "Body Recomp dengesi harika: hafif kalori kontrolü ($netCalories kcal) ve yüksek protein ile yağ yakımı + kas sentezi desteklendi.",
-                            "Great Body Recomp balance: mild calorie control ($netCalories kcal) with high protein supported simultaneous fat loss and muscle synthesis.",
-                            language
-                        )
+                        trEnFmt("Body Recomp dengesi harika: hafif kalori kontrolü ({0} kcal) ve yüksek protein ile yağ yakımı + kas sentezi desteklendi.", "Great Body Recomp balance: mild calorie control ({0} kcal) with high protein supported simultaneous fat loss and muscle synthesis.", netCalories, lang = language)
                     )
                 } else if (netCalories > targetCalories + 250) {
                     warnings.add(
-                        trEn(
-                            "Net kalori ($netCalories kcal), Body Recomp hedefinizin ($targetCalories kcal) üzerinde kaldı.",
-                            "Net calories ($netCalories kcal) exceeded your Body Recomp target ($targetCalories kcal).",
-                            language
-                        )
+                        trEnFmt("Net kalori ({0} kcal), Body Recomp hedefinizin ({1} kcal) üzerinde kaldı.", "Net calories ({0} kcal) exceeded your Body Recomp target ({1} kcal).", netCalories, targetCalories, lang = language)
                     )
                     recommendations.add(
                         trEn(
@@ -203,11 +176,7 @@ class HealthReportAiGenerator(
                     )
                 } else if (caloriesIntake < targetCalories * 0.8) {
                     warnings.add(
-                        trEn(
-                            "Kas gelişimi için alınan kalori ($caloriesIntake kcal) hedefin altında kaldı.",
-                            "Calorie intake ($caloriesIntake kcal) was below target for muscle building.",
-                            language
-                        )
+                        trEnFmt("Kas gelişimi için alınan kalori ({0} kcal) hedefin altında kaldı.", "Calorie intake ({0} kcal) was below target for muscle building.", caloriesIntake, lang = language)
                     )
                     recommendations.add(
                         trEn(
@@ -221,11 +190,7 @@ class HealthReportAiGenerator(
             FitnessGoal.MAINTAIN -> {
                 if (abs(netCalories - targetCalories) <= 250) {
                     highlights.add(
-                        trEn(
-                            "Form koruma dengeniz ($netCalories net kcal) hedefinizle uyumlu.",
-                            "Your maintenance balance ($netCalories net kcal) aligns well with your goal.",
-                            language
-                        )
+                        trEnFmt("Form koruma dengeniz ({0} net kcal) hedefinizle uyumlu.", "Your maintenance balance ({0} net kcal) aligns well with your goal.", netCalories, lang = language)
                     )
                 }
             }
@@ -233,11 +198,7 @@ class HealthReportAiGenerator(
 
         if (fiberG < goal.fiberG * 0.6) {
             warnings.add(
-                trEn(
-                    "Lif alımı düşük (${fiberG.toInt()}g / ${goal.fiberG.toInt()}g).",
-                    "Fiber intake is low (${fiberG.toInt()}g / ${goal.fiberG.toInt()}g).",
-                    language
-                )
+                trEnFmt("Lif alımı düşük ({0}g / {1}g).", "Fiber intake is low ({0}g / {1}g).", fiberG.toInt(), goal.fiberG.toInt(), lang = language)
             )
             recommendations.add(
                 trEn(
@@ -248,26 +209,18 @@ class HealthReportAiGenerator(
             )
         } else {
             highlights.add(
-                trEn(
-                    "Lif tüketiminiz (${fiberG.toInt()}g) kan şekeri dengesini destekliyor.",
-                    "Your fiber intake (${fiberG.toInt()}g) supports steady blood sugar levels.",
-                    language
-                )
+                trEnFmt("Lif tüketiminiz ({0}g) kan şekeri dengesini destekliyor.", "Your fiber intake ({0}g) supports steady blood sugar levels.", fiberG.toInt(), lang = language)
             )
         }
 
         if (vitDUg < goal.vitaminDUg * 0.4 || magnesiumMg < goal.magnesiumMg * 0.5) {
             recommendations.add(
-                trEn(
-                    "Mikro besin dengesi için D vitamini ve Magnezyum (${magnesiumMg.toInt()}/${goal.magnesiumMg.toInt()} mg) seviyenizi desteklemeyi unutmayın.",
-                    "Remember to support your Vitamin D and Magnesium (${magnesiumMg.toInt()}/${goal.magnesiumMg.toInt()} mg) intake for micronutrient balance.",
-                    language
-                )
+                trEnFmt("Mikro besin dengesi için D vitamini ve Magnezyum ({0}/{1} mg) seviyenizi desteklemeyi unutmayın.", "Remember to support your Vitamin D and Magnesium ({0}/{1} mg) intake for micronutrient balance.", magnesiumMg.toInt(), goal.magnesiumMg.toInt(), lang = language)
             )
         }
 
         val headline = when {
-            caloriesIntake == 0 && dayWorkouts.isEmpty() -> trEn("Kayıt Bekleniyor: $dateIso", "Awaiting Logs: $dateIso", language)
+            caloriesIntake == 0 && dayWorkouts.isEmpty() -> trEnFmt("Kayıt Bekleniyor: {0}", "Awaiting Logs: {0}", dateIso, lang = language)
             totalScore >= 85 -> trEn("Mükemmel Biyotelemetri Uyumu! 🔥", "Outstanding Bio-Telemetry Alignment! 🔥", language)
             totalScore >= 70 -> trEn("Dengeli ve Hedefe Odaklı Gün 💪", "Balanced & Goal-Focused Day 💪", language)
             totalScore >= 50 -> trEn("Geliştirilebilir Günlük Performans ⚡", "Room to Improve Daily Performance ⚡", language)
@@ -276,11 +229,7 @@ class HealthReportAiGenerator(
 
         val formattedDate = formatDisplayDateTr(dateIso, language)
         val proteinPct = ((proteinG / targetProteinG.coerceAtLeast(1.0)) * 100).roundToInt()
-        val baseSummary = trEn(
-            "$formattedDate tarihinde toplam $caloriesIntake kcal besin aldınız ve egzersizlerle $caloriesBurned kcal yaktınız (Net: $netCalories kcal). $goalTitle hedefiniz doğrultusunda günlük protein ihtiyacınızın %$proteinPct kadarı karşılandı.",
-            "On $formattedDate, you consumed $caloriesIntake kcal and burned $caloriesBurned kcal through exercise (Net: $netCalories kcal). Toward your $goalTitle goal, $proteinPct% of your daily protein target was met.",
-            language
-        )
+        val baseSummary = trEnFmt("{0} tarihinde toplam {1} kcal besin aldınız ve egzersizlerle {2} kcal yaktınız (Net: {3} kcal). {4} hedefiniz doğrultusunda günlük protein ihtiyacınızın %{5} kadarı karşılandı.", "On {0}, you consumed {1} kcal and burned {2} kcal through exercise (Net: {3} kcal). Toward your {4} goal, {5}% of your daily protein target was met.", formattedDate, caloriesIntake, caloriesBurned, netCalories, goalTitle, proteinPct, lang = language)
 
         return HealthAiReport(
             id = "report_daily_${userId}_$dateIso",
@@ -385,19 +334,11 @@ class HealthReportAiGenerator(
 
         if (activeFoodDays.size >= 5) {
             highlights.add(
-                trEn(
-                    "Haftanın ${activeFoodDays.size}/7 günü düzenli beslenme kaydı tutarak yüksek disiplin gösterdiniz.",
-                    "Great consistency! You logged nutrition on ${activeFoodDays.size}/7 days this week.",
-                    language
-                )
+                trEnFmt("Haftanın {0}/7 günü düzenli beslenme kaydı tutarak yüksek disiplin gösterdiniz.", "Great consistency! You logged nutrition on {0}/7 days this week.", activeFoodDays.size, lang = language)
             )
         } else {
             warnings.add(
-                trEn(
-                    "Bu hafta yalnızca ${activeFoodDays.size}/7 gün beslenme kaydı girildi.",
-                    "Nutrition was only logged on ${activeFoodDays.size}/7 days this week.",
-                    language
-                )
+                trEnFmt("Bu hafta yalnızca {0}/7 gün beslenme kaydı girildi.", "Nutrition was only logged on {0}/7 days this week.", activeFoodDays.size, lang = language)
             )
             recommendations.add(
                 trEn(
@@ -411,19 +352,11 @@ class HealthReportAiGenerator(
         val weeklyProtPct = ((avgProteinG / targetProteinG.coerceAtLeast(1.0)) * 100).roundToInt()
         if (avgProteinG >= targetProteinG * 0.88) {
             highlights.add(
-                trEn(
-                    "Haftalık ortalama protein alımınız (${avgProteinG.toInt()}g/gün), $goalTitle hedefinizle (%$weeklyProtPct) uyumlu.",
-                    "Your weekly average protein (${avgProteinG.toInt()}g/day) aligns with your $goalTitle goal ($weeklyProtPct%).",
-                    language
-                )
+                trEnFmt("Haftalık ortalama protein alımınız ({0}g/gün), {1} hedefinizle (%{2}) uyumlu.", "Your weekly average protein ({0}g/day) aligns with your {1} goal ({2}%).", avgProteinG.toInt(), goalTitle, weeklyProtPct, lang = language)
             )
         } else {
             warnings.add(
-                trEn(
-                    "Haftalık ortalama protein (${avgProteinG.toInt()}g/gün), hedefinizin (${targetProteinG.toInt()}g) altında kaldı.",
-                    "Weekly average protein (${avgProteinG.toInt()}g/day) fell short of your ${targetProteinG.toInt()}g target.",
-                    language
-                )
+                trEnFmt("Haftalık ortalama protein ({0}g/gün), hedefinizin ({1}g) altında kaldı.", "Weekly average protein ({0}g/day) fell short of your {1}g target.", avgProteinG.toInt(), targetProteinG.toInt(), lang = language)
             )
             recommendations.add(
                 trEn(
@@ -436,19 +369,11 @@ class HealthReportAiGenerator(
 
         if (workoutCount >= 3 || totalWorkoutMinutes >= 120) {
             highlights.add(
-                trEn(
-                    "Hafta boyunca $workoutCount antrenman ile toplam $totalWorkoutMinutes dk spor yaptınız ve $totalCaloriesBurned kcal yaktınız.",
-                    "Across $workoutCount workout(s), you trained for $totalWorkoutMinutes min and burned $totalCaloriesBurned kcal this week.",
-                    language
-                )
+                trEnFmt("Hafta boyunca {0} antrenman ile toplam {1} dk spor yaptınız ve {2} kcal yaktınız.", "Across {0} workout(s), you trained for {1} min and burned {2} kcal this week.", workoutCount, totalWorkoutMinutes, totalCaloriesBurned, lang = language)
             )
         } else {
             warnings.add(
-                trEn(
-                    "Haftalık egzersiz hacmi ($workoutCount antrenman, $totalWorkoutMinutes dk) ideal seviyenin (150 dk/hafta) altında.",
-                    "Weekly exercise volume ($workoutCount workouts, $totalWorkoutMinutes min) is below the 150 min/week benchmark.",
-                    language
-                )
+                trEnFmt("Haftalık egzersiz hacmi ({0} antrenman, {1} dk) ideal seviyenin (150 dk/hafta) altında.", "Weekly exercise volume ({0} workouts, {1} min) is below the 150 min/week benchmark.", workoutCount, totalWorkoutMinutes, lang = language)
             )
             recommendations.add(
                 trEn(
@@ -463,19 +388,11 @@ class HealthReportAiGenerator(
             FitnessGoal.LOSE_WEIGHT -> {
                 if (weightDelta < 0.0) {
                     highlights.add(
-                        trEn(
-                            "Kilo verme hedefiniz doğrultusunda bu hafta ${abs(weightDelta)} kg düşüş sağladınız ($startWeight → $endWeight kg).",
-                            "Great progress toward fat loss: you dropped ${abs(weightDelta)} kg this week ($startWeight → $endWeight kg).",
-                            language
-                        )
+                        trEnFmt("Kilo verme hedefiniz doğrultusunda bu hafta {0} kg düşüş sağladınız ({1} → {2} kg).", "Great progress toward fat loss: you dropped {0} kg this week ({1} → {2} kg).", abs(weightDelta), startWeight, endWeight, lang = language)
                     )
                 } else if (weightDelta > 0.3) {
                     warnings.add(
-                        trEn(
-                            "Kilo verme hedefinde olmanıza rağmen bu hafta +$weightDelta kg artış gözlemlendi.",
-                            "Weight increased by +$weightDelta kg this week despite a fat-loss goal.",
-                            language
-                        )
+                        trEnFmt("Kilo verme hedefinde olmanıza rağmen bu hafta +{0} kg artış gözlemlendi.", "Weight increased by +{0} kg this week despite a fat-loss goal.", weightDelta, lang = language)
                     )
                     recommendations.add(
                         trEn(
@@ -489,19 +406,11 @@ class HealthReportAiGenerator(
             FitnessGoal.BODY_RECOMP -> {
                 if (weightDelta in -0.6..0.1 && avgProteinG >= targetProteinG * 0.85) {
                     highlights.add(
-                        trEn(
-                            "Body Recomp için ideal hafta: kilonuz kontrollü ilerlerken ($startWeight → $endWeight kg) yüksek protein kas artışını destekledi.",
-                            "Ideal Body Recomp week: steady weight trend ($startWeight → $endWeight kg) paired with high protein supported lean muscle gain.",
-                            language
-                        )
+                        trEnFmt("Body Recomp için ideal hafta: kilonuz kontrollü ilerlerken ({0} → {1} kg) yüksek protein kas artışını destekledi.", "Ideal Body Recomp week: steady weight trend ({0} → {1} kg) paired with high protein supported lean muscle gain.", startWeight, endWeight, lang = language)
                     )
                 } else if (weightDelta > 0.35) {
                     warnings.add(
-                        trEn(
-                            "Body Recomp hedefinde bu hafta +$weightDelta kg artış görüldü; kalori açığı korunamamış olabilir.",
-                            "Weight rose by +$weightDelta kg during Body Recomp; the mild deficit may not have held.",
-                            language
-                        )
+                        trEnFmt("Body Recomp hedefinde bu hafta +{0} kg artış görüldü; kalori açığı korunamamış olabilir.", "Weight rose by +{0} kg during Body Recomp; the mild deficit may not have held.", weightDelta, lang = language)
                     )
                     recommendations.add(
                         trEn(
@@ -515,19 +424,11 @@ class HealthReportAiGenerator(
             FitnessGoal.BUILD_MUSCLE -> {
                 if (weightDelta >= 0.0 && avgProteinG >= targetProteinG * 0.85) {
                     highlights.add(
-                        trEn(
-                            "Kas inşası sürecinde vücut kütleniz ($endWeight kg) ve protein sentez dengeniz olumlu ilerliyor.",
-                            "Body mass ($endWeight kg) and protein synthesis are trending positively for muscle gain.",
-                            language
-                        )
+                        trEnFmt("Kas inşası sürecinde vücut kütleniz ({0} kg) ve protein sentez dengeniz olumlu ilerliyor.", "Body mass ({0} kg) and protein synthesis are trending positively for muscle gain.", endWeight, lang = language)
                     )
                 } else if (weightDelta < -0.5) {
                     warnings.add(
-                        trEn(
-                            "Kaslanma döneminde haftalık ${abs(weightDelta)} kg kayıp yaşandı; kalori açığı oluşmuş olabilir.",
-                            "You lost ${abs(weightDelta)} kg during a muscle-gain phase; you may be in a calorie deficit.",
-                            language
-                        )
+                        trEnFmt("Kaslanma döneminde haftalık {0} kg kayıp yaşandı; kalori açığı oluşmuş olabilir.", "You lost {0} kg during a muscle-gain phase; you may be in a calorie deficit.", abs(weightDelta), lang = language)
                     )
                     recommendations.add(
                         trEn(
@@ -541,11 +442,7 @@ class HealthReportAiGenerator(
             FitnessGoal.MAINTAIN -> {
                 if (abs(weightDelta) <= 0.4) {
                     highlights.add(
-                        trEn(
-                            "Haftalık kilo dengeniz ($endWeight kg, değişim: $weightDelta kg) koruma hedefinizle tam uyumlu.",
-                            "Your weekly weight stability ($endWeight kg, delta: $weightDelta kg) matches your maintenance target.",
-                            language
-                        )
+                        trEnFmt("Haftalık kilo dengeniz ({0} kg, değişim: {1} kg) koruma hedefinizle tam uyumlu.", "Your weekly weight stability ({0} kg, delta: {1} kg) matches your maintenance target.", endWeight, weightDelta, lang = language)
                     )
                 }
             }
@@ -553,11 +450,7 @@ class HealthReportAiGenerator(
 
         val periodLabel = formatWeekRangeTr(mondayIso, sundayIso, language)
         val headline = when {
-            activeFoodDays.isEmpty() && weekWorkouts.isEmpty() -> trEn(
-                "$periodLabel Haftası İçin Kayıt Yok",
-                "No Logs for Week of $periodLabel",
-                language
-            )
+            activeFoodDays.isEmpty() && weekWorkouts.isEmpty() -> trEnFmt("{0} Haftası İçin Kayıt Yok", "No Logs for Week of {0}", periodLabel, lang = language)
             totalScore >= 85 -> trEn("Şampiyon Haftası! Hedeflerle Tam Uyum 🏆", "Champion Week! Full Target Alignment 🏆", language)
             totalScore >= 70 -> trEn("İstikrarlı ve Güçlü Haftalık Performans 💪", "Consistent & Strong Weekly Performance 💪", language)
             totalScore >= 50 -> trEn("Dengeli Hafta — Yeni Haftada Vites Artıralım ⚡", "Balanced Week — Let's Level Up Next Week ⚡", language)
@@ -565,11 +458,7 @@ class HealthReportAiGenerator(
         }
 
         val deltaText = if (weightDelta >= 0) "+$weightDelta" else "$weightDelta"
-        val summary = trEn(
-            "$periodLabel haftasında ${activeFoodDays.size} gün beslenme ve $workoutCount antrenman kaydedildi. Günlük ortalama $avgCaloriesIntake kcal alındı, toplam $totalCaloriesBurned kcal egzersizle yakıldı. Kilo trendi: $startWeight kg → $endWeight kg ($deltaText kg).",
-            "During $periodLabel, ${activeFoodDays.size} nutrition day(s) and $workoutCount workout(s) were logged. Daily average intake was $avgCaloriesIntake kcal with $totalCaloriesBurned kcal burned through exercise. Weight trend: $startWeight kg → $endWeight kg ($deltaText kg).",
-            language
-        )
+        val summary = trEnFmt("{0} haftasında {1} gün beslenme ve {2} antrenman kaydedildi. Günlük ortalama {3} kcal alındı, toplam {4} kcal egzersizle yakıldı. Kilo trendi: {5} kg → {6} kg ({7} kg).", "During {0}, {1} nutrition day(s) and {2} workout(s) were logged. Daily average intake was {3} kcal with {4} kcal burned through exercise. Weight trend: {5} kg → {6} kg ({7} kg).", periodLabel, activeFoodDays.size, workoutCount, avgCaloriesIntake, totalCaloriesBurned, startWeight, endWeight, deltaText, lang = language)
 
         return HealthAiReport(
             id = "report_weekly_${userId}_$mondayIso",

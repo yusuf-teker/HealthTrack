@@ -4,6 +4,7 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.utils.BodyCompositionCalculator
@@ -465,11 +466,7 @@ class DeviceHealthSyncManager(
     ): String {
         val minUnit = trEn("dk", "min", language)
         if (record.category == DeviceExerciseCategory.DAILY_STEPS && (record.steps ?: 0) > 0) {
-            return trEn(
-                "${record.steps} Adım • Günlük Hareket (~$durationMinutes dk)",
-                "${record.steps} Steps • Daily Activity (~$durationMinutes min)",
-                language
-            )
+            return trEnFmt("{0} Adım • Günlük Hareket (~{1} dk)", "{0} Steps • Daily Activity (~{1} min)", record.steps, durationMinutes, lang = language)
         }
         val rawCustomTitle = record.customTitle
             ?.trim()
@@ -501,10 +498,10 @@ class DeviceHealthSyncManager(
             badges.add("$km km")
         }
         record.steps?.takeIf { it > 0 }?.let { steps ->
-            badges.add(trEn("$steps adım", "$steps steps", language))
+            badges.add(trEnFmt("{0} adım", "{0} steps", steps, lang = language))
         }
         record.avgHeartRateBpm?.takeIf { it in 40..230 }?.let { bpm ->
-            badges.add(trEn("Ort. $bpm bpm", "Avg. $bpm bpm", language))
+            badges.add(trEnFmt("Ort. {0} bpm", "Avg. {0} bpm", bpm, lang = language))
         }
         if (usedMetFallback) {
             badges.add(trEn("MET kalori hesabı", "MET calorie estimate", language))

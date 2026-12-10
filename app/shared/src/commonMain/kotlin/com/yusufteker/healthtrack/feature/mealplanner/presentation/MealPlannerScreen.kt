@@ -64,6 +64,7 @@ import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.Wi
 import com.yusufteker.healthtrack.feature.mealplanner.presentation.components.WizardSwipeDeckStep
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 
@@ -78,10 +79,7 @@ fun MealPlannerScreen(
     modifier: Modifier = Modifier
 ) {
     val topBarTitle = when (state.mode) {
-        MealPlannerMode.WIZARD -> str(
-            "Ne Yesem? • Adım ${state.wizardStep.stepNumber}/4",
-            "Meal Planner • Step ${state.wizardStep.stepNumber}/4"
-        )
+        MealPlannerMode.WIZARD -> strFmt("Ne Yesem? • Adım {0}/4", "Meal Planner • Step {0}/4", state.wizardStep.stepNumber)
         MealPlannerMode.GENERATING -> str("Planın Hazırlanıyor", "Building Your Plan")
         MealPlannerMode.WEEKLY_PLAN -> str("Haftalık Yemek Planın 🥗", "Your Weekly Meal Plan 🥗")
         MealPlannerMode.RECIPE_DETAIL -> str("Tarif Detayı", "Recipe Details")

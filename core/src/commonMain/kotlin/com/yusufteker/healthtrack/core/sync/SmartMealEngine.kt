@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.sync
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.CustomFoodItem
 import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
@@ -515,27 +516,15 @@ object SmartMealEngine {
                 if (custom.fiberG >= 4.0) add(trEn("Lif Zengin", "High Fiber", language))
             }
             val instructions = if (prepTime <= 0) {
-                trEn(
-                    "Doğrudan tüketime hazır ${custom.name} (${custom.portionUnit}) porsiyonu. Aç ve anında ye!",
-                    "Ready-to-eat ${custom.name} (${custom.portionUnit}) serving. Grab and enjoy immediately!",
-                    language
-                )
+                trEnFmt("Doğrudan tüketime hazır {0} ({1}) porsiyonu. Aç ve anında ye!", "Ready-to-eat {0} ({1}) serving. Grab and enjoy immediately!", custom.name, custom.portionUnit, lang = language)
             } else {
-                trEn(
-                    "Kendi veritabanınızda kayıtlı ${custom.name} (${custom.portionUnit}) porsiyonu.",
-                    "Saved ${custom.name} (${custom.portionUnit}) serving from your personal library.",
-                    language
-                )
+                trEnFmt("Kendi veritabanınızda kayıtlı {0} ({1}) porsiyonu.", "Saved {0} ({1}) serving from your personal library.", custom.name, custom.portionUnit, lang = language)
             }
             userDbSuggestions.add(
                 SmartMealSuggestion(
                     id = "db_custom_${custom.id}",
                     title = custom.name,
-                    subtitle = trEn(
-                        "📦 Kendi Kütüphanenizden (${custom.brand ?: custom.portionUnit})",
-                        "📦 From Your Library (${custom.brand ?: custom.portionUnit})",
-                        language
-                    ),
+                    subtitle = trEnFmt("📦 Kendi Kütüphanenizden ({0})", "📦 From Your Library ({0})", custom.brand ?: custom.portionUnit, lang = language),
                     tags = tags,
                     prepTimeMinutes = prepTime,
                     ingredients = ingredientsList,
@@ -561,27 +550,15 @@ object SmartMealEngine {
                     if (freq.proteinG >= 20.0) add(trEn("Yüksek Protein", "High Protein", language))
                 }
                 val instructions = if (prepTime <= 0) {
-                    trEn(
-                        "Doğrudan tüketime hazır ${freq.name} porsiyonu. Aç ve anında tüket!",
-                        "Ready-to-eat ${freq.name} serving. Grab and enjoy right away!",
-                        language
-                    )
+                    trEnFmt("Doğrudan tüketime hazır {0} porsiyonu. Aç ve anında tüket!", "Ready-to-eat {0} serving. Grab and enjoy right away!", freq.name, lang = language)
                 } else {
-                    trEn(
-                        "Daha önce sıkça tükettiğiniz pratik ${freq.name} porsiyonu.",
-                        "Practical ${freq.name} serving you've frequently logged before.",
-                        language
-                    )
+                    trEnFmt("Daha önce sıkça tükettiğiniz pratik {0} porsiyonu.", "Practical {0} serving you've frequently logged before.", freq.name, lang = language)
                 }
                 userDbSuggestions.add(
                     SmartMealSuggestion(
                         id = "db_freq_${freq.id.ifBlank { freq.name.hashCode().toString() }}",
                         title = freq.name,
-                        subtitle = trEn(
-                            "⭐ Sık Tükettiğiniz Favori (${freq.formattedPortion})",
-                            "⭐ Frequent Favorite (${freq.formattedPortion})",
-                            language
-                        ),
+                        subtitle = trEnFmt("⭐ Sık Tükettiğiniz Favori ({0})", "⭐ Frequent Favorite ({0})", freq.formattedPortion, lang = language),
                         tags = tags,
                         prepTimeMinutes = prepTime,
                         ingredients = listOf("${freq.formattedPortion} ${freq.name}"),
@@ -716,11 +693,7 @@ object SmartMealEngine {
                 NutrientSynergyTip(
                     id = "tip_fiber_water",
                     title = trEn("🌾 Yüksek Lif Aldınız: Bol Su İçin", "🌾 High Fiber Intake: Hydrate Well", language),
-                    description = trEn(
-                        "Bugün ${totalFiber.toInt()}g lif aldınız. Liflerin bağırsakta şişip sindirimi rahatlatması ve kramp oluşmaması için lütfen su tüketiminizi en az 500ml artırın.",
-                        "You consumed ${totalFiber.toInt()}g of fiber today. Drink at least 500ml more water so fiber digests smoothly and keeps you comfortable.",
-                        language
-                    ),
+                    description = trEnFmt("Bugün {0}g lif aldınız. Liflerin bağırsakta şişip sindirimi rahatlatması ve kramp oluşmaması için lütfen su tüketiminizi en az 500ml artırın.", "You consumed {0}g of fiber today. Drink at least 500ml more water so fiber digests smoothly and keeps you comfortable.", totalFiber.toInt(), lang = language),
                     highlightNutrient = trEn("Lif + Hidrasyon", "Fiber + Hydration", language)
                 )
             )

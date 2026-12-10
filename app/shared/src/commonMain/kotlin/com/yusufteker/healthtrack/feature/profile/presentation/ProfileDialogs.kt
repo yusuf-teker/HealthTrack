@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 
@@ -293,10 +294,7 @@ internal fun EditBodyProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = str(
-                        "Güncel kilonuz (${state.weightKg} kg) Kilo sekmesinden otomatik güncellenir.",
-                        "Your current weight (${state.weightKg} kg) updates automatically from the Weight tab."
-                    ),
+                    text = strFmt("Güncel kilonuz ({0} kg) Kilo sekmesinden otomatik güncellenir.", "Your current weight ({0} kg) updates automatically from the Weight tab.", state.weightKg),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

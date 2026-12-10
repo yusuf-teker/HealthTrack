@@ -79,6 +79,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.CrossedBarbellPlusIcon
 import com.yusufteker.healthtrack.ui.components.DaysStripSelector
 import com.yusufteker.healthtrack.ui.components.DeviceConnectHintCard
@@ -189,10 +190,7 @@ fun WorkoutScreen(
             text = {
                 val displayTitle = workout.displayTitle(lang)
                 Text(
-                    text = str(
-                        "\"$displayTitle\" (${workout.caloriesBurned} kcal) kaydını silmek istediğinize emin misiniz?",
-                        "Are you sure you want to delete \"$displayTitle\" (${workout.caloriesBurned} kcal)?"
-                    )
+                    text = strFmt("\"{0}\" ({1} kcal) kaydını silmek istediğinize emin misiniz?", "Are you sure you want to delete \"{0}\" ({1} kcal)?", displayTitle, workout.caloriesBurned)
                 )
             },
             confirmButton = {
@@ -896,7 +894,7 @@ private fun WorkoutStrainHeroCard(
                             }
                         } else {
                             Text(
-                                text = str("%$percentage", "$percentage%"),
+                                text = strFmt("%{0}", "{0}%", percentage),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = pillAccentColor,
@@ -1048,10 +1046,7 @@ private fun WorkoutStrainHeroCard(
                 ) {
                     WorkoutTelemetryMetricTile(
                         label = str("Aktif Süre", "Active Time"),
-                        valueText = str(
-                            "${state.totalDurationMinutes}/${state.targetDurationMinutes} dk",
-                            "${state.totalDurationMinutes}/${state.targetDurationMinutes}m"
-                        ),
+                        valueText = strFmt("{0}/{1} dk", "{0}/{1}m", state.totalDurationMinutes, state.targetDurationMinutes),
                         progress = durationProgress,
                         accentColor = HealthColors.Primary,
                         isDark = isDark
@@ -1480,7 +1475,7 @@ private fun DailyStepsTelemetryCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
                         Text(
-                            text = str("~${dailySteps.durationMinutes} dk hareket", "~${dailySteps.durationMinutes} min active"),
+                            text = strFmt("~{0} dk hareket", "~{0} min active", dailySteps.durationMinutes),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1513,12 +1508,12 @@ private fun DailyStepsTelemetryCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = str("Hedef ${dailySteps.stepTarget} adım", "Goal ${dailySteps.stepTarget} steps"),
+                        text = strFmt("Hedef {0} adım", "Goal {0} steps", dailySteps.stepTarget),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                     Text(
-                        text = str("%$percentage", "$percentage%"),
+                        text = strFmt("%{0}", "{0}%", percentage),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         fontWeight = FontWeight.Bold,
                         color = HealthColors.Primary
@@ -1573,7 +1568,7 @@ private fun WorkoutTelemetrySection(
         ) {
             if (durationMinutes > 0) {
                 WorkoutTelemetryBadge(
-                    text = str("⏱️ $durationMinutes dk", "⏱️ $durationMinutes min"),
+                    text = strFmt("⏱️ {0} dk", "⏱️ {0} min", durationMinutes),
                     tint = Color(0xFFF59E0B)
                 )
             }
@@ -1709,10 +1704,7 @@ private fun WorkoutProgramBannerCard(
                                     "Bugün dinlenme günü",
                                     "Rest day today"
                                 )
-                                else -> str(
-                                    "${scheduledDay.exercises.size} hareket • ~$estMinutes dk • ~$estCalories kcal",
-                                    "${scheduledDay.exercises.size} exercises • ~$estMinutes min • ~$estCalories kcal"
-                                )
+                                else -> strFmt("{0} hareket • ~{1} dk • ~{2} kcal", "{0} exercises • ~{1} min • ~{2} kcal", scheduledDay.exercises.size, estMinutes, estCalories)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1754,10 +1746,7 @@ private fun WorkoutProgramBannerCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = str(
-                                "📩 $pendingSharedProgramsCount arkadaşın sana haftalık program paylaştı!",
-                                "📩 $pendingSharedProgramsCount friend(s) shared a weekly program with you!"
-                            ),
+                            text = strFmt("📩 {0} arkadaşın sana haftalık program paylaştı!", "📩 {0} friend(s) shared a weekly program with you!", pendingSharedProgramsCount),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF10B981),

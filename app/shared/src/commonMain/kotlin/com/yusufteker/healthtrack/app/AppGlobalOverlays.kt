@@ -40,6 +40,7 @@ import com.yusufteker.healthtrack.HealthTab
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.ChallengesOverviewResponseDto
 import com.yusufteker.healthtrack.core.model.ChallengeStatus
 import com.yusufteker.healthtrack.core.model.DeviceHealthSnapshot
@@ -245,11 +246,7 @@ fun BoxScope.AppGlobalOverlays(
                     val musclePart = reading.muscleMassKg?.let {
                         " • $it kg ${trEn("Kas", "Muscle", currentLanguage)}"
                     }.orEmpty()
-                    val msg = trEn(
-                        "Tartı ölçümü başarıyla kaydedildi: ${reading.weightKg} kg$fatPart$musclePart",
-                        "Scale reading saved: ${reading.weightKg} kg$fatPart$musclePart",
-                        currentLanguage
-                    )
+                    val msg = trEnFmt("Tartı ölçümü başarıyla kaydedildi: {0} kg{1}{2}", "Scale reading saved: {0} kg{1}{2}", reading.weightKg, fatPart, musclePart, lang = currentLanguage)
                     navState.autoScaleSuccessMessage = msg
                     delay(4500L)
                     if (navState.autoScaleSuccessMessage == msg) {

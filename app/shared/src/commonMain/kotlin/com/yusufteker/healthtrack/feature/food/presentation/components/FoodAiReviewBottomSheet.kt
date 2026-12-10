@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.MealHealthEvaluation
 import com.yusufteker.healthtrack.core.model.MealHealthEvaluator
@@ -70,6 +71,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.LocalSpotlightController
 import com.yusufteker.healthtrack.ui.components.SpotlightInlineGuideBubble
@@ -275,7 +277,7 @@ internal fun mergeFoodItemsIntoSingleDish(
         .sumOf { it.baseAmount ?: 0.0 }
     val allWeightOrVolume = parsedSpecs.all { it.isWeightOrVolume && it.baseAmount != null }
     val unitSuffix = if (parsedSpecs.all { it.unit == "ml" }) "ml" else "g"
-    val itemCountLabel = trEn("${safeItems.size} malzeme", "${safeItems.size} items", language)
+    val itemCountLabel = trEnFmt("{0} malzeme", "{0} items", safeItems.size, lang = language)
 
     val portionLabel = if (allWeightOrVolume && weightVolumeTotal > 0.0) {
         "${formatEditableNumber(weightVolumeTotal)}$unitSuffix ($itemCountLabel)"
@@ -724,10 +726,7 @@ fun FoodAiReviewBottomSheet(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = str(
-                                            "${editableEntries.size} malzeme tek satırda birleştirilir (gramajları aşağıdan düzenleyebilirsiniz)",
-                                            "Merges ${editableEntries.size} ingredients into 1 meal (you can adjust weights below)"
-                                        ),
+                                        text = strFmt("{0} malzeme tek satırda birleştirilir (gramajları aşağıdan düzenleyebilirsiniz)", "Merges {0} ingredients into 1 meal (you can adjust weights below)", editableEntries.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -771,12 +770,9 @@ fun FoodAiReviewBottomSheet(
                 ) {
                     Text(
                         text = if (isMealPhotoMode) {
-                            str(
-                                "İçindekiler & Gramajlar (${editableEntries.size})",
-                                "Ingredients & Weights (${editableEntries.size})"
-                            )
+                            strFmt("İçindekiler & Gramajlar ({0})", "Ingredients & Weights ({0})", editableEntries.size)
                         } else {
-                            str("Ayrıştırılan Öğeler (${editableEntries.size})", "Parsed Items (${editableEntries.size})")
+                            strFmt("Ayrıştırılan Öğeler ({0})", "Parsed Items ({0})", editableEntries.size)
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
@@ -1117,10 +1113,7 @@ fun FoodAiReviewBottomSheet(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (aiResult.items.size > 1) {
-                                        str(
-                                            "Tümünü Envanterime Kaydet (${aiResult.items.size})",
-                                            "Save All to My Inventory (${aiResult.items.size})"
-                                        )
+                                        strFmt("Tümünü Envanterime Kaydet ({0})", "Save All to My Inventory ({0})", aiResult.items.size)
                                     } else {
                                         str("Ürünü Envanterime Kaydet", "Save Product to Inventory")
                                     },
@@ -1253,10 +1246,7 @@ fun FoodAiReviewBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = str(
-                                        "Onayla ve Günlüğe Ekle ($totalCalories kcal)",
-                                        "Confirm & Log ($totalCalories kcal)"
-                                    ),
+                                    text = strFmt("Onayla ve Günlüğe Ekle ({0} kcal)", "Confirm & Log ({0} kcal)", totalCalories),
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1829,10 +1819,7 @@ private fun ReviewFoodItemCard(
                         },
                         supportingText = {
                             Text(
-                                text = str(
-                                    "Boş bırakırsan önerilen ad (${entry.baseItem.name}) kullanılır",
-                                    "Leave blank to keep suggested name (${entry.baseItem.name})"
-                                ),
+                                text = strFmt("Boş bırakırsan önerilen ad ({0}) kullanılır", "Leave blank to keep suggested name ({0})", entry.baseItem.name),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
                             )
                         },
@@ -1848,19 +1835,13 @@ private fun ReviewFoodItemCard(
                             onValueChange = onAmountChange,
                             label = {
                                 Text(
-                                    str(
-                                        "Varsayılan Ölçü (${entry.spec.unit})",
-                                        "Default Size (${entry.spec.unit})"
-                                    )
+                                    strFmt("Varsayılan Ölçü ({0})", "Default Size ({0})", entry.spec.unit)
                                 )
                             },
                             suffix = { Text(entry.spec.unit, fontWeight = FontWeight.Bold) },
                             supportingText = {
                                 Text(
-                                    text = str(
-                                        "Ölçü değişince kalori ve makrolar otomatik ölçeklenir (${entry.baseItem.formattedPortion} → ${resolvedItem.formattedPortion})",
-                                        "Calories & macros scale automatically (${entry.baseItem.formattedPortion} → ${resolvedItem.formattedPortion})"
-                                    ),
+                                    text = strFmt("Ölçü değişince kalori ve makrolar otomatik ölçeklenir ({0} → {1})", "Calories & macros scale automatically ({0} → {1})", entry.baseItem.formattedPortion, resolvedItem.formattedPortion),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
                                 )
                             },
@@ -1949,10 +1930,7 @@ private fun ReviewFoodItemCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                     Text(
-                        text = str(
-                            "Karb: ${formatEditableNumber(resolvedItem.carbsG)}g",
-                            "Carbs: ${formatEditableNumber(resolvedItem.carbsG)}g"
-                        ),
+                        text = strFmt("Karb: {0}g", "Carbs: {0}g", formatEditableNumber(resolvedItem.carbsG)),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1962,10 +1940,7 @@ private fun ReviewFoodItemCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                     Text(
-                        text = str(
-                            "Yağ: ${formatEditableNumber(resolvedItem.fatG)}g",
-                            "Fat: ${formatEditableNumber(resolvedItem.fatG)}g"
-                        ),
+                        text = strFmt("Yağ: {0}g", "Fat: {0}g", formatEditableNumber(resolvedItem.fatG)),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -10,6 +10,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawChromeBar
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawErgonomicHandle
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFoamRollerPad
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
@@ -31,9 +32,9 @@ import kotlin.math.sin
 /**
  * Commercial Seated Leg Curl (`leg_curl`).
  * Side-profile view facing right:
- *  - Rear 9-plate selectorized weight stack & 4-pulley cable into knee-axis eccentric cam
- *  - Stationary upper thigh-lock foam roller securing thighs firmly against the seat
- *  - Swinging lever arm with lower ankle roller pressing against the BACK of the lower calves
+ *  - Rear 9-plate selectorized weight stack & 4-pulley cable into knee-axis eccentric cam (top wrap)
+ *  - Stationary upper thigh-lock foam roller + strut-mounted bilateral stabilization handles
+ *  - Rigid knee-coaxial swinging lever arm with posterior calf roller, zero brace collision
  *  - Smooth 82° extended start -> 8° curled peak with dynamic hamstring activation glow
  */
 object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
@@ -60,31 +61,37 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
             accent = accent
         )
 
-        // 2. Structural Frame
-        val camPivot = Offset(204f, 152f)
+        // 2. Structural Frame (coaxial cam pivot aligned with knee; rear pulley upright mounted)
+        val camPivot = Offset(202f, 148f)
         drawRubberMachineFoot(120f, floorY, 18f)
         drawRubberMachineFoot(222f, floorY, 20f)
 
         drawSteelBeam(Offset(88f, floorY - 5f), Offset(228f, floorY - 5f), thickness = 7.5f)
+        drawSteelBeam(Offset(104f, 166f), Offset(104f, 46f), thickness = 6.0f)
+        drawSteelBeam(Offset(96f, 46f), Offset(104f, 46f), thickness = 5.5f)
         drawSteelBeam(Offset(132f, floorY - 5f), Offset(132f, 166f), thickness = 8.0f)
-        drawSteelBeam(Offset(206f, floorY - 5f), camPivot, thickness = 8.5f)
-        drawSteelBeam(Offset(92f, 166f), Offset(206f, 166f), thickness = 7.5f)
-        drawSteelBeam(Offset(172f, floorY - 6f), Offset(205f, 190f), thickness = 5.5f)
+        drawSteelBeam(Offset(204f, floorY - 5f), camPivot, thickness = 8.5f)
+        drawSteelBeam(Offset(92f, 166f), Offset(204f, 166f), thickness = 7.5f)
+        // Diagonal brace kept well left of swinging roller path
+        drawSteelBeam(Offset(152f, floorY - 6f), Offset(180f, 166f), thickness = 5.5f)
 
         // Sliding backrest rail & backrest spine
         drawChromeBar(Offset(108f, 152f), Offset(136f, 152f), thickness = 4.8f)
         drawCircle(color = accent, radius = 3.0f, center = Offset(122f, 159f))
         drawSteelBeam(Offset(131f, 160f), Offset(114f, 82f), thickness = 6.0f)
 
-        // Upper thigh-lock roller support post rising from front frame
+        // Upper thigh-lock roller support post & handle mount rising from front frame
         val thighLockPos = Offset(188f, 130f)
+        val nearGrip = Offset(175f, 136f)
+        val farGrip = Offset(180f, 134f)
         drawSteelBeam(Offset(180f, 162f), Offset(186f, 132f), thickness = 5.0f)
+        drawSteelBeam(thighLockPos, nearGrip, thickness = 4.2f)
 
-        // 3. Multi-Pulley Cable Routing
+        // 3. Multi-Pulley Cable Routing (wrapping TOP of cam so clockwise curl lifts stack)
         val pTopTower = Offset(66f, 46f)
         val pRearTop = Offset(104f, 46f)
         val pRearLow = Offset(104f, 166f)
-        val pCamEntry = Offset(174f, 162f)
+        val pCamEntry = Offset(174f, 142f)
         drawBraidedCable(
             listOf(
                 stackCableAnchor,
@@ -92,7 +99,7 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
                 pRearTop,
                 pRearLow,
                 pCamEntry,
-                Offset(camPivot.x, camPivot.y + 11f)
+                Offset(camPivot.x, camPivot.y - 11f)
             )
         )
         drawPulleyWheel(pTopTower, radius = 6.0f)
@@ -104,20 +111,19 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
         drawLeatherPad(center = Offset(127f, 114f), width = 16f, height = 74f, angleDeg = -11f, cornerRadius = 6.5f)
         drawLeatherPad(center = Offset(164f, 158f), width = 76f, height = 14f, angleDeg = -3.5f, cornerRadius = 6f)
 
-        // 5. Shin Flexion Kinematics: Start extended (82°) -> Peak curled under seat (8°)
-        val phiDeg = lerp(82f, 8f, p)
+        // 5. Shin Flexion Kinematics: Start extended (82°) -> Peak curled under seat (10°)
+        val phiDeg = lerp(82f, 10f, p)
         val phiRad = phiDeg * PI.toFloat() / 180f
         val shinUx = sin(phiRad)
         val shinUy = cos(phiRad)
-        // Normal pointing toward the BACK of the calf/ankle
         val backNx = -cos(phiRad)
         val backNy = sin(phiRad)
 
         val hip = Offset(148f, 146f)
         val shoulder = Offset(135f, 95f)
-        val neckBase = Offset(137f, 85f)
+        val neckBase = Offset(shoulder.x - 1.5f, shoulder.y - 10f)
 
-        val nearKnee = Offset(202f, 148f)
+        val nearKnee = camPivot
         val farKnee = Offset(207f, 146f)
         val shinLen = 62f
 
@@ -131,15 +137,14 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
             nearKnee.y + shinUy * rollerDist + backNy * 12.2f
         )
 
-        // Far-side end of both rollers
+        // Far-side end of both rollers & far handle
         drawFoamRollerPad(center = thighLockPos + Offset(5f, -2.5f), radius = 8.8f, accent = accent.copy(alpha = 0.45f))
         drawFoamRollerPad(center = rollerCenter + Offset(5f, -2.5f), radius = 8.4f, accent = accent.copy(alpha = 0.45f))
+        drawErgonomicHandle(farGrip, gripLength = 11f, angleDeg = 82f, accent = accent.copy(alpha = 0.5f))
 
         // 6. Realistic Seated Athlete
-        // 6a. Far arm gripping thigh-lock / side stabilization handle
-        val farGrip = Offset(180f, 134f)
         val farShoulder = shoulder + Offset(5f, -1.5f)
-        val farElbow = solveTwoBoneIk(farShoulder, farGrip, 42f, 40f, bendDir = 1f)
+        val farElbow = solveTwoBoneIk(farShoulder, farGrip, 36f, 36f, bendDir = 1f)
         drawSculptedLimb(
             farShoulder, farElbow, r1 = 7.4f, r2 = 5.4f,
             lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
@@ -150,7 +155,7 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
         )
         drawGrippingHand(farGrip, isFar = true)
 
-        // 6b. Far leg
+        // Far leg
         val farHip = Offset(153f, 144f)
         drawSculptedLimb(
             farHip, farKnee, r1 = 12.0f, r2 = 8.4f,
@@ -164,7 +169,7 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
         )
         drawRotatedTrainingSneaker(farAnkle, footAngleDeg = footAngleDeg, accent = accent, isFar = true)
 
-        // 6c. Near leg (Hamstrings contracting underneath thigh)
+        // Near leg (Hamstrings contracting underneath thigh)
         drawSculptedLimb(
             hip, nearKnee, r1 = 13.0f, r2 = 9.0f,
             muscleBulgeFront = 0.16f,
@@ -190,16 +195,15 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
         )
         drawRotatedTrainingSneaker(nearAnkle, footAngleDeg = footAngleDeg, accent = accent, isFar = false)
 
-        // 6d. Head & Torso
-        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = 5f)
+        // Head & Torso
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = 2f)
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.4f)
 
         // 7. Upper Thigh-Lock Foam Roller & Foreground Stabilizing Arm
         drawFoamRollerPad(center = thighLockPos, radius = 9.4f, accent = accent)
-
-        val nearGrip = Offset(175f, 136f)
         drawErgonomicHandle(nearGrip, gripLength = 11f, angleDeg = 82f, accent = accent)
-        val nearElbow = solveTwoBoneIk(shoulder, nearGrip, 42f, 40f, bendDir = 1f)
+
+        val nearElbow = solveTwoBoneIk(shoulder, nearGrip, 36f, 36f, bendDir = 1f)
         drawSculptedLimb(
             shoulder, nearElbow, r1 = 8.6f, r2 = 6.2f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
@@ -209,20 +213,21 @@ object SeatedLegCurlAnimation : ExerciseAnimationRenderer {
             shoulder, sleeveEnd, r1 = 9.6f, r2 = 8.2f,
             lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
         )
+        drawDeltoidCap(shoulder, radius = 8.2f, isClothed = true)
         drawSculptedLimb(
             nearElbow, nearGrip, r1 = 6.0f, r2 = 4.4f,
             lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow
         )
         drawGrippingHand(nearGrip, isFar = false)
 
-        // 8. Foreground Pivoting Curl Lever Arm, Eccentric Cam & Posterior Calf Roller
+        // 8. Foreground Pivoting Curl Lever Arm (coaxial with knee -> constant length), Eccentric Cam & Roller
         val leverMid = Offset(
             camPivot.x + shinUx * (rollerDist * 0.54f) + backNx * 6.5f,
             camPivot.y + shinUy * (rollerDist * 0.54f) + backNy * 6.5f
         )
         drawSteelBeam(camPivot, leverMid, thickness = 6.5f)
         drawChromeBar(leverMid, rollerCenter, thickness = 4.6f)
-        drawPivotCamHub(center = camPivot, radius = 11.5f, rotationDeg = p * 74f, accent = accent)
+        drawPivotCamHub(center = camPivot, radius = 11.5f, rotationDeg = p * 72f, accent = accent)
         drawFoamRollerPad(center = rollerCenter, radius = 8.8f, accent = accent)
     }
 }

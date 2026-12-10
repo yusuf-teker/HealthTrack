@@ -5,11 +5,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.ExerciseAnimationRenderer
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.GymStudioPalette
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.arcPoint
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.lerp
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.solveTwoBoneIk
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawChromeBar
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawErgonomicHandle
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawLeatherPad
@@ -23,14 +25,14 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawSteelBeam
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawStudioFloorAndSpotlight
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawTrainingSneaker
+import kotlin.math.PI
 
 /**
  * Commercial Seated Shoulder Press Machine (`shoulder_press_machine`).
  * Side-profile view facing right:
  *  - Rear 9-plate selectorized weight stack, upright backrest + headrest, chrome seat post
- *  - Rear-mounted pivoted overhead press lever arm pressing handles from shoulder height (y=94)
- *    smoothly up to overhead soft-lockout (y=36)
- *  - 2-bone IK arms + dynamic deltoid activation glow
+ *  - Rigid C-curved overhead-clearing press lever rotating smoothly around rear cam pivot
+ *  - Constant-length 2-bone IK arms + dynamic deltoid activation glow
  */
 object ShoulderPressMachineAnimation : ExerciseAnimationRenderer {
 
@@ -56,13 +58,17 @@ object ShoulderPressMachineAnimation : ExerciseAnimationRenderer {
             accent = accent
         )
 
-        // 2. Machine Frame
-        val leverPivot = Offset(118f, 78f)
-        drawRubberMachineFoot(126f, floorY, 18f)
+        // 2. Machine Frame (Rear upright mounts both pulley & overhead cam pivot cleanly)
+        val leverPivot = Offset(112f, 54f)
+        val pTopTower = Offset(74f, 46f)
+        val pRearMid = Offset(112f, 40f)
+
+        drawRubberMachineFoot(122f, floorY, 18f)
         drawRubberMachineFoot(244f, floorY, 20f)
 
         drawSteelBeam(Offset(96f, floorY - 5f), Offset(248f, floorY - 5f), thickness = 7.5f)
-        drawSteelBeam(Offset(118f, floorY - 5f), leverPivot, thickness = 8.0f)
+        drawSteelBeam(Offset(112f, floorY - 5f), pRearMid, thickness = 8.0f)
+        drawSteelBeam(pTopTower, pRearMid, thickness = 5.5f)
         drawSteelBeam(Offset(102f, 162f), Offset(164f, 174f), thickness = 6.0f)
 
         // Seat column + chrome post
@@ -74,23 +80,25 @@ object ShoulderPressMachineAnimation : ExerciseAnimationRenderer {
         drawSteelBeam(Offset(135f, 168f), Offset(128f, 74f), thickness = 6.0f)
 
         // 3. Cable & Pulleys
-        val pTopTower = Offset(74f, 46f)
-        val pRearMid = Offset(108f, 46f)
         drawBraidedCable(
             listOf(
                 stackAnchor,
                 pTopTower,
                 pRearMid,
-                Offset(leverPivot.x - 4f, leverPivot.y - 6f)
+                Offset(leverPivot.x - 2f, leverPivot.y - 6f)
             )
         )
         drawPulleyWheel(pTopTower, radius = 6.0f)
         drawPulleyWheel(pRearMid, radius = 5.2f)
 
-        // 4. Press Lever Geometry (Shoulder Height -> Overhead Soft-Lockout)
-        val nearHandle = Offset(lerp(160f, 163f, p), lerp(94f, 36f, p))
-        val farHandle = nearHandle + Offset(8f, -3f)
-        val nearArmElbowJoint = Offset(lerp(122f, 134f, p), lerp(110f, 52f, p))
+        // 4. Rigid Overhead-Clearing Press Lever (Constant Radii, Zero Head Clipping)
+        val sweepDeg = lerp(24f, -15f, p)
+        val sweepRad = sweepDeg * PI.toFloat() / 180f
+        val bendRad = (sweepDeg - 38f) * PI.toFloat() / 180f
+
+        val nearArmElbowJoint = arcPoint(leverPivot, 46f, bendRad)
+        val nearHandle = arcPoint(leverPivot, 72f, sweepRad)
+        val farHandle = nearHandle + Offset(7f, -3f)
         val farArmElbowJoint = nearArmElbowJoint + Offset(6f, -3f)
 
         // Far lever arm
@@ -109,12 +117,12 @@ object ShoulderPressMachineAnimation : ExerciseAnimationRenderer {
         drawLeatherPad(center = Offset(137f, 122f), width = 16f, height = 74f, angleDeg = -5f, cornerRadius = 6.5f)
         drawLeatherPad(center = Offset(133f, 72f), width = 14f, height = 22f, angleDeg = -4f, cornerRadius = 5.5f)
 
-        // 6. Realistic Seated Athlete
+        // 6. Realistic Seated Athlete (Constant Bone Lengths, Soft Lockout)
         val hip = Offset(156f, 154f)
         val shoulder = Offset(149f, 104f)
         val neckBase = Offset(150f, 94f)
-        val upperArmLen = lerp(34f, 39f, p)
-        val forearmLen = lerp(35f, 38f, p)
+        val upperArmLen = 38f
+        val forearmLen = 38f
 
         // Far arm
         val farShoulder = shoulder + Offset(5f, -2f)
@@ -169,7 +177,7 @@ object ShoulderPressMachineAnimation : ExerciseAnimationRenderer {
         // Near press lever arm & cam hub
         drawSteelBeam(leverPivot, nearArmElbowJoint, thickness = 6.2f)
         drawSteelBeam(nearArmElbowJoint, nearHandle, thickness = 5.6f)
-        drawPivotCamHub(center = leverPivot, radius = 9.0f, rotationDeg = -p * 48f, accent = accent)
+        drawPivotCamHub(center = leverPivot, radius = 9.0f, rotationDeg = sweepDeg - 24f, accent = accent)
         drawErgonomicHandle(nearHandle, gripLength = 14f, angleDeg = 90f, accent = accent)
 
         // Near arm
@@ -183,6 +191,7 @@ object ShoulderPressMachineAnimation : ExerciseAnimationRenderer {
             shoulder, sleeveEnd, r1 = 9.8f, r2 = 8.4f,
             lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
         )
+        drawDeltoidCap(shoulder, radius = 8.6f, isClothed = true)
         // Deltoid Bio-Telemetry Glow
         drawMuscleActivationGlow(
             center = Offset(shoulder.x + 1.5f, shoulder.y + 1.5f),

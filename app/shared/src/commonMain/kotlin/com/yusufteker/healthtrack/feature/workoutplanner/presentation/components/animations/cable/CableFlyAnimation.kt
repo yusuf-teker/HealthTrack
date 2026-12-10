@@ -6,23 +6,23 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.ExerciseAnimationRenderer
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.GymStudioPalette
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.lerp
-import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.KinematicsEngine.solveTwoBoneIk
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
-import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCableTower
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawErgonomicHandle
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFrontAthleticTorso
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFrontHead
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFrontTrainingSneaker
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawMuscleActivationGlow
-import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawPulleyWheel
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawSculptedLimb
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawStudioFloorAndSpotlight
 
 /**
  * Commercial Twin-Tower Cable Chest Fly (`cable_fly`).
- * Front symmetric view: dual cable towers on left and right with chest-height pulleys,
- * wide stretch (`p = 0`) sweeping smoothly to center chest squeeze (`p = 1`).
+ * Front symmetric view: dual cable towers on left and right with continuous stack-to-pulley
+ * routing, sweeping from wide stretch (`p = 0`) smoothly to center chest squeeze (`p = 1`)
+ * with proper foreground cable layering.
  */
 object CableFlyAnimation : ExerciseAnimationRenderer {
 
@@ -32,27 +32,39 @@ object CableFlyAnimation : ExerciseAnimationRenderer {
         drawStudioFloorAndSpotlight(floorY = floorY, accent = accent, spotlightCenter = Offset(cx, 128f))
 
         val stackLift = p * 26f
-        drawCommercialWeightStack(
-            leftX = 18f, topY = 28f, bottomY = floorY, width = 46f,
-            totalPlates = 8, movingPlates = 4, liftPx = stackLift, accent = accent
-        )
-        drawCommercialWeightStack(
-            leftX = 296f, topY = 28f, bottomY = floorY, width = 46f,
-            totalPlates = 8, movingPlates = 4, liftPx = stackLift, accent = accent
-        )
-
-        val leftPulley = Offset(64f, 94f)
-        val rightPulley = Offset(296f, 94f)
-
-        val handSpreadX = lerp(82f, 14f, p)
-        val handY = lerp(104f, 118f, p)
+        val handSpreadX = lerp(80f, 13f, p)
+        val handY = lerp(104f, 120f, p)
         val leftHand = Offset(cx - handSpreadX, handY)
         val rightHand = Offset(cx + handSpreadX, handY)
 
-        drawBraidedCable(listOf(leftPulley, leftHand))
-        drawBraidedCable(listOf(rightPulley, rightHand))
-        drawPulleyWheel(leftPulley, radius = 5.5f, accent = accent)
-        drawPulleyWheel(rightPulley, radius = 5.5f, accent = accent)
+        val leftPulley = drawCableTower(
+            stackLeftX = 12f,
+            topY = 28f,
+            floorY = floorY,
+            stackWidth = 42f,
+            pulleyOnLeftSide = false,
+            pulleyY = 96f,
+            totalPlates = 8,
+            movingPlates = 4,
+            liftPx = stackLift,
+            cableTarget = leftHand,
+            accent = accent,
+            drawCableToTarget = false
+        )
+        val rightPulley = drawCableTower(
+            stackLeftX = 306f,
+            topY = 28f,
+            floorY = floorY,
+            stackWidth = 42f,
+            pulleyOnLeftSide = true,
+            pulleyY = 96f,
+            totalPlates = 8,
+            movingPlates = 4,
+            liftPx = stackLift,
+            cableTarget = rightHand,
+            accent = accent,
+            drawCableToTarget = false
+        )
 
         // Standing staggered-stance athlete
         val shoulderY = 92f
@@ -92,19 +104,25 @@ object CableFlyAnimation : ExerciseAnimationRenderer {
         )
         drawFrontHead(neckBase = Offset(cx, shoulderY - 5f))
 
-        // Arms sweeping with soft elbows (3D-projected fly arc, elbows stay clear of centerline)
+        // Active cables passing cleanly in front of torso to handles
+        drawBraidedCable(listOf(leftPulley, leftHand))
+        drawBraidedCable(listOf(rightPulley, rightHand))
+
+        // Arms sweeping with natural soft elbows (3D-projected horizontal adduction arc)
         val leftShoulder = Offset(cx - 23f, shoulderY + 3f)
         val rightShoulder = Offset(cx + 23f, shoulderY + 3f)
-        val elbowSpreadX = lerp(56f, 34f, p)
-        val elbowY = lerp(106f, 116f, p)
+        val elbowSpreadX = lerp(55f, 36f, p)
+        val elbowY = lerp(104f, 118f, p)
         val leftElbow = Offset(cx - elbowSpreadX, elbowY)
         val rightElbow = Offset(cx + elbowSpreadX, elbowY)
 
         drawSculptedLimb(leftShoulder, leftElbow, 8.2f, 6.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+        drawDeltoidCap(leftShoulder, radius = 8.8f, isFar = false)
         drawSculptedLimb(leftShoulder, Offset(lerp(leftShoulder.x, leftElbow.x, 0.42f), lerp(leftShoulder.y, leftElbow.y, 0.42f)), 9.2f, 7.8f, lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark)
         drawSculptedLimb(leftElbow, leftHand, 5.8f, 4.4f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
 
         drawSculptedLimb(rightShoulder, rightElbow, 8.2f, 6.0f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
+        drawDeltoidCap(rightShoulder, radius = 8.8f, isFar = false)
         drawSculptedLimb(rightShoulder, Offset(lerp(rightShoulder.x, rightElbow.x, 0.42f), lerp(rightShoulder.y, rightElbow.y, 0.42f)), 9.2f, 7.8f, lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark)
         drawSculptedLimb(rightElbow, rightHand, 5.8f, 4.4f, lightColor = GymStudioPalette.SkinLight, midColor = GymStudioPalette.SkinMid, shadowColor = GymStudioPalette.SkinShadow)
 

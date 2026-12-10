@@ -39,6 +39,7 @@ import com.yusufteker.healthtrack.core.sync.TelemetryTone
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 
 /**
  * Dynamic metabolic telemetry color palette for daily calorie tracking:
@@ -176,7 +177,7 @@ fun CalorieProgressGauge(
                                 )
                                 Text(
                                     text = if (nutritionScore.hasData) {
-                                        str("Beslenme: ${nutritionScore.score}", "Score: ${nutritionScore.score}")
+                                        strFmt("Beslenme: {0}", "Score: {0}", nutritionScore.score)
                                     } else {
                                         str("Beslenme Skoru", "Nutrition Score")
                                     },
@@ -243,9 +244,9 @@ fun CalorieProgressGauge(
                 ) {
                     Text(
                         text = when {
-                            isExceeded -> str("+${consumedCalories - targetCalories} kcal aşıldı", "+${consumedCalories - targetCalories} kcal over")
-                            remaining > 0 -> str("$remaining kcal kaldı", "$remaining kcal left")
-                            else -> str("%$percentage tamamlandı", "$percentage% completed")
+                            isExceeded -> strFmt("+{0} kcal aşıldı", "+{0} kcal over", consumedCalories - targetCalories)
+                            remaining > 0 -> strFmt("{0} kcal kaldı", "{0} kcal left", remaining)
+                            else -> strFmt("%{0} tamamlandı", "{0}% completed", percentage)
                         },
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         fontWeight = FontWeight.Bold,
@@ -385,7 +386,7 @@ fun CalorieProgressGauge(
                                 text = if (isExceeded) {
                                     "/ $targetCalories"
                                 } else if (burnedCalories > 0) {
-                                    str("$burnedCalories yakıldı", "$burnedCalories burned")
+                                    strFmt("{0} yakıldı", "{0} burned", burnedCalories)
                                 } else {
                                     "/ $targetCalories"
                                 },

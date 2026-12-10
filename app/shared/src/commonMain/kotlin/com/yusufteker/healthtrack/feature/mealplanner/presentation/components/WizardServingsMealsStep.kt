@@ -48,6 +48,7 @@ import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 
@@ -280,7 +281,7 @@ fun WizardServingsMealsStep(
                         color = HealthColors.Primary.copy(alpha = 0.16f)
                     ) {
                         Text(
-                            text = str("$totalMeals öğün", "$totalMeals meals"),
+                            text = strFmt("{0} öğün", "{0} meals", totalMeals),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = HealthColors.Primary,
@@ -404,10 +405,7 @@ fun WizardServingsMealsStep(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = str(
-                                "$monthName ayının taze sebze ve meyveli tarifleri öne çıkarılır",
-                                "Prioritizes recipes with fresh $monthName fruits & veggies"
-                            ),
+                            text = strFmt("{0} ayının taze sebze ve meyveli tarifleri öne çıkarılır", "Prioritizes recipes with fresh {0} fruits & veggies", monthName),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -435,7 +433,7 @@ fun WizardServingsMealsStep(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = str("🌿 $monthName mevsim listesini gör", "🌿 See $monthName seasonal list"),
+                        text = strFmt("🌿 {0} mevsim listesini gör", "🌿 See {0} seasonal list", monthName),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = seasonalGreen

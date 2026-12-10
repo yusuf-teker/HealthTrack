@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.utils.CapturedPhoto
 import com.yusufteker.healthtrack.core.utils.CropRect
 import com.yusufteker.healthtrack.core.utils.rememberCameraPhotoLauncher
@@ -766,11 +767,7 @@ fun FoodPhotoScanBottomSheet(
                                     lang
                                 )
                             } else {
-                                trEn(
-                                    "Fotoğraftaki yemeği ve tüm malzemelerini tahmini gramaj/kalorileriyle tek tek çıkar. Kullanıcı notu: $note",
-                                    "Identify the dish and list all ingredients with estimated grams/calories. User note: $note",
-                                    lang
-                                )
+                                trEnFmt("Fotoğraftaki yemeği ve tüm malzemelerini tahmini gramaj/kalorileriyle tek tek çıkar. Kullanıcı notu: {0}", "Identify the dish and list all ingredients with estimated grams/calories. User note: {0}", note, lang = lang)
                             }
                         }
                         FoodScanTarget.MENU -> if (promptBase.isBlank()) {
@@ -783,17 +780,9 @@ fun FoodPhotoScanBottomSheet(
                             promptBase
                         }
                         FoodScanTarget.DAILY_MEAL -> if (promptBase.isBlank()) {
-                            trEn(
-                                "Fotoğraftaki yemeği ve porsiyonunu analiz et (Tüketilen porsiyon: $labelPortionInfo)",
-                                "Analyze the meal and portion in this photo (Consumed serving: $labelPortionInfo)",
-                                lang
-                            )
+                            trEnFmt("Fotoğraftaki yemeği ve porsiyonunu analiz et (Tüketilen porsiyon: {0})", "Analyze the meal and portion in this photo (Consumed serving: {0})", labelPortionInfo, lang = lang)
                         } else {
-                            trEn(
-                                "$promptBase (Tüketilen porsiyon: $labelPortionInfo)",
-                                "$promptBase (Consumed serving: $labelPortionInfo)",
-                                lang
-                            )
+                            trEnFmt("{0} (Tüketilen porsiyon: {1})", "{0} (Consumed serving: {1})", promptBase, labelPortionInfo, lang = lang)
                         }
                         FoodScanTarget.INVENTORY -> promptBase
                     }

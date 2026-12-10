@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.sync
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.EquipmentInventory
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.ExerciseDefinition
@@ -432,11 +433,7 @@ object WorkoutProgramGenerator {
         } else {
             dayTitle
         }
-        val analysisTag = trEn(
-            "$programName • Hafta $weekNumber • ${day.exercises.size} hareket",
-            "$programName • Week $weekNumber • ${day.exercises.size} exercises",
-            language
-        )
+        val analysisTag = trEnFmt("{0} • Hafta {1} • {2} hareket", "{0} • Week {1} • {2} exercises", programName, weekNumber, day.exercises.size, lang = language)
         return WorkoutLog(
             id = Uuid.random().toString(),
             userId = userId,

@@ -45,6 +45,7 @@ import com.yusufteker.healthtrack.core.utils.formatDayMonthYear
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 
 private val QuotaProGold = Color(0xFFF59E0B)
 private val QuotaProPink = Color(0xFFEC4899)
@@ -168,10 +169,7 @@ fun MealPlannerProQuotaDialog(
 
                 if (!resetDateLabel.isNullOrBlank()) {
                     Text(
-                        text = str(
-                            "Ücretsiz haftalık hakların $resetDateLabel Pazartesi yenilenir.",
-                            "Your free weekly quota resets on Monday, $resetDateLabel."
-                        ),
+                        text = strFmt("Ücretsiz haftalık hakların {0} Pazartesi yenilenir.", "Your free weekly quota resets on Monday, {0}.", resetDateLabel),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -260,10 +258,7 @@ private fun QuotaMetricRow(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = str(
-                        "$remaining / $limit hak kalan",
-                        "$remaining / $limit left this week"
-                    ),
+                    text = strFmt("{0} / {1} hak kalan", "{0} / {1} left this week", remaining, limit),
                     style = MaterialTheme.typography.labelSmall,
                     color = statusColor,
                     fontWeight = FontWeight.SemiBold

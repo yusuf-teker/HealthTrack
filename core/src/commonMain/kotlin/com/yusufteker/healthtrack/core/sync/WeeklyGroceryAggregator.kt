@@ -4,6 +4,7 @@ import com.yusufteker.healthtrack.core.data.CuratedRecipeCatalog
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.GroceryAisle
 import com.yusufteker.healthtrack.core.model.MealRecipe
 import com.yusufteker.healthtrack.core.model.MeasurementUnit
@@ -184,11 +185,7 @@ object WeeklyGroceryAggregator {
         items: List<WeeklyGroceryItem>,
         language: AppLanguage = LocalizationManager.currentLanguage
     ): String {
-        val header = trEn(
-            "🛒 Haftalık Alışveriş Listesi (${plan.servingsCount} Kişilik)",
-            "🛒 Weekly Grocery List (${plan.servingsCount} Servings)",
-            language
-        )
+        val header = trEnFmt("🛒 Haftalık Alışveriş Listesi ({0} Kişilik)", "🛒 Weekly Grocery List ({0} Servings)", plan.servingsCount, lang = language)
         val remaining = items.filterNot { it.isReady }
         val grouped = remaining.groupBy { it.aisle }.entries.sortedBy { it.key.sortOrder }
 

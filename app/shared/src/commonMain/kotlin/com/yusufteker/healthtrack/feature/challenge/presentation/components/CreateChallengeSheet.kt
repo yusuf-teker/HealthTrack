@@ -56,6 +56,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.AvatarImage
 import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.bounceClick
@@ -293,10 +294,7 @@ fun CreateChallengeSheetContent(
             // Co-op Target Presets + Custom Input
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = str(
-                        "Takımca Ulaşılacak Hedef (${form.coopGoalType.localizedUnit(lang)})",
-                        "Shared Team Target (${form.coopGoalType.localizedUnit(lang)})"
-                    ),
+                    text = strFmt("Takımca Ulaşılacak Hedef ({0})", "Shared Team Target ({0})", form.coopGoalType.localizedUnit(lang)),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -343,14 +341,8 @@ fun CreateChallengeSheetContent(
                     val perPersonTotal = kotlin.math.ceil(targetVal.toDouble() / totalPeople).toInt().coerceAtLeast(1)
                     val unit = form.coopGoalType.localizedUnit(lang)
                     val explanation = when (form.coopGoalType) {
-                        CoopGoalType.WORKOUT_DAYS -> str(
-                            "🤝 $totalPeople kişinin toplam spor günü havuzu: ${formatChallengeNumber(targetVal)} gün (herkesin yaptığı günler toplanır; kişi başı ~$perPersonTotal gün).",
-                            "🤝 Shared team pool of ${formatChallengeNumber(targetVal)} workout days across $totalPeople people (~$perPersonTotal days each)."
-                        )
-                        else -> str(
-                            "🤝 $totalPeople kişinin ortak toplamı: ${formatChallengeNumber(targetVal)} $unit (herkesin katkısı toplanır; kişi başı ~${formatChallengeNumber(perPersonTotal)} $unit).",
-                            "🤝 Combined team total of ${formatChallengeNumber(targetVal)} $unit across $totalPeople people (~${formatChallengeNumber(perPersonTotal)} $unit each)."
-                        )
+                        CoopGoalType.WORKOUT_DAYS -> strFmt("🤝 {0} kişinin toplam spor günü havuzu: {1} gün (herkesin yaptığı günler toplanır; kişi başı ~{2} gün).", "🤝 Shared team pool of {1} workout days across {0} people (~{2} days each).", totalPeople, formatChallengeNumber(targetVal), perPersonTotal)
+                        else -> strFmt("🤝 {0} kişinin ortak toplamı: {1} {2} (herkesin katkısı toplanır; kişi başı ~{3} {2}).", "🤝 Combined team total of {1} {2} across {0} people (~{3} {2} each).", totalPeople, formatChallengeNumber(targetVal), unit, formatChallengeNumber(perPersonTotal))
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -657,9 +649,9 @@ fun CreateChallengeSheetContent(
                         Text(
                             text = when {
                                 selectedCount == 0 -> str("En az 1 kişi", "Pick 1+")
-                                form.mode == ChallengeMode.COOP -> str("Ortak (${selectedCount + 1} Kişi)", "Co-op (${selectedCount + 1})")
+                                form.mode == ChallengeMode.COOP -> strFmt("Ortak ({0} Kişi)", "Co-op ({0})", selectedCount + 1)
                                 selectedCount == 1 -> str("1v1 Düello", "1v1 Duel")
-                                else -> str("Grup (${selectedCount + 1} Kişi)", "Group (${selectedCount + 1})")
+                                else -> strFmt("Grup ({0} Kişi)", "Group ({0})", selectedCount + 1)
                             },
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = if (selectedCount >= 2) Color(0xFFA855F7) else MaterialTheme.colorScheme.primary

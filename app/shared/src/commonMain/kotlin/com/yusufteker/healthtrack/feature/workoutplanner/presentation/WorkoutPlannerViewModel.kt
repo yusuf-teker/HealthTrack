@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.ExerciseWeightMode
 import com.yusufteker.healthtrack.core.model.FitnessGoal
@@ -1151,10 +1152,7 @@ class WorkoutPlannerViewModel(
             launch { syncEngine.sync() }
             _effects.trySend(
                 WorkoutPlannerEffect.ShowToast(
-                    trEn(
-                        "Antrenman tek tıkla kaydedildi: ${log.caloriesBurned} kcal yakıldı (${log.durationMinutes} dk)!",
-                        "Workout logged in one tap: ${log.caloriesBurned} kcal burned (${log.durationMinutes} min)!"
-                    )
+                    trEnFmt("Antrenman tek tıkla kaydedildi: {0} kcal yakıldı ({1} dk)!", "Workout logged in one tap: {0} kcal burned ({1} min)!", log.caloriesBurned, log.durationMinutes)
                 )
             )
         }
@@ -1240,10 +1238,7 @@ class WorkoutPlannerViewModel(
             launch { syncEngine.sync() }
             _effects.trySend(
                 WorkoutPlannerEffect.ShowToast(
-                    trEn(
-                        "${completed.size}/${day.exercises.size} hareket kaydedildi: ${log.caloriesBurned} kcal yakıldı!",
-                        "Logged ${completed.size}/${day.exercises.size} exercises: ${log.caloriesBurned} kcal burned!"
-                    )
+                    trEnFmt("{0}/{1} hareket kaydedildi: {2} kcal yakıldı!", "Logged {0}/{1} exercises: {2} kcal burned!", completed.size, day.exercises.size, log.caloriesBurned)
                 )
             )
         }
@@ -1370,10 +1365,7 @@ class WorkoutPlannerViewModel(
         val lang = LocalizationManager.currentLanguage
         _effects.trySend(
             WorkoutPlannerEffect.ShowToast(
-                trEn(
-                    "Gün güncellendi: ${regeneratedDay.localizedTitle(lang)} (${regeneratedDay.exercises.size} hareket)",
-                    "Day updated: ${regeneratedDay.localizedTitle(lang)} (${regeneratedDay.exercises.size} exercises)"
-                )
+                trEnFmt("Gün güncellendi: {0} ({1} hareket)", "Day updated: {0} ({1} exercises)", regeneratedDay.localizedTitle(lang), regeneratedDay.exercises.size)
             )
         )
     }
@@ -1409,10 +1401,7 @@ class WorkoutPlannerViewModel(
             }
             _effects.trySend(
                 WorkoutPlannerEffect.ShowToast(
-                    trEn(
-                        "\"$templateName\" kayıtlı antrenmanlarına eklendi!",
-                        "Saved \"$templateName\" to your workout library!"
-                    )
+                    trEnFmt("\"{0}\" kayıtlı antrenmanlarına eklendi!", "Saved \"{0}\" to your workout library!", templateName)
                 )
             )
         }
@@ -1456,10 +1445,7 @@ class WorkoutPlannerViewModel(
             }
             _effects.trySend(
                 WorkoutPlannerEffect.ShowToast(
-                    trEn(
-                        "\"${startedProgram.name}\" bu hafta için başlatıldı!",
-                        "Started \"${startedProgram.name}\" for this week!"
-                    )
+                    trEnFmt("\"{0}\" bu hafta için başlatıldı!", "Started \"{0}\" for this week!", startedProgram.name)
                 )
             )
         }
@@ -1586,10 +1572,7 @@ class WorkoutPlannerViewModel(
                 }
                 _effects.trySend(
                     WorkoutPlannerEffect.ShowToast(
-                        trEn(
-                            "\"${program.name}\" $count arkadaşınla paylaşıldı!",
-                            "Shared \"${program.name}\" with $count friend(s)!"
-                        )
+                        trEnFmt("\"{0}\" {1} arkadaşınla paylaşıldı!", "Shared \"{0}\" with {1} friend(s)!", program.name, count)
                     )
                 )
             }.onFailure { err ->
@@ -1714,15 +1697,9 @@ class WorkoutPlannerViewModel(
             _effects.trySend(
                 WorkoutPlannerEffect.ShowToast(
                     if (startImmediately) {
-                        trEn(
-                            "\"${prepared.name}\" bu hafta için aktif programın olarak başlatıldı!",
-                            "Started \"${prepared.name}\" as your active weekly program!"
-                        )
+                        trEnFmt("\"{0}\" bu hafta için aktif programın olarak başlatıldı!", "Started \"{0}\" as your active weekly program!", prepared.name)
                     } else {
-                        trEn(
-                            "\"${prepared.name}\" kayıtlı programlarına eklendi!",
-                            "Saved \"${prepared.name}\" to your workout library!"
-                        )
+                        trEnFmt("\"{0}\" kayıtlı programlarına eklendi!", "Saved \"{0}\" to your workout library!", prepared.name)
                     }
                 )
             )

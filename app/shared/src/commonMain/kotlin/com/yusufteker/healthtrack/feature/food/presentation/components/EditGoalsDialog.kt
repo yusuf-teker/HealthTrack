@@ -42,6 +42,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 
@@ -198,7 +199,7 @@ fun EditGoalsDialog(
                         color = HealthColors.Primary
                     )
                     Text(
-                        text = str("Kilo: ${currentWeight.toInt()} kg", "Weight: ${currentWeight.toInt()} kg"),
+                        text = strFmt("Kilo: {0} kg", "Weight: {0} kg", currentWeight.toInt()),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -279,18 +280,12 @@ fun EditGoalsDialog(
                     ) {
                         Column {
                             Text(
-                                text = str(
-                                    "Aktif Hedef: ${selectedFitnessGoal.localizedTitle(lang)}",
-                                    "Active Goal: ${selectedFitnessGoal.localizedTitle(lang)}"
-                                ),
+                                text = strFmt("Aktif Hedef: {0}", "Active Goal: {0}", selectedFitnessGoal.localizedTitle(lang)),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = HealthColors.NutrientProtein
                             )
                             Text(
-                                text = str(
-                                    "${currentWeight.toInt()} kg × ${selectedFitnessGoal.proteinMultiplier}x = ${(currentWeight * selectedFitnessGoal.proteinMultiplier).toInt()}g protein/gün",
-                                    "${currentWeight.toInt()} kg × ${selectedFitnessGoal.proteinMultiplier}x = ${(currentWeight * selectedFitnessGoal.proteinMultiplier).toInt()}g protein/day"
-                                ),
+                                text = strFmt("{0} kg × {1}x = {2}g protein/gün", "{0} kg × {1}x = {2}g protein/day", currentWeight.toInt(), selectedFitnessGoal.proteinMultiplier, (currentWeight * selectedFitnessGoal.proteinMultiplier).toInt()),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

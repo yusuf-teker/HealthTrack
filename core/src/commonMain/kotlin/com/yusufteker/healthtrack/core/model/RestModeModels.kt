@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.model
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.utils.calculateDaysBetween
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
@@ -99,17 +100,9 @@ data class RestModeConfig(
         }
         val remaining = remainingDays(todayIso)
         return if (remaining != null) {
-            trEn(
-                "${reason.emoji} ${reason.localizedTitle(language)} · $remaining gün kaldı",
-                "${reason.emoji} ${reason.localizedTitle(language)} · ${remaining}d left",
-                language
-            )
+            trEnFmt("{0} {1} · {2} gün kaldı", "{0} {1} · {2}d left", reason.emoji, reason.localizedTitle(language), remaining, lang = language)
         } else {
-            trEn(
-                "${reason.emoji} ${reason.localizedTitle(language)} · Süresiz",
-                "${reason.emoji} ${reason.localizedTitle(language)} · Open-ended",
-                language
-            )
+            trEnFmt("{0} {1} · Süresiz", "{0} {1} · Open-ended", reason.emoji, reason.localizedTitle(language), lang = language)
         }
     }
 }

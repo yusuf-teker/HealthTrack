@@ -65,6 +65,7 @@ import com.yusufteker.healthtrack.core.model.PaymentMethod
 import com.yusufteker.healthtrack.core.model.SubscriptionPlan
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -170,7 +171,7 @@ fun PremiumScreen(
                     val headerSubtitle = when {
                         state.isPremium -> {
                             val untilText = state.premiumUntil?.take(10)
-                            if (untilText != null) str("Bitiş Tarihi: $untilText", "Expires on: $untilText") else str("Süresiz / Aktif Üyelik", "Lifetime / Active Membership")
+                            if (untilText != null) strFmt("Bitiş Tarihi: {0}", "Expires on: {0}", untilText) else str("Süresiz / Aktif Üyelik", "Lifetime / Active Membership")
                         }
                         state.offerType == "welcome" -> str(
                             "Sağlık yolculuğunun ilk gününe özel yıllık planda %48 indirim fırsatıyla başla.",
@@ -336,7 +337,7 @@ fun PremiumScreen(
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) {
                     Text(
-                        text = str("${state.selectedPlan.priceText} ile Başla", "Start at ${state.selectedPlan.priceText}"),
+                        text = strFmt("{0} ile Başla", "Start at {0}", state.selectedPlan.priceText),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
@@ -479,7 +480,7 @@ private fun PlanOptionCard(
                         fontWeight = FontWeight.Bold
                     )
                     val badgeText = plan.offerBadgeText ?: if (plan.isPopular) {
-                        str("%${plan.discountPercentage} Tasarruf", "Save ${plan.discountPercentage}%")
+                        strFmt("%{0} Tasarruf", "Save {0}%", plan.discountPercentage)
                     } else null
 
                     if (!badgeText.isNullOrBlank()) {

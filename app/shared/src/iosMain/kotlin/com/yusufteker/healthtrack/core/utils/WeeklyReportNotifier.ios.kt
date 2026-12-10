@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.HealthAiReport
 import io.ktor.http.encodeURLParameter
 import platform.Foundation.NSDateComponents
@@ -137,16 +138,10 @@ actual fun rememberWeeklyReportNotifier(): WeeklyReportNotifier {
 
                 val content = UNMutableNotificationContent().apply {
                     setTitle(
-                        trEn(
-                            "📈 Haftalık Raporun Hazır! (${report.periodLabel})",
-                            "📈 Your Weekly Report Is Ready! (${report.periodLabel})"
-                        )
+                        trEnFmt("📈 Haftalık Raporun Hazır! ({0})", "📈 Your Weekly Report Is Ready! ({0})", report.periodLabel)
                     )
                     setBody(
-                        trEn(
-                            "WhatsApp'ta kendine göndermek için dokunun. (Skor: ${report.score}/100)",
-                            "Tap to send it to yourself on WhatsApp. (Score: ${report.score}/100)"
-                        )
+                        trEnFmt("WhatsApp'ta kendine göndermek için dokunun. (Skor: {0}/100)", "Tap to send it to yourself on WhatsApp. (Score: {0}/100)", report.score)
                     )
                     setSound(UNNotificationSound.defaultSound())
                     setUserInfo(

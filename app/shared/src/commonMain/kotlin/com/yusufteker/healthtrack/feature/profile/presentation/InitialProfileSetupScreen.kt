@@ -30,6 +30,7 @@ import com.yusufteker.healthtrack.core.utils.rememberDeviceHealthBridge
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.bounceClick
@@ -388,9 +389,9 @@ fun InitialProfileSetupScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (state.hasConnectedDevice) {
-                                        str("$platformName Bağlandı ✓", "$platformName Connected ✓")
+                                        strFmt("{0} Bağlandı ✓", "{0} Connected ✓", platformName)
                                     } else {
-                                        str("Akıllı Saat & Tartı Bağla ($platformName)", "Connect Watch & Scale ($platformName)")
+                                        strFmt("Akıllı Saat & Tartı Bağla ({0})", "Connect Watch & Scale ({0})", platformName)
                                     }
                                 )
                             }

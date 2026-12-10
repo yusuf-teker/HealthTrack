@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.model
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import kotlinx.serialization.Serializable
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -427,11 +428,7 @@ enum class SportType(
                 "${sport.emoji} $nickname $phrase"
             }
             val body = if (caloriesBurned > 0) {
-                trEn(
-                    "🔥 $caloriesBurned kcal yaktı • Sen de serini koru!",
-                    "🔥 Burned $caloriesBurned kcal • Keep your streak alive!",
-                    language
-                )
+                trEnFmt("🔥 {0} kcal yaktı • Sen de serini koru!", "🔥 Burned {0} kcal • Keep your streak alive!", caloriesBurned, lang = language)
             } else {
                 trEn(
                     "HealthTrack'te yeni antrenman kaydı!",

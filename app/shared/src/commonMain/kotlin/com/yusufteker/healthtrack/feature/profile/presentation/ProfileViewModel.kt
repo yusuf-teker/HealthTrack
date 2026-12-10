@@ -6,6 +6,7 @@ import com.russhwolf.settings.Settings
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
@@ -373,11 +374,7 @@ class ProfileViewModel(
                     _state.update { it.copy(nutritionGoal = updated, fitnessGoal = intent.fitnessGoal) }
                     _effects.send(
                         ProfileEffect.ShowToast(
-                            trEn(
-                                "${intent.fitnessGoal.localizedTitle(lang)} ve besin hedefleri güncellendi.",
-                                "${intent.fitnessGoal.localizedTitle(lang)} and nutrition targets updated.",
-                                lang
-                            )
+                            trEnFmt("{0} ve besin hedefleri güncellendi.", "{0} and nutrition targets updated.", intent.fitnessGoal.localizedTitle(lang), lang = lang)
                         )
                     )
                     launch { syncEngine.sync() }
@@ -390,11 +387,7 @@ class ProfileViewModel(
                 val msg = if (intent.frequency == com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency.OFF) {
                     trEn("Spora teşvik bildirimi kapatıldı.", "Workout reminder notifications turned off.", lang)
                 } else {
-                    trEn(
-                        "Spora teşvik sıklığı: ${intent.frequency.localizedTitle(lang)} olarak ayarlandı.",
-                        "Workout reminder frequency set to: ${intent.frequency.localizedTitle(lang)}.",
-                        lang
-                    )
+                    trEnFmt("Spora teşvik sıklığı: {0} olarak ayarlandı.", "Workout reminder frequency set to: {0}.", intent.frequency.localizedTitle(lang), lang = lang)
                 }
                 viewModelScope.launch {
                     _effects.send(ProfileEffect.ShowToast(msg))
@@ -419,11 +412,7 @@ class ProfileViewModel(
                 val msg = if (intent.frequency == com.yusufteker.healthtrack.core.model.WeightReminderFrequency.OFF) {
                     trEn("Tartılma hatırlatıcısı kapatıldı.", "Weigh-in reminder turned off.", lang)
                 } else {
-                    trEn(
-                        "Tartılma hatırlatıcısı: ${intent.frequency.localizedTitle(lang)} ($timeStr) olarak ayarlandı.",
-                        "Weigh-in reminder set to: ${intent.frequency.localizedTitle(lang)} ($timeStr).",
-                        lang
-                    )
+                    trEnFmt("Tartılma hatırlatıcısı: {0} ({1}) olarak ayarlandı.", "Weigh-in reminder set to: {0} ({1}).", intent.frequency.localizedTitle(lang), timeStr, lang = lang)
                 }
                 viewModelScope.launch {
                     _effects.send(ProfileEffect.ShowToast(msg))
@@ -1250,11 +1239,7 @@ class ProfileViewModel(
             _state.update {
                 it.copy(
                     isHuaweiBusy = false,
-                    errorMessage = trEn(
-                        "Huawei Sağlık yetkilendirmesi tamamlanamadı$detail.",
-                        "Huawei Health authorization could not complete$detail.",
-                        lang
-                    )
+                    errorMessage = trEnFmt("Huawei Sağlık yetkilendirmesi tamamlanamadı{0}.", "Huawei Health authorization could not complete{0}.", detail, lang = lang)
                 )
             }
         }
@@ -1317,16 +1302,8 @@ class ProfileViewModel(
                             "Huawei workout records permission (activityrecord.read) is not yet enabled on AppGallery Connect. Daily steps synced.",
                             lang
                         )
-                        activityRecordsWarning != null && activityRecordsWarning.contains("(403)") -> trEn(
-                            "Huawei egzersiz kayıtlarına erişim reddedildi: $activityRecordsWarning",
-                            "Huawei denied workout records access: $activityRecordsWarning",
-                            lang
-                        )
-                        activityRecordsWarning != null -> trEn(
-                            "Huawei egzersiz kayıtları alınamadı: $activityRecordsWarning",
-                            "Could not fetch Huawei workout records: $activityRecordsWarning",
-                            lang
-                        )
+                        activityRecordsWarning != null && activityRecordsWarning.contains("(403)") -> trEnFmt("Huawei egzersiz kayıtlarına erişim reddedildi: {0}", "Huawei denied workout records access: {0}", activityRecordsWarning, lang = lang)
+                        activityRecordsWarning != null -> trEnFmt("Huawei egzersiz kayıtları alınamadı: {0}", "Could not fetch Huawei workout records: {0}", activityRecordsWarning, lang = lang)
                         else -> null
                     }
                     val warningSummarySuffix = when {
@@ -1341,11 +1318,7 @@ class ProfileViewModel(
                             "\n⚠️ Workout records unavailable",
                             lang
                         )
-                        dto.warnings.isNotEmpty() -> trEn(
-                            "\n⚠️ Uyarı: ${dto.warnings.first()}",
-                            "\n⚠️ Warning: ${dto.warnings.first()}",
-                            lang
-                        )
+                        dto.warnings.isNotEmpty() -> trEnFmt("\n⚠️ Uyarı: {0}", "\n⚠️ Warning: {0}", dto.warnings.first(), lang = lang)
                         else -> ""
                     }
                     val msg = baseMsg + warningSummarySuffix

@@ -35,6 +35,7 @@ import com.yusufteker.healthtrack.core.utils.toLocaleDoubleOrNull
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 
 /**
  * Luxury Bio-Telemetry Profile Setup Dialog.
@@ -292,10 +293,7 @@ fun InitialProfileDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = str(
-                                    "Günlük Protein Hedefiniz: $estimatedProtein g ($parsedWeight kg × ${selectedGoal.proteinMultiplier}x)",
-                                    "Daily Protein Target: $estimatedProtein g ($parsedWeight kg × ${selectedGoal.proteinMultiplier}x)"
-                                ),
+                                text = strFmt("Günlük Protein Hedefiniz: {0} g ({1} kg × {2}x)", "Daily Protein Target: {0} g ({1} kg × {2}x)", estimatedProtein, parsedWeight, selectedGoal.proteinMultiplier),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                                 color = HealthColors.Primary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)

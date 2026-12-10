@@ -27,23 +27,34 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.HealthPlatformStatus
 import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
 import com.yusufteker.healthtrack.core.utils.getTodayIso
+import com.yusufteker.healthtrack.core.utils.rememberAppVersion
 import com.yusufteker.healthtrack.core.utils.rememberDeviceHealthBridge
+import com.yusufteker.healthtrack.core.utils.rememberExternalAppLauncher
 import com.yusufteker.healthtrack.feature.food.presentation.components.EditGoalsDialog
+import com.yusufteker.healthtrack.feature.profile.presentation.components.DEVELOPER_FEEDBACK_EMAIL
+import com.yusufteker.healthtrack.feature.profile.presentation.components.FeedbackBottomSheet
+import com.yusufteker.healthtrack.feature.profile.presentation.components.FeedbackCategory
 import com.yusufteker.healthtrack.feature.profile.presentation.components.MealPreferencesBottomSheet
 import com.yusufteker.healthtrack.feature.profile.presentation.components.RestModeBottomSheet
+import com.yusufteker.healthtrack.feature.profile.presentation.components.buildFeedbackEmailPayload
+import com.yusufteker.healthtrack.getPlatform
 import com.yusufteker.healthtrack.feature.weight.presentation.components.WeightReminderDialog
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutReminderDialog
 import com.yusufteker.healthtrack.theme.AppThemeColor
@@ -51,6 +62,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.BrandSyncHelperSection
 import com.yusufteker.healthtrack.ui.components.DeviceConnectionGuideDialog
 import com.yusufteker.healthtrack.ui.components.DeviceSyncBrand
@@ -86,6 +98,7 @@ fun ProfileScreen(
     onStartChallenge: ((Int) -> Unit)? = null,
     onOpenLayoutCustomization: (() -> Unit)? = null,
     onLogout: () -> Unit = {},
+    onShowToast: (String) -> Unit = {},
     hasNotificationPermission: Boolean = true,
     onRequestNotificationPermission: () -> Unit = {},
     isDeviceAuthorized: Boolean = state.hasConnectedDevice,
@@ -94,6 +107,10 @@ fun ProfileScreen(
 ) {
     val scrollState = rememberScrollState()
     val deviceHealthBridge = rememberDeviceHealthBridge()
+    val externalAppLauncher = rememberExternalAppLauncher()
+    val appVersion = rememberAppVersion()
+    val platformName = remember { getPlatform().name }
+    val clipboardManager = LocalClipboardManager.current
     val isDark = LocalIsDarkTheme.current
     val lang = appLang()
 
@@ -104,6 +121,7 @@ fun ProfileScreen(
     var showWeightReminderDialog by remember { mutableStateOf(false) }
     var showRestModeSheet by remember { mutableStateOf(false) }
     var showAllergiesSheet by remember { mutableStateOf(false) }
+    var showFeedbackSheet by remember { mutableStateOf(false) }
     var showDeviceGuideDialog by remember { mutableStateOf(false) }
     var guideInitialBrand by remember { mutableStateOf<DeviceSyncBrand?>(null) }
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -211,6 +229,18 @@ fun ProfileScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = str("Geri", "Back"),
                             tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { showFeedbackSheet = true },
+                        modifier = Modifier.bounceClick()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MarkEmailUnread,
+                            contentDescription = str("Geri Bildirim Gönder", "Send Feedback"),
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 },
@@ -692,20 +722,14 @@ fun ProfileScreen(
                                     .padding(end = 8.dp)
                             ) {
                                 Text(
-                                    text = str(
-                                        "Günlük Protein: ${state.targetProteinG.toInt()}g (${state.weightKg}kg × ${state.fitnessGoal.proteinMultiplier}x)",
-                                        "Daily Protein: ${state.targetProteinG.toInt()}g (${state.weightKg}kg × ${state.fitnessGoal.proteinMultiplier}x)"
-                                    ),
+                                    text = strFmt("Günlük Protein: {0}g ({1}kg × {2}x)", "Daily Protein: {0}g ({1}kg × {2}x)", state.targetProteinG.toInt(), state.weightKg, state.fitnessGoal.proteinMultiplier),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = str(
-                                        "Karb: ${state.nutritionGoal.carbsG.toInt()}g • Yağ: ${state.nutritionGoal.fatG.toInt()}g • Lif: ${state.nutritionGoal.fiberG.toInt()}g",
-                                        "Carbs: ${state.nutritionGoal.carbsG.toInt()}g • Fat: ${state.nutritionGoal.fatG.toInt()}g • Fiber: ${state.nutritionGoal.fiberG.toInt()}g"
-                                    ),
+                                    text = strFmt("Karb: {0}g • Yağ: {1}g • Lif: {2}g", "Carbs: {0}g • Fat: {1}g • Fiber: {2}g", state.nutritionGoal.carbsG.toInt(), state.nutritionGoal.fatG.toInt(), state.nutritionGoal.fiberG.toInt()),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -1648,10 +1672,7 @@ fun ProfileScreen(
                                 Text(
                                     text = state.lastDeviceSyncSummary
                                         ?.substringBefore("\n")
-                                        ?: str(
-                                            "${deviceHealthBridge.platformName} ve saat verilerinizi eşitleyin",
-                                            "Sync ${deviceHealthBridge.platformName} & smartwatch data"
-                                        ),
+                                        ?: strFmt("{0} ve saat verilerinizi eşitleyin", "Sync {0} & smartwatch data", deviceHealthBridge.platformName),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -1875,22 +1896,13 @@ fun ProfileScreen(
                                 "A free account is required for AI meal/workout analysis and custom API keys. Signing up includes 3 free AI analyses per day."
                             )
                         } else if (maskedKey != null) {
-                            str(
-                                "Kayıtlı anahtar: $maskedKey • Yemek ve egzersiz analizleri kendi Gemini kotanızla çalışır.",
-                                "Saved key: $maskedKey • Food and workout analyses use your own Gemini quota."
-                            )
+                            strFmt("Kayıtlı anahtar: {0} • Yemek ve egzersiz analizleri kendi Gemini kotanızla çalışır.", "Saved key: {0} • Food and workout analyses use your own Gemini quota.", maskedKey)
                         } else {
                             val quotaSuffix = state.aiQuota?.let { q ->
                                 if (q.isPremium) {
-                                    str(
-                                        "\nGünlük Premium AI hakkınız: ${q.dailyRemaining}/${q.dailyLimit}",
-                                        "\nDaily Premium AI quota left: ${q.dailyRemaining}/${q.dailyLimit}"
-                                    )
+                                    strFmt("\nGünlük Premium AI hakkınız: {0}/{1}", "\nDaily Premium AI quota left: {0}/{1}", q.dailyRemaining, q.dailyLimit)
                                 } else {
-                                    str(
-                                        "\nGünlük ücretsiz AI hakkınız: ${q.dailyRemaining}/${q.dailyLimit}",
-                                        "\nDaily free AI quota left: ${q.dailyRemaining}/${q.dailyLimit}"
-                                    )
+                                    strFmt("\nGünlük ücretsiz AI hakkınız: {0}/{1}", "\nDaily free AI quota left: {0}/{1}", q.dailyRemaining, q.dailyLimit)
                                 }
                             }.orEmpty()
                             str(
@@ -1916,6 +1928,151 @@ fun ProfileScreen(
                                 else -> str("Özel API Key Ekle", "Add Custom API Key")
                             },
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            // ── Geri Bildirim & İletişim ──
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MarkEmailUnread,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = str("Geri Bildirim & Destek", "Feedback & Support"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = str(
+                                    "Öneri, hata bildirimi veya sorunuz için doğrudan ulaşın",
+                                    "Reach out directly for ideas, bug reports, or questions"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Doğrudan E-posta Satırı (Tıkla: Mail aç / Kopyala butonu)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                val (subject, body) = buildFeedbackEmailPayload(
+                                    category = FeedbackCategory.OTHER,
+                                    message = "",
+                                    includeDiagnostics = true,
+                                    appVersion = appVersion,
+                                    platformName = platformName,
+                                    username = state.username,
+                                    isGuest = state.isGuest,
+                                    language = lang
+                                )
+                                val launched = externalAppLauncher.sendEmail(
+                                    to = DEVELOPER_FEEDBACK_EMAIL,
+                                    subject = subject,
+                                    body = body
+                                )
+                                if (!launched) {
+                                    clipboardManager.setText(AnnotatedString(DEVELOPER_FEEDBACK_EMAIL))
+                                    onShowToast(
+                                        trEnFmt("E-posta uygulaması bulunamadı. Adres kopyalandı: {0}", "No email app found. Address copied: {0}", DEVELOPER_FEEDBACK_EMAIL, lang = lang)
+                                    )
+                                }
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Email,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = DEVELOPER_FEEDBACK_EMAIL,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(DEVELOPER_FEEDBACK_EMAIL))
+                                    onShowToast(
+                                        trEnFmt("E-posta kopyalandı: {0}", "Email copied: {0}", DEVELOPER_FEEDBACK_EMAIL, lang = lang)
+                                    )
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = str("E-postayı Kopyala", "Copy Email"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = { showFeedbackSheet = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .bounceClick(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RateReview,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = str("Geri Bildirim Gönder", "Send Feedback"),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -2128,6 +2285,36 @@ fun ProfileScreen(
             onToggleFavoriteIngredient = { onIntent(ProfileIntent.OnToggleFavoriteIngredient(it)) },
             onAddCustomFavoriteIngredient = { onIntent(ProfileIntent.OnAddCustomFavoriteIngredient(it)) },
             onDismiss = { showAllergiesSheet = false }
+        )
+    }
+
+    if (showFeedbackSheet) {
+        FeedbackBottomSheet(
+            appVersion = appVersion,
+            platformName = platformName,
+            username = state.username,
+            isGuest = state.isGuest,
+            onSendEmail = { subject, body ->
+                val launched = externalAppLauncher.sendEmail(
+                    to = DEVELOPER_FEEDBACK_EMAIL,
+                    subject = subject,
+                    body = body
+                )
+                showFeedbackSheet = false
+                if (!launched) {
+                    clipboardManager.setText(AnnotatedString(DEVELOPER_FEEDBACK_EMAIL))
+                    onShowToast(
+                        trEnFmt("E-posta uygulaması bulunamadı. Adres kopyalandı: {0}", "No email app found. Address copied: {0}", DEVELOPER_FEEDBACK_EMAIL, lang = lang)
+                    )
+                }
+            },
+            onCopyEmail = {
+                clipboardManager.setText(AnnotatedString(DEVELOPER_FEEDBACK_EMAIL))
+                onShowToast(
+                    trEnFmt("E-posta kopyalandı: {0}", "Email copied: {0}", DEVELOPER_FEEDBACK_EMAIL, lang = lang)
+                )
+            },
+            onDismiss = { showFeedbackSheet = false }
         )
     }
 

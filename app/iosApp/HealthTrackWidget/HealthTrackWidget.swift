@@ -2,6 +2,186 @@ import WidgetKit
 import SwiftUI
 import AppIntents
 
+// MARK: - Multi-Language Widget Localization (12 Languages)
+
+enum WidgetL10n {
+    private static func norm(_ code: String) -> String {
+        let lower = code.trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "_", with: "-")
+        return String(lower.split(separator: "-").first ?? "en")
+    }
+
+    static func t(_ key: String, lang: String) -> String {
+        let code = norm(lang)
+        return table[code]?[key] ?? table["en"]?[key] ?? key
+    }
+
+    static func fmt(_ key: String, lang: String, _ args: CVarArg...) -> String {
+        let template = t(key, lang: lang)
+        return String(format: template, arguments: args)
+    }
+
+    private static let table: [String: [String: String]] = [
+        "tr": [
+            "tab_summary": "Özet", "tab_ai_food": "AI Öğün", "tab_workout": "Spor", "tab_weight": "Kilo",
+            "over": "AŞILDI", "intake": "ALINAN", "left": "kaldı",
+            "carbs": "Karb", "fat": "Yağ", "hydration": "Günlük Hidrasyon", "day_abbr": "g",
+            "eat_short": "Ne yedin? Yaz...", "eat_long": "Ne yedin? Örn: 2 yumurta, 1 dilim ekmek...",
+            "ai_calc_short": "AI Hesapla", "ai_calc_long": "AI ile Hesapla & Öğüne Ekle",
+            "today_kcal": "Bugün: %d / %d kcal", "manual_add": "+ Manuel Ekle",
+            "ai_workout_short": "AI Spor Yaz...", "ai_workout_long": "Spor yaz (AI hesaplar) • 🔥 %d kcal",
+            "run_30_short": "30dk Koşu", "run_30_full": "30 dk Koşu",
+            "gym_45_short": "45dk Fitness", "gym_45_full": "45 dk Fitness",
+            "goal": "Hedef", "save": "✓ Kaydet", "saved_weight": "✓ %@ kg kaydedildi",
+            "intent_ai_meal": "AI Öğün Ekle", "intent_workout": "Hızlı Spor", "intent_weight": "Hızlı Kilo"
+        ],
+        "en": [
+            "tab_summary": "Stats", "tab_ai_food": "AI Meal", "tab_workout": "Sport", "tab_weight": "Weight",
+            "over": "OVER", "intake": "INTAKE", "left": "left",
+            "carbs": "Carbs", "fat": "Fat", "hydration": "Daily Hydration", "day_abbr": "d",
+            "eat_short": "What did you eat?", "eat_long": "What did you eat? e.g. 2 eggs, toast...",
+            "ai_calc_short": "AI Log", "ai_calc_long": "AI Calculate & Add Meal",
+            "today_kcal": "Today: %d / %d kcal", "manual_add": "+ Manual",
+            "ai_workout_short": "AI Workout...", "ai_workout_long": "Describe workout (AI) • 🔥 %d kcal",
+            "run_30_short": "30m Run", "run_30_full": "30 min Run",
+            "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "goal": "Goal", "save": "✓ Save", "saved_weight": "✓ Saved %@ kg",
+            "intent_ai_meal": "AI Meal Log", "intent_workout": "Quick Workout", "intent_weight": "Quick Weight"
+        ],
+        "de": [
+            "tab_summary": "Daten", "tab_ai_food": "KI-Mahl", "tab_workout": "Sport", "tab_weight": "Gewicht",
+            "over": "ÜBER", "intake": "AUFNAHME", "left": "übrig",
+            "carbs": "Kohlenh.", "fat": "Fett", "hydration": "Tägliche Hydration", "day_abbr": "T",
+            "eat_short": "Was gegessen?", "eat_long": "Was gegessen? z.B. 2 Eier, Toast...",
+            "ai_calc_short": "KI-Log", "ai_calc_long": "KI berechnen & hinzufügen",
+            "today_kcal": "Heute: %d / %d kcal", "manual_add": "+ Manuell",
+            "ai_workout_short": "KI-Training...", "ai_workout_long": "Training beschreiben (KI) • 🔥 %d kcal",
+            "run_30_short": "30m Lauf", "run_30_full": "30 Min. Laufen",
+            "gym_45_short": "45m Gym", "gym_45_full": "45 Min. Fitness",
+            "goal": "Ziel", "save": "✓ Sichern", "saved_weight": "✓ %@ kg gespeichert",
+            "intent_ai_meal": "KI-Mahlzeit", "intent_workout": "Schnell-Sport", "intent_weight": "Schnell-Gewicht"
+        ],
+        "fr": [
+            "tab_summary": "Résumé", "tab_ai_food": "Repas IA", "tab_workout": "Sport", "tab_weight": "Poids",
+            "over": "DÉPASSÉ", "intake": "APPORT", "left": "restant",
+            "carbs": "Gluc.", "fat": "Lip.", "hydration": "Hydratation", "day_abbr": "j",
+            "eat_short": "Qu'avez-vous mangé ?", "eat_long": "Qu'avez-vous mangé ? ex: 2 œufs...",
+            "ai_calc_short": "IA", "ai_calc_long": "Calculer avec l'IA & Ajouter",
+            "today_kcal": "Aujourd'hui : %d / %d kcal", "manual_add": "+ Manuel",
+            "ai_workout_short": "Sport IA...", "ai_workout_long": "Décrire l'effort (IA) • 🔥 %d kcal",
+            "run_30_short": "30m Course", "run_30_full": "30 min Course",
+            "gym_45_short": "45m Salle", "gym_45_full": "45 min Fitness",
+            "goal": "Objectif", "save": "✓ Enreg.", "saved_weight": "✓ %@ kg enregistré",
+            "intent_ai_meal": "Repas IA", "intent_workout": "Sport rapide", "intent_weight": "Poids rapide"
+        ],
+        "es": [
+            "tab_summary": "Resumen", "tab_ai_food": "Comida IA", "tab_workout": "Deporte", "tab_weight": "Peso",
+            "over": "EXCESO", "intake": "INGESTA", "left": "rest.",
+            "carbs": "Carbs", "fat": "Grasas", "hydration": "Hidratación diaria", "day_abbr": "d",
+            "eat_short": "¿Qué comiste?", "eat_long": "¿Qué comiste? ej: 2 huevos, pan...",
+            "ai_calc_short": "IA", "ai_calc_long": "Calcular con IA y Añadir",
+            "today_kcal": "Hoy: %d / %d kcal", "manual_add": "+ Manual",
+            "ai_workout_short": "Deporte IA...", "ai_workout_long": "Describe entreno (IA) • 🔥 %d kcal",
+            "run_30_short": "30m Correr", "run_30_full": "30 min Correr",
+            "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "goal": "Meta", "save": "✓ Guardar", "saved_weight": "✓ %@ kg guardado",
+            "intent_ai_meal": "Comida IA", "intent_workout": "Deporte rápido", "intent_weight": "Peso rápido"
+        ],
+        "it": [
+            "tab_summary": "Dati", "tab_ai_food": "Pasto IA", "tab_workout": "Sport", "tab_weight": "Peso",
+            "over": "OLTRE", "intake": "ASSUNTI", "left": "rim.",
+            "carbs": "Carb.", "fat": "Grassi", "hydration": "Idratazione", "day_abbr": "g",
+            "eat_short": "Cosa hai mangiato?", "eat_long": "Cosa hai mangiato? es. 2 uova...",
+            "ai_calc_short": "IA", "ai_calc_long": "Calcola con IA & Aggiungi",
+            "today_kcal": "Oggi: %d / %d kcal", "manual_add": "+ Manuale",
+            "ai_workout_short": "Sport IA...", "ai_workout_long": "Descrivi sport (IA) • 🔥 %d kcal",
+            "run_30_short": "30m Corsa", "run_30_full": "30 min Corsa",
+            "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "goal": "Obiettivo", "save": "✓ Salva", "saved_weight": "✓ %@ kg salvato",
+            "intent_ai_meal": "Pasto IA", "intent_workout": "Sport rapido", "intent_weight": "Peso rapido"
+        ],
+        "pt": [
+            "tab_summary": "Resumo", "tab_ai_food": "Refeição IA", "tab_workout": "Treino", "tab_weight": "Peso",
+            "over": "ACIMA", "intake": "CONSUMO", "left": "rest.",
+            "carbs": "Carbs", "fat": "Gord.", "hydration": "Hidratação diária", "day_abbr": "d",
+            "eat_short": "O que comeu?", "eat_long": "O que comeu? ex: 2 ovos, pão...",
+            "ai_calc_short": "IA", "ai_calc_long": "Calcular com IA & Adicionar",
+            "today_kcal": "Hoje: %d / %d kcal", "manual_add": "+ Manual",
+            "ai_workout_short": "Treino IA...", "ai_workout_long": "Descrever treino (IA) • 🔥 %d kcal",
+            "run_30_short": "30m Corrida", "run_30_full": "30 min Corrida",
+            "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "goal": "Meta", "save": "✓ Salvar", "saved_weight": "✓ %@ kg salvo",
+            "intent_ai_meal": "Refeição IA", "intent_workout": "Treino rápido", "intent_weight": "Peso rápido"
+        ],
+        "ru": [
+            "tab_summary": "Сводка", "tab_ai_food": "ИИ Еда", "tab_workout": "Спорт", "tab_weight": "Вес",
+            "over": "СВЕРХ", "intake": "ПРИЁМ", "left": "ост.",
+            "carbs": "Угл.", "fat": "Жиры", "hydration": "Вода за день", "day_abbr": "д",
+            "eat_short": "Что вы ели?", "eat_long": "Что вы ели? напр. 2 яйца...",
+            "ai_calc_short": "ИИ", "ai_calc_long": "Рассчитать с ИИ",
+            "today_kcal": "Сегодня: %d / %d ккал", "manual_add": "+ Вручную",
+            "ai_workout_short": "ИИ Спорт...", "ai_workout_long": "Опишите тренировку • 🔥 %d ккал",
+            "run_30_short": "30м Бег", "run_30_full": "30 мин Бег",
+            "gym_45_short": "45м Зал", "gym_45_full": "45 мин Фитнес",
+            "goal": "Цель", "save": "✓ Сохр.", "saved_weight": "✓ %@ кг сохр.",
+            "intent_ai_meal": "ИИ Приём пищи", "intent_workout": "Быстрый спорт", "intent_weight": "Быстрый вес"
+        ],
+        "ja": [
+            "tab_summary": "概要", "tab_ai_food": "AI食事", "tab_workout": "運動", "tab_weight": "体重",
+            "over": "超過", "intake": "摂取", "left": "残り",
+            "carbs": "炭水", "fat": "脂質", "hydration": "水分補給", "day_abbr": "日",
+            "eat_short": "何を食べた？", "eat_long": "何を食べましたか？例: 卵2個...",
+            "ai_calc_short": "AI記録", "ai_calc_long": "AIで計算して追加",
+            "today_kcal": "今日: %d / %d kcal", "manual_add": "+ 手動",
+            "ai_workout_short": "AI運動...", "ai_workout_long": "運動を入力 (AI) • 🔥 %d kcal",
+            "run_30_short": "30分ラン", "run_30_full": "30分 ランニング",
+            "gym_45_short": "45分ジム", "gym_45_full": "45分 フィットネス",
+            "goal": "目標", "save": "✓ 保存", "saved_weight": "✓ %@ kg 保存",
+            "intent_ai_meal": "AI食事記録", "intent_workout": "クイック運動", "intent_weight": "クイック体重"
+        ],
+        "ko": [
+            "tab_summary": "요약", "tab_ai_food": "AI 식단", "tab_workout": "운동", "tab_weight": "체중",
+            "over": "초과", "intake": "섭취", "left": "남음",
+            "carbs": "탄수", "fat": "지방", "hydration": "일일 수분", "day_abbr": "일",
+            "eat_short": "무엇을 드셨나요?", "eat_long": "무엇을 드셨나요? 예: 계란 2개...",
+            "ai_calc_short": "AI 기록", "ai_calc_long": "AI 계산 및 식단 추가",
+            "today_kcal": "오늘: %d / %d kcal", "manual_add": "+ 직접",
+            "ai_workout_short": "AI 운동...", "ai_workout_long": "운동 입력 (AI) • 🔥 %d kcal",
+            "run_30_short": "30분 러닝", "run_30_full": "30분 러닝",
+            "gym_45_short": "45분 헬스", "gym_45_full": "45분 피트니스",
+            "goal": "목표", "save": "✓ 저장", "saved_weight": "✓ %@ kg 저장됨",
+            "intent_ai_meal": "AI 식단 기록", "intent_workout": "빠른 운동", "intent_weight": "빠른 체중"
+        ],
+        "zh": [
+            "tab_summary": "概览", "tab_ai_food": "AI饮食", "tab_workout": "运动", "tab_weight": "体重",
+            "over": "超出", "intake": "摄入", "left": "剩余",
+            "carbs": "碳水", "fat": "脂肪", "hydration": "每日饮水", "day_abbr": "天",
+            "eat_short": "吃了什么？", "eat_long": "吃了什么？例如：2个鸡蛋...",
+            "ai_calc_short": "AI记录", "ai_calc_long": "AI 计算并添加",
+            "today_kcal": "今日: %d / %d kcal", "manual_add": "+ 手动",
+            "ai_workout_short": "AI运动...", "ai_workout_long": "输入运动 (AI) • 🔥 %d kcal",
+            "run_30_short": "30分跑步", "run_30_full": "30分钟跑步",
+            "gym_45_short": "45分健身", "gym_45_full": "45分钟健身",
+            "goal": "目标", "save": "✓ 保存", "saved_weight": "✓ 已保存 %@ kg",
+            "intent_ai_meal": "AI 饮食记录", "intent_workout": "快速运动", "intent_weight": "快速体重"
+        ],
+        "nl": [
+            "tab_summary": "Overzicht", "tab_ai_food": "AI Maaltijd", "tab_workout": "Sport", "tab_weight": "Gewicht",
+            "over": "OVER", "intake": "INNAME", "left": "over",
+            "carbs": "Koolh.", "fat": "Vet", "hydration": "Dagelijkse hydratatie", "day_abbr": "d",
+            "eat_short": "Wat gegeten?", "eat_long": "Wat heb je gegeten? bijv. 2 eieren...",
+            "ai_calc_short": "AI Log", "ai_calc_long": "Bereken met AI & Voeg toe",
+            "today_kcal": "Vandaag: %d / %d kcal", "manual_add": "+ Handmatig",
+            "ai_workout_short": "AI Sport...", "ai_workout_long": "Beschrijf sport (AI) • 🔥 %d kcal",
+            "run_30_short": "30m Rennen", "run_30_full": "30 min Hardlopen",
+            "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "goal": "Doel", "save": "✓ Opslaan", "saved_weight": "✓ %@ kg opgeslagen",
+            "intent_ai_meal": "AI Maaltijd", "intent_workout": "Snelle sport", "intent_weight": "Snel gewicht"
+        ]
+    ]
+}
+
 // MARK: - Shared Telemetry Model & Pending Queues
 
 struct WidgetTelemetrySnapshot: Codable {
@@ -93,12 +273,12 @@ enum WidgetPage: Int, CaseIterable {
     case workout = 2
     case weight = 3
 
-    func label(isTurkish: Bool) -> String {
+    func label(lang: String) -> String {
         switch self {
-        case .summary: return isTurkish ? "Özet" : "Stats"
-        case .aiFood: return isTurkish ? "AI Öğün" : "AI Meal"
-        case .workout: return isTurkish ? "Spor" : "Sport"
-        case .weight: return isTurkish ? "Kilo" : "Weight"
+        case .summary: return WidgetL10n.t("tab_summary", lang: lang)
+        case .aiFood: return WidgetL10n.t("tab_ai_food", lang: lang)
+        case .workout: return WidgetL10n.t("tab_workout", lang: lang)
+        case .weight: return WidgetL10n.t("tab_weight", lang: lang)
         }
     }
 
@@ -276,7 +456,10 @@ enum WidgetSharedStore {
         snapshot.isActiveToday = true
         saveSnapshot(snapshot)
 
-        let rawText = snapshot.isTurkish ? titleTr : titleEn
+        let lang = snapshot.languageCode
+        let rawText = titleTr == "30 dk Koşu"
+            ? WidgetL10n.t("run_30_full", lang: lang)
+            : (titleTr == "45 dk Fitness" ? WidgetL10n.t("gym_45_full", lang: lang) : (snapshot.isTurkish ? titleTr : titleEn))
         let entry = PendingWidgetWorkoutPayload(
             dateIso: todayIso,
             rawText: rawText,
@@ -335,7 +518,7 @@ enum WidgetSharedStore {
         }
 
         let formatted = String(format: "%.1f", weight)
-        let feedback = snapshot.isTurkish ? "✓ \(formatted) kg kaydedildi" : "✓ Saved \(formatted) kg"
+        let feedback = WidgetL10n.fmt("saved_weight", lang: snapshot.languageCode, formatted)
         setFeedback(feedback)
     }
 }
@@ -595,7 +778,7 @@ struct CalorieRingView: View {
                 .rotationEffect(.degrees(-90))
 
             VStack(spacing: 0) {
-                Text(snapshot.isOverCalories ? (snapshot.isTurkish ? "AŞILDI" : "OVER") : (snapshot.isTurkish ? "ALINAN" : "INTAKE"))
+                Text(snapshot.isOverCalories ? WidgetL10n.t("over", lang: snapshot.languageCode) : WidgetL10n.t("intake", lang: snapshot.languageCode))
                     .font(.system(size: size * 0.095, weight: .bold))
                     .foregroundStyle(snapshot.isOverCalories ? Color.red : (isDark ? Color.white.opacity(0.55) : Color.black.opacity(0.5)))
 
@@ -607,7 +790,7 @@ struct CalorieRingView: View {
 
                 Text(snapshot.isOverCalories
                      ? "+\(snapshot.overCalories)"
-                     : "\(snapshot.remainingCalories) \(snapshot.isTurkish ? "kaldı" : "left")")
+                     : "\(snapshot.remainingCalories) \(WidgetL10n.t("left", lang: snapshot.languageCode))")
                     .font(.system(size: size * 0.10, weight: .bold))
                     .foregroundStyle(activeColor)
                     .lineLimit(1)
@@ -679,12 +862,12 @@ struct BrandPagerHeaderView: View {
                     .foregroundStyle(isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16))
                     .lineLimit(1)
             } else if !compact {
-                Text(activePage == .summary ? "HealthTrack" : activePage.label(isTurkish: snapshot.isTurkish))
+                Text(activePage == .summary ? "HealthTrack" : activePage.label(lang: snapshot.languageCode))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16))
                     .lineLimit(1)
             } else {
-                Text(activePage.label(isTurkish: snapshot.isTurkish))
+                Text(activePage.label(lang: snapshot.languageCode))
                     .font(.system(size: 10.5, weight: .bold))
                     .foregroundStyle(isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16))
                     .lineLimit(1)
@@ -765,7 +948,7 @@ struct AiFoodPageView: View {
 
     var body: some View {
         let isDark = snapshot.isDarkTheme
-        let isTr = snapshot.isTurkish
+        let lang = snapshot.languageCode
         let inputBg = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
         let borderCol = TelemetryPalette.primary.opacity(isDark ? 0.42 : 0.35)
 
@@ -777,8 +960,8 @@ struct AiFoodPageView: View {
                         .font(.system(size: compact ? 11 : 13, weight: .bold))
                         .foregroundStyle(TelemetryPalette.primary)
                     Text(compact
-                         ? (isTr ? "Ne yedin? Yaz..." : "What did you eat?")
-                         : (isTr ? "Ne yedin? Örn: 2 yumurta, 1 dilim ekmek..." : "What did you eat? e.g. 2 eggs, toast..."))
+                         ? WidgetL10n.t("eat_short", lang: lang)
+                         : WidgetL10n.t("eat_long", lang: lang))
                         .font(.system(size: compact ? 10 : 11.5, weight: .medium))
                         .foregroundStyle(isDark ? Color.white.opacity(0.65) : Color.black.opacity(0.55))
                         .lineLimit(1)
@@ -799,8 +982,8 @@ struct AiFoodPageView: View {
                     Image(systemName: "wand.and.stars")
                         .font(.system(size: compact ? 10 : 12, weight: .bold))
                     Text(compact
-                         ? (isTr ? "AI Hesapla" : "AI Log")
-                         : (isTr ? "AI ile Hesapla & Öğüne Ekle" : "AI Calculate & Add Meal"))
+                         ? WidgetL10n.t("ai_calc_short", lang: lang)
+                         : WidgetL10n.t("ai_calc_long", lang: lang))
                         .font(.system(size: compact ? 10.5 : 12, weight: .heavy))
                         .lineLimit(1)
                 }
@@ -815,14 +998,12 @@ struct AiFoodPageView: View {
 
             if !compact {
                 HStack(spacing: 8) {
-                    Text(isTr
-                         ? "Bugün: \(snapshot.consumedCalories) / \(snapshot.targetCalories) kcal"
-                         : "Today: \(snapshot.consumedCalories) / \(snapshot.targetCalories) kcal")
+                    Text(WidgetL10n.fmt("today_kcal", lang: lang, snapshot.consumedCalories, snapshot.targetCalories))
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(isDark ? Color.white.opacity(0.72) : Color.black.opacity(0.65))
                     Spacer()
                     Link(destination: URL(string: "healthtrack://open?tab=food&action=add_food")!) {
-                        Text(isTr ? "+ Manuel Ekle" : "+ Manual")
+                        Text(WidgetL10n.t("manual_add", lang: lang))
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(TelemetryPalette.waterGreen)
                     }
@@ -841,7 +1022,7 @@ struct WorkoutPageView: View {
 
     var body: some View {
         let isDark = snapshot.isDarkTheme
-        let isTr = snapshot.isTurkish
+        let lang = snapshot.languageCode
         let cardBg = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
 
         VStack(alignment: .leading, spacing: compact ? 5 : 7) {
@@ -858,8 +1039,8 @@ struct WorkoutPageView: View {
                             .font(.system(size: compact ? 10 : 12, weight: .bold))
                             .foregroundStyle(TelemetryPalette.carbs)
                         Text(compact
-                             ? (isTr ? "AI Spor Yaz..." : "AI Workout...")
-                             : (isTr ? "Spor yaz (AI hesaplar) • 🔥 \(snapshot.burnedCalories) kcal" : "Describe workout (AI) • 🔥 \(snapshot.burnedCalories) kcal"))
+                             ? WidgetL10n.t("ai_workout_short", lang: lang)
+                             : WidgetL10n.fmt("ai_workout_long", lang: lang, snapshot.burnedCalories))
                             .font(.system(size: compact ? 10 : 11, weight: .semibold))
                             .foregroundStyle(isDark ? Color.white.opacity(0.75) : Color.black.opacity(0.65))
                             .lineLimit(1)
@@ -883,7 +1064,7 @@ struct WorkoutPageView: View {
                 VStack(spacing: 4) {
                     WorkoutPresetButton(
                         emoji: "🏃",
-                        label: isTr ? "30dk Koşu" : "30m Run",
+                        label: WidgetL10n.t("run_30_short", lang: lang),
                         kcal: 310,
                         titleTr: "30 dk Koşu",
                         titleEn: "30 min Run",
@@ -892,7 +1073,7 @@ struct WorkoutPageView: View {
                     )
                     WorkoutPresetButton(
                         emoji: "🏋️",
-                        label: isTr ? "45dk Fitness" : "45m Gym",
+                        label: WidgetL10n.t("gym_45_short", lang: lang),
                         kcal: 260,
                         titleTr: "45 dk Fitness",
                         titleEn: "45 min Fitness",
@@ -904,7 +1085,7 @@ struct WorkoutPageView: View {
                 HStack(spacing: 6) {
                     WorkoutPresetButton(
                         emoji: "🏃",
-                        label: isTr ? "30dk Koşu" : "30m Run",
+                        label: WidgetL10n.t("run_30_short", lang: lang),
                         kcal: 310,
                         titleTr: "30 dk Koşu",
                         titleEn: "30 min Run",
@@ -913,7 +1094,7 @@ struct WorkoutPageView: View {
                     )
                     WorkoutPresetButton(
                         emoji: "🏋️",
-                        label: isTr ? "45dk Fitness" : "45m Gym",
+                        label: WidgetL10n.t("gym_45_short", lang: lang),
                         kcal: 260,
                         titleTr: "45 dk Fitness",
                         titleEn: "45 min Fitness",
@@ -983,7 +1164,7 @@ struct WeightPageView: View {
 
     var body: some View {
         let isDark = snapshot.isDarkTheme
-        let isTr = snapshot.isTurkish
+        let lang = snapshot.languageCode
         let pillBg = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.06)
 
         VStack(spacing: compact ? 6 : 8) {
@@ -1007,7 +1188,7 @@ struct WeightPageView: View {
                         .foregroundStyle(TelemetryPalette.waterGreen)
                         .lineLimit(1)
                 } else if let target = snapshot.targetWeightKg {
-                    Text("\(isTr ? "Hedef" : "Goal"): \(String(format: "%.1f", target)) kg")
+                    Text("\(WidgetL10n.t("goal", lang: lang)): \(String(format: "%.1f", target)) kg")
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(isDark ? Color.white.opacity(0.6) : Color.black.opacity(0.55))
                         .lineLimit(1)
@@ -1025,7 +1206,7 @@ struct WeightPageView: View {
                 }
 
                 Button(intent: SaveDraftWeightWidgetIntent()) {
-                    Text(isTr ? "✓ Kaydet" : "✓ Save")
+                    Text(WidgetL10n.t("save", lang: lang))
                         .font(.system(size: 10.5, weight: .heavy))
                         .foregroundStyle(.white)
                         .padding(.horizontal, compact ? 10 : 12)
@@ -1122,7 +1303,7 @@ struct SmallWidgetView: View {
                 }
                 .buttonStyle(.plain)
 
-                Text(entry.activePage.label(isTurkish: snapshot.isTurkish))
+                Text(entry.activePage.label(lang: snapshot.languageCode))
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16))
                     .frame(maxWidth: .infinity)
@@ -1164,7 +1345,7 @@ struct BottomPageTabBar: View {
                 }()
 
                 Button(intent: SelectWidgetPageIntent(pageIndex: page.rawValue)) {
-                    Text(page.label(isTurkish: snapshot.isTurkish))
+                    Text(page.label(lang: snapshot.languageCode))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(selected ? Color.white : accent)
                         .lineLimit(1)
@@ -1198,8 +1379,8 @@ struct MediumWidgetView: View {
 
                     VStack(spacing: 4.5) {
                         MacroProgressRow(label: "Protein", current: snapshot.proteinG, target: snapshot.proteinTargetG, color: TelemetryPalette.protein, isDark: isDark)
-                        MacroProgressRow(label: snapshot.isTurkish ? "Karb" : "Carbs", current: snapshot.carbsG, target: snapshot.carbsTargetG, color: TelemetryPalette.carbs, isDark: isDark)
-                        MacroProgressRow(label: snapshot.isTurkish ? "Yağ" : "Fat", current: snapshot.fatG, target: snapshot.fatTargetG, color: TelemetryPalette.fat, isDark: isDark)
+                        MacroProgressRow(label: WidgetL10n.t("carbs", lang: snapshot.languageCode), current: snapshot.carbsG, target: snapshot.carbsTargetG, color: TelemetryPalette.carbs, isDark: isDark)
+                        MacroProgressRow(label: WidgetL10n.t("fat", lang: snapshot.languageCode), current: snapshot.fatG, target: snapshot.fatTargetG, color: TelemetryPalette.fat, isDark: isDark)
 
                         HStack(spacing: 6) {
                             VStack(alignment: .leading, spacing: 2.5) {
@@ -1308,7 +1489,7 @@ struct LargeWidgetView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 4) {
                         Image(systemName: "drop.fill").font(.system(size: 11))
-                        Text(snapshot.isTurkish ? "Günlük Hidrasyon" : "Daily Hydration")
+                        Text(WidgetL10n.t("hydration", lang: snapshot.languageCode))
                             .font(.system(size: 11, weight: .bold))
                         Spacer()
                         Text("\(snapshot.waterMl) / \(snapshot.waterTargetMl) ml")
@@ -1403,7 +1584,7 @@ struct AccessoryRectangularView: View {
             HStack {
                 Text("HealthTrack").font(.system(size: 11, weight: .bold))
                 Spacer()
-                Text("⚡\(snapshot.streakDays)\(snapshot.isTurkish ? "g" : "d")").font(.system(size: 10, weight: .bold))
+                Text("⚡\(snapshot.streakDays)\(WidgetL10n.t("day_abbr", lang: snapshot.languageCode))").font(.system(size: 10, weight: .bold))
             }
             Text("\(snapshot.consumedCalories) / \(snapshot.targetCalories) kcal")
                 .font(.system(size: 12, weight: .heavy, design: .rounded))
@@ -1501,7 +1682,7 @@ struct HealthTrackAiFoodStandaloneView: View {
                 activePage: .aiFood,
                 showPager: false,
                 compact: compact,
-                customTitle: entry.snapshot.isTurkish ? "AI Öğün Ekle" : "AI Meal Log"
+                customTitle: WidgetL10n.t("intent_ai_meal", lang: entry.snapshot.languageCode)
             )
             Spacer(minLength: 0)
             AiFoodPageView(snapshot: entry.snapshot, compact: compact)
@@ -1543,7 +1724,7 @@ struct HealthTrackWorkoutStandaloneView: View {
                 activePage: .workout,
                 showPager: false,
                 compact: compact,
-                customTitle: entry.snapshot.isTurkish ? "Hızlı Spor" : "Quick Workout"
+                customTitle: WidgetL10n.t("intent_workout", lang: entry.snapshot.languageCode)
             )
             Spacer(minLength: 0)
             WorkoutPageView(snapshot: entry.snapshot, feedback: entry.feedback, compact: compact)
@@ -1585,7 +1766,7 @@ struct HealthTrackWeightStandaloneView: View {
                 activePage: .weight,
                 showPager: false,
                 compact: compact,
-                customTitle: entry.snapshot.isTurkish ? "Hızlı Kilo" : "Quick Weight"
+                customTitle: WidgetL10n.t("intent_weight", lang: entry.snapshot.languageCode)
             )
             Spacer(minLength: 0)
             WeightPageView(

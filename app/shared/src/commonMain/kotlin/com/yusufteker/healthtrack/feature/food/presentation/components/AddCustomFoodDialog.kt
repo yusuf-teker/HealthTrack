@@ -33,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.CustomFoodIngredient
 import com.yusufteker.healthtrack.core.model.CustomFoodItem
 import com.yusufteker.healthtrack.core.model.Micronutrient
@@ -46,6 +47,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.ImageCropDialog
 import com.yusufteker.healthtrack.ui.components.bounceClick
@@ -259,11 +261,7 @@ fun AddCustomFoodDialog(
                 }
                 val combinedMicros = items.flatMap { it.micronutrients }
                 applyMicronutrientsToFields(combinedMicros, accumulate = nonBlankExisting.isNotEmpty())
-                aiSuccessMessage = trEn(
-                    "AI ${items.size} içeriği birim, miktar ve makrolarıyla otomatik doldurdu.",
-                    "AI auto-filled ${items.size} items with units, amounts, and macros.",
-                    lang
-                )
+                aiSuccessMessage = trEnFmt("AI {0} içeriği birim, miktar ve makrolarıyla otomatik doldurdu.", "AI auto-filled {0} items with units, amounts, and macros.", items.size, lang = lang)
             } else {
                 // Single Product Mode: combine items into one product
                 val first = items.first()
@@ -976,10 +974,7 @@ fun AddCustomFoodDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = str(
-                                            "Envanterimdeki Ürünlerden Ekle (${singleInventoryFoods.size})",
-                                            "Add from My Inventory (${singleInventoryFoods.size})"
-                                        ),
+                                        text = strFmt("Envanterimdeki Ürünlerden Ekle ({0})", "Add from My Inventory ({0})", singleInventoryFoods.size),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -1156,10 +1151,7 @@ fun AddCustomFoodDialog(
                                                     maxLines = 1
                                                 )
                                                 Text(
-                                                    text = str(
-                                                        "${formatNumClean(invFood.proteinG * currentQty.coerceAtLeast(1))}g P • ${formatNumClean(invFood.carbsG * currentQty.coerceAtLeast(1))}g K • ${formatNumClean(invFood.fatG * currentQty.coerceAtLeast(1))}g Y",
-                                                        "${formatNumClean(invFood.proteinG * currentQty.coerceAtLeast(1))}g P • ${formatNumClean(invFood.carbsG * currentQty.coerceAtLeast(1))}g C • ${formatNumClean(invFood.fatG * currentQty.coerceAtLeast(1))}g F"
-                                                    ) + (if (invFood.micronutrients.isNotEmpty()) str(" • +${invFood.micronutrients.size} içerik", " • +${invFood.micronutrients.size} micros") else ""),
+                                                    text = strFmt("{0}g P • {1}g K • {2}g Y", "{0}g P • {1}g C • {2}g F", formatNumClean(invFood.proteinG * currentQty.coerceAtLeast(1)), formatNumClean(invFood.carbsG * currentQty.coerceAtLeast(1)), formatNumClean(invFood.fatG * currentQty.coerceAtLeast(1))) + (if (invFood.micronutrients.isNotEmpty()) strFmt(" • +{0} içerik", " • +{0} micros", invFood.micronutrients.size) else ""),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                                     color = HealthColors.Primary,
                                                     maxLines = 1
@@ -1184,7 +1176,7 @@ fun AddCustomFoodDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = str("İçerik Kalemleri ($uniqueIngredientCount)", "Ingredient Items ($uniqueIngredientCount)"),
+                                    text = strFmt("İçerik Kalemleri ({0})", "Ingredient Items ({0})", uniqueIngredientCount),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -1194,10 +1186,7 @@ fun AddCustomFoodDialog(
                                     color = HealthColors.Primary.copy(alpha = 0.15f)
                                 ) {
                                     Text(
-                                        text = str(
-                                            "Toplam: $mixTotalCalories kcal • ${((mixTotalProtein * 10).roundToInt() / 10.0)}g P",
-                                            "Total: $mixTotalCalories kcal • ${((mixTotalProtein * 10).roundToInt() / 10.0)}g P"
-                                        ),
+                                        text = strFmt("Toplam: {0} kcal • {1}g P", "Total: {0} kcal • {1}g P", mixTotalCalories, ((mixTotalProtein * 10).roundToInt() / 10.0)),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = HealthColors.Primary,
@@ -1226,7 +1215,7 @@ fun AddCustomFoodDialog(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Text(
-                                                    text = str("${idx + 1}. İçerik Kalemi", "Ingredient #${idx + 1}"),
+                                                    text = strFmt("{0}. İçerik Kalemi", "Ingredient #{0}", idx + 1),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = HealthColors.Primary
@@ -1381,7 +1370,7 @@ fun AddCustomFoodDialog(
                                                 value = ing.defaultAmountText,
                                                 onValueChange = { draftIngredients[idx] = ing.copy(defaultAmountText = it.replace(',', '.')) },
                                                 placeholder = { Text("1", color = placeholderColor) },
-                                                label = { Text(str("Varsayılan (${ing.unitLabel})", "Default (${ing.unitLabel})")) },
+                                                label = { Text(strFmt("Varsayılan ({0})", "Default ({0})", ing.unitLabel)) },
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                                 modifier = Modifier.weight(1f),
                                                 shape = RoundedCornerShape(12.dp),
@@ -1677,10 +1666,7 @@ fun AddCustomFoodDialog(
                                         )
                                         Text(
                                             text = if (totalEnteredMicros > 0) {
-                                                str(
-                                                    "$totalEnteredMicros mikro besin değeri girildi",
-                                                    "$totalEnteredMicros micronutrient values entered"
-                                                )
+                                                strFmt("{0} mikro besin değeri girildi", "{0} micronutrient values entered", totalEnteredMicros)
                                             } else {
                                                 str(
                                                     "İsteğe bağlı - D Vit, Magnezyum, Çinko vb.",

@@ -10,6 +10,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
+import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 
 val LocalIsDarkTheme = compositionLocalOf { true }
 val LocalThemeAccent = compositionLocalOf { AppThemeColor.OCEAN }
@@ -18,7 +20,11 @@ val LocalBottomBarVisibility = compositionLocalOf<MutableState<Boolean>> { mutab
 
 @Composable
 fun str(tr: String, en: String): String =
-    if (LocalAppLanguage.current == AppLanguage.TR) tr else en
+    trEn(tr, en, LocalAppLanguage.current)
+
+@Composable
+fun strFmt(tr: String, en: String, vararg args: Any?): String =
+    trEnFmt(tr, en, *args, lang = LocalAppLanguage.current)
 
 @Composable
 fun appLang(): AppLanguage = LocalAppLanguage.current

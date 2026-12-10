@@ -68,6 +68,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -463,10 +464,7 @@ fun ConfettiCelebrationOverlay(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = str(
-                                                "Seviye $stageLabelLevel İlerlemesi",
-                                                "Level $stageLabelLevel Progress"
-                                            ),
+                                            text = strFmt("Seviye {0} İlerlemesi", "Level {0} Progress", stageLabelLevel),
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onSurface
                                         )

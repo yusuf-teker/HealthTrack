@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
 import com.yusufteker.healthtrack.core.model.HealthReminderType
 import com.yusufteker.healthtrack.core.model.SportType
@@ -202,11 +203,7 @@ class WorkoutViewModel(
                 val msg = if (intent.frequency == com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency.OFF) {
                     trEn("Spora teşvik bildirimleri kapatıldı.", "Workout motivation alerts turned off.", lang)
                 } else {
-                    trEn(
-                        "Spor hatırlatıcısı güncellendi: ${intent.frequency.localizedTitle(lang)}",
-                        "Workout reminder updated: ${intent.frequency.localizedTitle(lang)}",
-                        lang
-                    )
+                    trEnFmt("Spor hatırlatıcısı güncellendi: {0}", "Workout reminder updated: {0}", intent.frequency.localizedTitle(lang), lang = lang)
                 }
                 _state.update { it.copy(infoMessage = msg) }
             }
@@ -399,10 +396,7 @@ class WorkoutViewModel(
                         manualCalories = "",
                         manualDuration = "",
                         selectedSport = null,
-                        infoMessage = trEn(
-                            "AI ile spor analizi tamamlandı: ${aiResult.caloriesBurned} kcal yakıldı.",
-                            "AI workout analysis complete: ${aiResult.caloriesBurned} kcal burned."
-                        )
+                        infoMessage = trEnFmt("AI ile spor analizi tamamlandı: {0} kcal yakıldı.", "AI workout analysis complete: {0} kcal burned.", aiResult.caloriesBurned)
                     )
                 }
                 launch { syncEngine.sync() }
@@ -511,7 +505,7 @@ class WorkoutViewModel(
             val cleanTitle = if (rawText.isNotBlank()) {
                 WorkoutTitleFormatter.formatDisplayTitle(rawText = rawText, durationMinutes = dur)
             } else {
-                trEn("Egzersiz ($cal kcal)", "Workout ($cal kcal)")
+                trEnFmt("Egzersiz ({0} kcal)", "Workout ({0} kcal)", cal)
             }
             val workout = WorkoutLog(
                 id = Uuid.random().toString(),
@@ -539,10 +533,7 @@ class WorkoutViewModel(
                     manualCalories = "",
                     manualDuration = "",
                     selectedSport = null,
-                    infoMessage = trEn(
-                        "Egzersiz kaydedildi: $cal kcal yakıldı.",
-                        "Workout saved: $cal kcal burned."
-                    )
+                    infoMessage = trEnFmt("Egzersiz kaydedildi: {0} kcal yakıldı.", "Workout saved: {0} kcal burned.", cal)
                 )
             }
             launch { syncEngine.sync() }
@@ -616,10 +607,7 @@ class WorkoutViewModel(
             _state.update {
                 it.copy(
                     activeWorkoutProgram = updatedProgram,
-                    infoMessage = trEn(
-                        "Program günü kaydedildi: ${log.caloriesBurned} kcal yakıldı.",
-                        "Program day logged: ${log.caloriesBurned} kcal burned."
-                    )
+                    infoMessage = trEnFmt("Program günü kaydedildi: {0} kcal yakıldı.", "Program day logged: {0} kcal burned.", log.caloriesBurned)
                 )
             }
             launch { syncEngine.sync() }

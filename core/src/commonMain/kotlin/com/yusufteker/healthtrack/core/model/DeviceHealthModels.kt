@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.model
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import kotlinx.serialization.Serializable
 
 /**
@@ -161,21 +162,9 @@ data class DeviceSyncSummary(
 
     fun toUserMessage(language: AppLanguage = LocalizationManager.currentLanguage): String {
         val weightPart = when {
-            importedWeights > 0 && updatedWeights > 0 -> trEn(
-                "$importedWeights yeni tartım eklendi, $updatedWeights tartım güncellendi",
-                "$importedWeights new weigh-ins added, $updatedWeights weigh-ins updated",
-                language
-            )
-            importedWeights > 0 -> trEn(
-                "$importedWeights yeni tartım eklendi",
-                "$importedWeights new weigh-ins added",
-                language
-            )
-            updatedWeights > 0 -> trEn(
-                "$updatedWeights tartım güncellendi",
-                "$updatedWeights weigh-ins updated",
-                language
-            )
+            importedWeights > 0 && updatedWeights > 0 -> trEnFmt("{0} yeni tartım eklendi, {1} tartım güncellendi", "{0} new weigh-ins added, {1} weigh-ins updated", importedWeights, updatedWeights, lang = language)
+            importedWeights > 0 -> trEnFmt("{0} yeni tartım eklendi", "{0} new weigh-ins added", importedWeights, lang = language)
+            updatedWeights > 0 -> trEnFmt("{0} tartım güncellendi", "{0} weigh-ins updated", updatedWeights, lang = language)
             else -> null
         }
         val dateRangeSuffix = when {
@@ -186,49 +175,21 @@ data class DeviceSyncSummary(
             else -> ""
         }
         val workoutPart = when {
-            importedWorkouts > 0 && updatedWorkouts > 0 -> trEn(
-                "$importedWorkouts yeni antrenman eklendi, $updatedWorkouts antrenman güncellendi$dateRangeSuffix",
-                "$importedWorkouts new workouts added, $updatedWorkouts workouts updated$dateRangeSuffix",
-                language
-            )
-            importedWorkouts > 0 -> trEn(
-                "$importedWorkouts yeni antrenman eklendi$dateRangeSuffix",
-                "$importedWorkouts new workouts added$dateRangeSuffix",
-                language
-            )
-            updatedWorkouts > 0 -> trEn(
-                "$updatedWorkouts antrenman güncellendi$dateRangeSuffix",
-                "$updatedWorkouts workouts updated$dateRangeSuffix",
-                language
-            )
+            importedWorkouts > 0 && updatedWorkouts > 0 -> trEnFmt("{0} yeni antrenman eklendi, {1} antrenman güncellendi{2}", "{0} new workouts added, {1} workouts updated{2}", importedWorkouts, updatedWorkouts, dateRangeSuffix, lang = language)
+            importedWorkouts > 0 -> trEnFmt("{0} yeni antrenman eklendi{1}", "{0} new workouts added{1}", importedWorkouts, dateRangeSuffix, lang = language)
+            updatedWorkouts > 0 -> trEnFmt("{0} antrenman güncellendi{1}", "{0} workouts updated{1}", updatedWorkouts, dateRangeSuffix, lang = language)
             else -> null
         }
 
         return when {
-            weightPart != null && workoutPart != null -> trEn(
-                "$platformName: $weightPart ve $workoutPart.",
-                "$platformName: $weightPart and $workoutPart.",
-                language
-            )
+            weightPart != null && workoutPart != null -> trEnFmt("{0}: {1} ve {2}.", "{0}: {1} and {2}.", platformName, weightPart, workoutPart, lang = language)
             weightPart != null -> "$platformName: $weightPart."
             workoutPart != null -> "$platformName: $workoutPart."
-            skippedWeights > 0 || skippedWorkouts > 0 -> trEn(
-                "$platformName verileri zaten güncel (çakışma yok, ${skippedWeights + skippedWorkouts} kayıt kontrol edildi).",
-                "$platformName data is already up to date (no conflicts, ${skippedWeights + skippedWorkouts} records checked).",
-                language
-            )
+            skippedWeights > 0 || skippedWorkouts > 0 -> trEnFmt("{0} verileri zaten güncel (çakışma yok, {1} kayıt kontrol edildi).", "{0} data is already up to date (no conflicts, {1} records checked).", platformName, skippedWeights + skippedWorkouts, lang = language)
             else -> if (platformName.contains("Huawei", ignoreCase = true)) {
-                trEn(
-                    "$platformName üzerinde son 7 güne ait yeni tartım, adım veya antrenman kaydı bulunamadı. Lütfen Huawei Sağlık uygulamasının saatinizle eşitlendiğinden emin olun.",
-                    "No new weigh-ins, steps, or workouts found on $platformName in the last 7 days. Please make sure the Huawei Health app has synced with your watch.",
-                    language
-                )
+                trEnFmt("{0} üzerinde son 7 güne ait yeni tartım, adım veya antrenman kaydı bulunamadı. Lütfen Huawei Sağlık uygulamasının saatinizle eşitlendiğinden emin olun.", "No new weigh-ins, steps, or workouts found on {0} in the last 7 days. Please make sure the Huawei Health app has synced with your watch.", platformName, lang = language)
             } else {
-                trEn(
-                    "$platformName üzerinde son 30 güne ait yeni tartım, adım veya antrenman kaydı bulunamadı. Lütfen Huawei Health / Health Sync veya Zepp Life uygulamasının $platformName'e veri yazdığından emin olun.",
-                    "No new weigh-ins, steps, or workouts found on $platformName in the last 30 days. Please make sure Huawei Health / Health Sync or Zepp Life is writing data to $platformName.",
-                    language
-                )
+                trEnFmt("{0} üzerinde son 30 güne ait yeni tartım, adım veya antrenman kaydı bulunamadı. Lütfen Huawei Health / Health Sync veya Zepp Life uygulamasının {0}'e veri yazdığından emin olun.", "No new weigh-ins, steps, or workouts found on {0} in the last 30 days. Please make sure Huawei Health / Health Sync or Zepp Life is writing data to {0}.", platformName, lang = language)
             }
         }
     }

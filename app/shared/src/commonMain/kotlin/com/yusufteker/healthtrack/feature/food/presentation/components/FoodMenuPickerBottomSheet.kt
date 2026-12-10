@@ -33,6 +33,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -235,10 +236,7 @@ fun FoodMenuPickerSheetContent(
                     }
                     Column {
                         Text(
-                            text = str(
-                                "Menüden ${aiResult.items.size} Seçenek",
-                                "${aiResult.items.size} Menu Options"
-                            ),
+                            text = strFmt("Menüden {0} Seçenek", "{0} Menu Options", aiResult.items.size),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -425,10 +423,7 @@ fun FoodMenuPickerSheetContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = str(
-                            "${selectedItems.size} yemek seçildi",
-                            "${selectedItems.size} dishes selected"
-                        ),
+                        text = strFmt("{0} yemek seçildi", "{0} dishes selected", selectedItems.size),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -489,10 +484,7 @@ fun FoodMenuPickerSheetContent(
                         text = if (selectedItems.isEmpty()) {
                             str("En az 1 seçenek seç", "Select at least 1 dish")
                         } else {
-                            str(
-                                "Seçilenleri Günlüğe Ekle (${selectedItems.size})",
-                                "Add Selected to Log (${selectedItems.size})"
-                            )
+                            strFmt("Seçilenleri Günlüğe Ekle ({0})", "Add Selected to Log ({0})", selectedItems.size)
                         },
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -551,7 +543,7 @@ private fun MenuOptionBoxCard(
         displayCal <= remainingCalories ->
             str("🟢 Hedefe Uygun", "🟢 Fits Goal") to Color(0xFF06B6D4)
         else ->
-            str("⚠️ +${displayCal - remainingCalories} kcal fazla", "⚠️ +${displayCal - remainingCalories} kcal over") to Color(0xFFF59E0B)
+            strFmt("⚠️ +{0} kcal fazla", "⚠️ +{0} kcal over", displayCal - remainingCalories) to Color(0xFFF59E0B)
     }
 
     Surface(

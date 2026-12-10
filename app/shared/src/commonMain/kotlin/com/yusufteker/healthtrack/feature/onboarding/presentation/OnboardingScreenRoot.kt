@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.WeightEntry
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.utils.toLocaleDoubleOrNull
@@ -210,11 +211,7 @@ fun OnboardingScreenRoot(
         state = state.copy(
             weightPhase = WeightDemoPhase.LOGGED,
             microStep = OnboardingMicroStep.WEIGHT_RESULT_CHART,
-            demoFeedbackPill = trEn(
-                "$loggedKg kg kaydedildi • $diff kg",
-                "$loggedKg kg logged • $diff kg",
-                lang
-            ),
+            demoFeedbackPill = trEnFmt("{0} kg kaydedildi • {1} kg", "{0} kg logged • {1} kg", loggedKg, diff, lang = lang),
             weightState = state.weightState.copy(
                 isAddDialogOpen = false,
                 errorMessage = null,

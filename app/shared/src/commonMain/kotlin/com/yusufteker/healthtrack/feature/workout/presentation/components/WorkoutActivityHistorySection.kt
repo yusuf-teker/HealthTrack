@@ -84,6 +84,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.SportIcons
 import com.yusufteker.healthtrack.ui.components.accentColor
@@ -149,10 +150,7 @@ fun WorkoutActivityHistorySection(
         WorkoutActivityRange.DAY -> if (isSelectedToday) {
             str("Bugünkü Aktiviteler", "Today's Activities")
         } else {
-            str(
-                "${formatDisplayDateTr(state.selectedDate, lang)} Aktiviteleri",
-                "${formatDisplayDateTr(state.selectedDate, lang)} Activities"
-            )
+            strFmt("{0} Aktiviteleri", "{0} Activities", formatDisplayDateTr(state.selectedDate, lang))
         }
         WorkoutActivityRange.WEEK -> str("Haftalık Aktiviteler", "Weekly Activities")
         WorkoutActivityRange.MONTH -> str("Aylık Aktiviteler", "Monthly Activities")
@@ -194,7 +192,7 @@ fun WorkoutActivityHistorySection(
                     border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.28f))
                 ) {
                     Text(
-                        text = str("$displayedSessionCount seans", "$displayedSessionCount sessions"),
+                        text = strFmt("{0} seans", "{0} sessions", displayedSessionCount),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = HealthColors.Primary,
@@ -242,10 +240,7 @@ fun WorkoutActivityHistorySection(
                     message = if (isSelectedToday) {
                         str("Bugün için henüz egzersiz kaydedilmedi.", "No workouts logged for today yet.")
                     } else {
-                        str(
-                            "${formatDisplayDateTr(state.selectedDate, lang)} için egzersiz kaydı yok.",
-                            "No workouts logged for ${formatDisplayDateTr(state.selectedDate, lang)}."
-                        )
+                        strFmt("{0} için egzersiz kaydı yok.", "No workouts logged for {0}.", formatDisplayDateTr(state.selectedDate, lang))
                     }
                 )
             } else {
@@ -262,14 +257,8 @@ fun WorkoutActivityHistorySection(
             val feedWorkouts = selectedBucket?.workouts ?: summary.filteredWorkouts
             if (feedWorkouts.isEmpty()) {
                 val emptyMsg = when {
-                    selectedBucket != null -> str(
-                        "${selectedBucket.detailLabel} için kayıtlı egzersiz bulunamadı.",
-                        "No workouts recorded for ${selectedBucket.detailLabel}."
-                    )
-                    state.activitySportFilter != null -> str(
-                        "${state.activitySportFilter.localizedTitle(lang)} için bu dönemde kayıt yok.",
-                        "No ${state.activitySportFilter.localizedTitle(lang)} workouts in this period."
-                    )
+                    selectedBucket != null -> strFmt("{0} için kayıtlı egzersiz bulunamadı.", "No workouts recorded for {0}.", selectedBucket.detailLabel)
+                    state.activitySportFilter != null -> strFmt("{0} için bu dönemde kayıt yok.", "No {0} workouts in this period.", state.activitySportFilter.localizedTitle(lang))
                     else -> str(
                         "Bu dönem için henüz egzersiz kaydı yok.",
                         "No workouts recorded for this period yet."
@@ -306,7 +295,7 @@ fun WorkoutActivityHistorySection(
                                 )
                                 Text(
                                     text = if (dateIso == todayIso) {
-                                        str("Bugün • ${formatDayMonthYear(dateIso, lang)}", "Today • ${formatDayMonthYear(dateIso, lang)}")
+                                        strFmt("Bugün • {0}", "Today • {0}", formatDayMonthYear(dateIso, lang))
                                     } else {
                                         formatDayMonthYear(dateIso, lang)
                                     },
@@ -340,10 +329,7 @@ fun WorkoutActivityHistorySection(
                                 .bounceClick()
                         ) {
                             Text(
-                                text = str(
-                                    "Daha fazla göster (+$remaining)",
-                                    "Show more (+$remaining)"
-                                ),
+                                text = strFmt("Daha fazla göster (+{0})", "Show more (+{0})", remaining),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = HealthColors.Primary
@@ -586,10 +572,7 @@ private fun WorkoutAnalyticsChartCard(
                 )
                 KpiMiniCell(
                     label = str("Aktiflik", "Activity"),
-                    value = str(
-                        "${summary.totalSessions} seans • ${summary.activeDaysCount} gün",
-                        "${summary.totalSessions}x • ${summary.activeDaysCount}d"
-                    ),
+                    value = strFmt("{0} seans • {1} gün", "{0}x • {1}d", summary.totalSessions, summary.activeDaysCount),
                     valueColor = Color(0xFF8B5CF6),
                     modifier = Modifier.weight(1f)
                 )
@@ -634,10 +617,7 @@ private fun WorkoutAnalyticsChartCard(
                                     color = accentColor
                                 )
                                 Text(
-                                    text = str(
-                                        "${bucket.caloriesBurned} kcal • ${bucket.durationMinutes} dk • ${bucket.sessionCount} seans",
-                                        "${bucket.caloriesBurned} kcal • ${bucket.durationMinutes} min • ${bucket.sessionCount} sessions"
-                                    ),
+                                    text = strFmt("{0} kcal • {1} dk • {2} seans", "{0} kcal • {1} min • {2} sessions", bucket.caloriesBurned, bucket.durationMinutes, bucket.sessionCount),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -713,16 +693,13 @@ private fun WorkoutInteractiveBarChart(
         ) {
             val maxLabel = if (rawMax > 0f) formatMetricValue(rawMax.roundToInt(), metric) else "0"
             Text(
-                text = str("Zirve: $maxLabel", "Peak: $maxLabel"),
+                text = strFmt("Zirve: {0}", "Peak: {0}", maxLabel),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
             )
             if (avgValue > 0f) {
                 Text(
-                    text = str(
-                        "Ort: ${formatMetricValue(avgValue.roundToInt(), metric)}",
-                        "Avg: ${formatMetricValue(avgValue.roundToInt(), metric)}"
-                    ),
+                    text = strFmt("Ort: {0}", "Avg: {0}", formatMetricValue(avgValue.roundToInt(), metric)),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = accentColor.copy(alpha = 0.9f),
                     fontWeight = FontWeight.SemiBold
@@ -1004,8 +981,8 @@ private fun metricAccentColor(metric: WorkoutChartMetric): Color = when (metric)
 @Composable
 private fun formatMetricValue(value: Int, metric: WorkoutChartMetric): String = when (metric) {
     WorkoutChartMetric.CALORIES -> "$value kcal"
-    WorkoutChartMetric.DURATION -> str("$value dk", "$value min")
-    WorkoutChartMetric.SESSIONS -> str("$value seans", "$value")
+    WorkoutChartMetric.DURATION -> strFmt("{0} dk", "{0} min", value)
+    WorkoutChartMetric.SESSIONS -> strFmt("{0} seans", "{0}", value)
 }
 
 private fun formatDurationCompact(

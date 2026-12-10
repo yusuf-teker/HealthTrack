@@ -11,6 +11,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawChromeBar
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawErgonomicHandle
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawLeatherPad
@@ -31,7 +32,7 @@ import kotlin.math.sin
 /**
  * Commercial Converging Seated Chest Press (`chest_press_machine`).
  * Side-profile view with 9-plate selectorized weight stack, overhead cam hub, dual converging
- * press lever arms, chrome adjustable seat post, and 2-bone IK athlete with pectoralis glow.
+ * press lever arms, chrome adjustable seat post, and constant-length 2-bone IK arms.
  */
 object ChestPressAnimation : ExerciseAnimationRenderer {
 
@@ -90,7 +91,7 @@ object ChestPressAnimation : ExerciseAnimationRenderer {
         drawSteelBeam(Offset(135f, 166f), Offset(124f, 68f), thickness = 6.0f)
         drawSteelBeam(Offset(116f, 108f), Offset(131f, 108f), thickness = 5.0f)
 
-        // 3. Pulley System & Braided Cable Routing
+        // 3. Pulley System & Braided Cable Routing (bottom wrap on overhead cam resists forward press)
         val topTowerPulley = Offset(75f, 40f)
         val rearCornerPulley = Offset(120f, 40f)
         drawBraidedCable(
@@ -98,14 +99,14 @@ object ChestPressAnimation : ExerciseAnimationRenderer {
                 stackCableAnchor,
                 topTowerPulley,
                 rearCornerPulley,
-                Offset(overheadPivot.x, overheadPivot.y - 8f)
+                Offset(overheadPivot.x, overheadPivot.y + 8f)
             )
         )
         drawPulleyWheel(topTowerPulley, radius = 6.2f)
         drawPulleyWheel(rearCornerPulley, radius = 5.5f)
 
-        // 4. Press Lever Geometry
-        val thetaDeg = lerp(-12f, 24f, p)
+        // 4. Press Lever Geometry (elbows stay clearly forward of backrest at start)
+        val thetaDeg = lerp(-6f, 24f, p)
         val thetaRad = thetaDeg * PI.toFloat() / 180f
         val bendRad = (thetaDeg - 16f) * PI.toFloat() / 180f
         val bendDist = 48f
@@ -140,12 +141,12 @@ object ChestPressAnimation : ExerciseAnimationRenderer {
         drawLeatherPad(center = Offset(137f, 118f), width = 16f, height = 74f, angleDeg = -7.5f, cornerRadius = 6.5f)
         drawLeatherPad(center = Offset(132f, 66f), width = 14f, height = 24f, angleDeg = -6f, cornerRadius = 5.5f)
 
-        // 6. Realistic Seated Athlete
+        // 6. Realistic Seated Athlete (Constant Bone Lengths, Neck Locked to Shoulder)
         val hip = Offset(156f, 152f)
-        val shoulder = Offset(147f + p * 3.0f, 102f - p * 0.5f)
-        val neckBase = Offset(148f + p * 0.8f, 92f)
-        val upperArmLen = lerp(34f, 44f, p)
-        val forearmLen = lerp(42f, 43f, p)
+        val shoulder = Offset(147f + p * 2.5f, 102f - p * 0.4f)
+        val neckBase = Offset(shoulder.x + 1f, shoulder.y - 10f)
+        val upperArmLen = 43f
+        val forearmLen = 43f
 
         // Far arm
         val farShoulder = shoulder + Offset(5f, -2f)
@@ -232,6 +233,7 @@ object ChestPressAnimation : ExerciseAnimationRenderer {
             muscleBulgeFront = 0.10f, muscleBulgeBack = 0.08f,
             lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
         )
+        drawDeltoidCap(shoulder, radius = 8.6f, isClothed = true)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(accent.copy(alpha = 0.12f + p * 0.24f), Color.Transparent),

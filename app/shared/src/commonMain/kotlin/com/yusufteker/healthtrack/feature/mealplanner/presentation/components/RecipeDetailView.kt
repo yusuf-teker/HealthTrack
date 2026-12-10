@@ -42,6 +42,7 @@ import com.yusufteker.healthtrack.core.model.MealRecipe
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlin.math.roundToInt
@@ -366,10 +367,7 @@ fun RecipeDetailView(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = str(
-                        "Bugünkü Günlüğüme Ekle (${recipe.caloriesPerServing} kcal)",
-                        "Log to Food Diary (${recipe.caloriesPerServing} kcal)"
-                    ),
+                    text = strFmt("Bugünkü Günlüğüme Ekle ({0} kcal)", "Log to Food Diary ({0} kcal)", recipe.caloriesPerServing),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold
                 )

@@ -57,6 +57,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import kotlin.math.abs
 
 /**
@@ -223,10 +224,7 @@ fun WeeklySummaryPopupDialog(
                                         .background(scoreAccent)
                                 )
                                 Text(
-                                    text = str(
-                                        "${summary.activeDays}/7 Aktif Gün",
-                                        "${summary.activeDays}/7 Active Days"
-                                    ),
+                                    text = strFmt("{0}/7 Aktif Gün", "{0}/7 Active Days", summary.activeDays),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -238,10 +236,7 @@ fun WeeklySummaryPopupDialog(
                                     color = Color(0xFFFB923C).copy(alpha = 0.16f)
                                 ) {
                                     Text(
-                                        text = str(
-                                            "🔥 ${summary.currentStreakDays} gün seri",
-                                            "🔥 ${summary.currentStreakDays}d streak"
-                                        ),
+                                        text = strFmt("🔥 {0} gün seri", "🔥 {0}d streak", summary.currentStreakDays),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                         color = Color(0xFFFB923C),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -269,7 +264,7 @@ fun WeeklySummaryPopupDialog(
                             iconTint = Color(0xFFFB923C),
                             label = str("Ort. Kalori", "Avg Calories"),
                             value = if (summary.avgDailyCalories > 0) "${summary.avgDailyCalories} kcal" else "—",
-                            subText = str("Hedef: ${summary.targetCalories} kcal", "Goal: ${summary.targetCalories} kcal"),
+                            subText = strFmt("Hedef: {0} kcal", "Goal: {0} kcal", summary.targetCalories),
                             isDark = isDark,
                             modifier = Modifier.weight(1f)
                         )
@@ -278,7 +273,7 @@ fun WeeklySummaryPopupDialog(
                             iconTint = HealthColors.NutrientProtein,
                             label = str("Ort. Protein", "Avg Protein"),
                             value = if (summary.avgDailyProteinG > 0) "${summary.avgDailyProteinG} g" else "—",
-                            subText = str("Hedef: ${summary.targetProteinG} g", "Goal: ${summary.targetProteinG} g"),
+                            subText = strFmt("Hedef: {0} g", "Goal: {0} g", summary.targetProteinG),
                             isDark = isDark,
                             modifier = Modifier.weight(1f)
                         )
@@ -292,7 +287,7 @@ fun WeeklySummaryPopupDialog(
                             icon = Icons.Rounded.FitnessCenter,
                             iconTint = Color(0xFF10B981),
                             label = str("Antrenman", "Workouts"),
-                            value = str("${summary.workoutSessions} seans", "${summary.workoutSessions} sessions"),
+                            value = strFmt("{0} seans", "{0} sessions", summary.workoutSessions),
                             subText = if (summary.totalBurnedCalories > 0) {
                                 "${summary.totalBurnedCalories} kcal • ${summary.totalWorkoutMinutes} dk"
                             } else {
@@ -309,7 +304,7 @@ fun WeeklySummaryPopupDialog(
                                 "${sign}${abs(weightDelta)} kg ${str("değişim", "shift")}"
                             }
                             summary.weightEndKg != null -> "${summary.weightEndKg} kg"
-                            else -> str("Hedef: ${summary.waterTargetMl} ml", "Goal: ${summary.waterTargetMl} ml")
+                            else -> strFmt("Hedef: {0} ml", "Goal: {0} ml", summary.waterTargetMl)
                         }
                         WeeklyMetricTile(
                             icon = if (summary.weightDeltaKg != null) Icons.Rounded.MonitorWeight else Icons.Rounded.WaterDrop,

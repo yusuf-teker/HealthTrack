@@ -79,6 +79,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.DaysStripSelector
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.ShimmeringAiButton
@@ -128,10 +129,7 @@ internal fun PendingAutoWeeklyStrip(
             }
 
             Text(
-                text = str(
-                    "Geçen haftanın raporu hazır · ${report.score}/100",
-                    "Last week's report is ready · ${report.score}/100"
-                ),
+                text = strFmt("Geçen haftanın raporu hazır · {0}/100", "Last week's report is ready · {0}/100", report.score),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -472,7 +470,7 @@ internal fun AiAnalysisHeroCard(
                         text = if (isDaily) {
                             if (hasData) str("Veri Mevcut", "Data Ready") else str("Veri Bekleniyor", "No Logs")
                         } else {
-                            str("${state.previewLoggedDays}/7 Gün", "${state.previewLoggedDays}/7 Days")
+                            strFmt("{0}/7 Gün", "{0}/7 Days", state.previewLoggedDays)
                         },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -521,7 +519,7 @@ internal fun AiAnalysisHeroCard(
                 QuietTelemetryColumn(
                     label = str("Spor", "Workout"),
                     value = "${state.previewCaloriesBurned}",
-                    sub = str("${state.previewWorkoutMinutes} dk", "${state.previewWorkoutMinutes} min"),
+                    sub = strFmt("{0} dk", "{0} min", state.previewWorkoutMinutes),
                     accent = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
                 )
@@ -715,10 +713,7 @@ internal fun ActiveReportSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = str(
-                        "${report.highlights.size} güçlü yön · ${report.recommendations.size} öneri",
-                        "${report.highlights.size} strengths · ${report.recommendations.size} tips"
-                    ),
+                    text = strFmt("{0} güçlü yön · {1} öneri", "{0} strengths · {1} tips", report.highlights.size, report.recommendations.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -763,10 +758,7 @@ internal fun AnalyticsCategoriesGrid(
 
         val metabolismStatus = when (val tdee = state.adaptiveTdee) {
             is AdaptiveTdeeResult.Calibrated -> "~${tdee.estimatedTrueTdee} kcal/gün"
-            is AdaptiveTdeeResult.InsufficientData -> str(
-                "Veri toplanıyor (${tdee.loggedFoodDays}/${tdee.minFoodDays})",
-                "Collecting (${tdee.loggedFoodDays}/${tdee.minFoodDays})"
-            )
+            is AdaptiveTdeeResult.InsufficientData -> strFmt("Veri toplanıyor ({0}/{1})", "Collecting ({0}/{1})", tdee.loggedFoodDays, tdee.minFoodDays)
             null -> str("Gerçek TDEE analizi", "True TDEE analysis")
         }
         val metabolismBadge = (state.adaptiveTdee as? AdaptiveTdeeResult.Calibrated)
@@ -774,14 +766,8 @@ internal fun AnalyticsCategoriesGrid(
             ?.let { str("Öneri", "Tip") }
 
         val discoveriesStatus = when {
-            state.crossDomainCorrelations.isNotEmpty() -> str(
-                "${state.crossDomainCorrelations.size} çapraz örüntü",
-                "${state.crossDomainCorrelations.size} cross-patterns"
-            )
-            state.deterministicInsights.isNotEmpty() -> str(
-                "${state.deterministicInsights.size} anlık içgörü",
-                "${state.deterministicInsights.size} live insights"
-            )
+            state.crossDomainCorrelations.isNotEmpty() -> strFmt("{0} çapraz örüntü", "{0} cross-patterns", state.crossDomainCorrelations.size)
+            state.deterministicInsights.isNotEmpty() -> strFmt("{0} anlık içgörü", "{0} live insights", state.deterministicInsights.size)
             else -> str("Uyku, spor & beslenme", "Sleep, workout & food")
         }
         val discoveriesBadge = state.crossDomainCorrelations
@@ -790,10 +776,7 @@ internal fun AnalyticsCategoriesGrid(
             ?.toString()
 
         val archiveStatus = if (state.recentReports.isNotEmpty()) {
-            str(
-                "Son skor: ${state.recentReports.first().score}/100",
-                "Latest: ${state.recentReports.first().score}/100"
-            )
+            strFmt("Son skor: {0}/100", "Latest: {0}/100", state.recentReports.first().score)
         } else {
             str("Kayıtlı rapor yok", "No saved reports")
         }

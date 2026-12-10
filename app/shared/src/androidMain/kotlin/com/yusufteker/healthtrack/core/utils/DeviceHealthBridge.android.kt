@@ -18,6 +18,7 @@ import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.sync.DeviceWorkoutFilter
 import io.github.aakira.napier.Napier
@@ -612,10 +613,7 @@ private suspend fun readHealthConnectData(
                     externalId = "hc_steps_$isoDate",
                     date = isoDate,
                     category = DeviceExerciseCategory.DAILY_STEPS,
-                    customTitle = trEn(
-                        "$remainingSteps Adım • Günlük Hareket",
-                        "$remainingSteps Steps • Daily Movement"
-                    ),
+                    customTitle = trEnFmt("{0} Adım • Günlük Hareket", "{0} Steps • Daily Movement", remainingSteps),
                     durationMinutes = estimatedDurationMinutes,
                     caloriesBurned = remainingActiveKcal, // 0 triggers weight-adjusted step calorie calculation in DeviceHealthSyncManager
                     distanceMeters = remainingDistanceMeters,

@@ -48,6 +48,7 @@ import com.yusufteker.healthtrack.core.data.SeasonalProduceItem
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 
@@ -182,10 +183,7 @@ fun SeasonalProduceView(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = str(
-                                            "$fruitsCount meyve • $vegetablesCount sebze mevsiminde",
-                                            "$fruitsCount fruits • $vegetablesCount veggies in season"
-                                        ),
+                                        text = strFmt("{0} meyve • {1} sebze mevsiminde", "{0} fruits • {1} veggies in season", fruitsCount, vegetablesCount),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = seasonAccent
@@ -225,7 +223,7 @@ fun SeasonalProduceView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CategoryFilterChip(
-                        label = str("Tümü (${monthItems.size})", "All (${monthItems.size})"),
+                        label = strFmt("Tümü ({0})", "All ({0})", monthItems.size),
                         selected = categoryFilter == null,
                         onClick = { categoryFilter = null }
                     )

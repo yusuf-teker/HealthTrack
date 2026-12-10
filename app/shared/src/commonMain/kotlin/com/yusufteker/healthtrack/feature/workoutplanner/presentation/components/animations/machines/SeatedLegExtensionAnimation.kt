@@ -10,6 +10,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawBraidedCable
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawChromeBar
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawCommercialWeightStack
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawDeltoidCap
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawErgonomicHandle
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawFoamRollerPad
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.animations.drawGrippingHand
@@ -30,8 +31,8 @@ import kotlin.math.sin
 
 /**
  * Commercial Seated Leg Extension (`leg_extension`).
- * Side-profile view with 4-pulley cable routing into knee-axis eccentric cam, sliding chrome
- * backrest rail, side stabilization handles, foam ankle roller, and dynamic quadriceps flex.
+ * Side-profile view with 4-pulley cable routing into knee-coaxial eccentric cam, sliding chrome
+ * backrest rail, bilateral side stabilization handles, rigid ankle roller arm, and dynamic quad flex.
  */
 object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
 
@@ -56,15 +57,18 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
             accent = accent
         )
 
-        val camPivot = Offset(204f, 152f)
+        val camPivot = Offset(202f, 148f)
         drawRubberMachineFoot(120f, floorY, 18f)
         drawRubberMachineFoot(222f, floorY, 20f)
 
         drawSteelBeam(Offset(88f, floorY - 5f), Offset(228f, floorY - 5f), thickness = 7.5f)
+        // Rear pulley upright + top bracket
+        drawSteelBeam(Offset(104f, 166f), Offset(104f, 46f), thickness = 6.0f)
+        drawSteelBeam(Offset(96f, 46f), Offset(104f, 46f), thickness = 5.5f)
         drawSteelBeam(Offset(132f, floorY - 5f), Offset(132f, 166f), thickness = 8.0f)
-        drawSteelBeam(Offset(206f, floorY - 5f), camPivot, thickness = 8.5f)
-        drawSteelBeam(Offset(92f, 166f), Offset(206f, 166f), thickness = 7.5f)
-        drawSteelBeam(Offset(172f, floorY - 6f), Offset(205f, 190f), thickness = 5.5f)
+        drawSteelBeam(Offset(204f, floorY - 5f), camPivot, thickness = 8.5f)
+        drawSteelBeam(Offset(92f, 166f), Offset(204f, 166f), thickness = 7.5f)
+        drawSteelBeam(Offset(172f, floorY - 6f), Offset(204f, 190f), thickness = 5.5f)
 
         drawChromeBar(Offset(108f, 152f), Offset(136f, 152f), thickness = 4.8f)
         drawCircle(color = accent, radius = 3.0f, center = Offset(122f, 159f))
@@ -89,10 +93,12 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
         drawPulleyWheel(pRearLow, radius = 5.4f)
         drawPulleyWheel(pCamEntry, radius = 5.4f)
 
+        val farGrip = Offset(177f, 160f)
         drawSteelBeam(
             Offset(154f, 164f), Offset(180f, 162f), thickness = 4.2f,
             lightColor = Color(0xFF364255), midColor = Color(0xFF1D2635), darkColor = Color(0xFF0D131E)
         )
+        drawErgonomicHandle(farGrip, gripLength = 11f, angleDeg = 86f, accent = accent.copy(alpha = 0.5f))
 
         drawLeatherPad(center = Offset(126f, 114f), width = 16f, height = 74f, angleDeg = -14f, cornerRadius = 6.5f)
         drawLeatherPad(center = Offset(164f, 158f), width = 76f, height = 14f, angleDeg = -3.5f, cornerRadius = 6f)
@@ -106,9 +112,9 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
 
         val hip = Offset(148f, 146f)
         val shoulder = Offset(133f, 95f)
-        val neckBase = Offset(135f, 85f)
+        val neckBase = Offset(shoulder.x - 2f, shoulder.y - 10f)
 
-        val nearKnee = Offset(202f, 148f)
+        val nearKnee = camPivot
         val farKnee = Offset(207f, 146f)
         val shinLen = 62f
 
@@ -124,9 +130,8 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
         drawFoamRollerPad(center = rollerCenter + Offset(5f, -2.5f), radius = 8.4f, accent = accent.copy(alpha = 0.45f))
 
         // Far arm
-        val farGrip = Offset(177f, 160f)
         val farShoulder = shoulder + Offset(5f, -1.5f)
-        val farElbow = solveTwoBoneIk(farShoulder, farGrip, 42f, 41f, bendDir = 1f)
+        val farElbow = solveTwoBoneIk(farShoulder, farGrip, 38f, 38f, bendDir = 1f)
         drawSculptedLimb(
             farShoulder, farElbow, r1 = 7.4f, r2 = 5.4f,
             lightColor = GymStudioPalette.SkinFarLight, midColor = GymStudioPalette.SkinFarDark, shadowColor = Color(0xFF4F3427)
@@ -175,7 +180,7 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
         drawRotatedTrainingSneaker(nearAnkle, footAngleDeg = footAngleDeg, accent = accent, isFar = false)
 
         // Head & Torso
-        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = 6f)
+        drawProfileHead(neckBase = neckBase, facingRight = true, tiltDeg = 0f)
         drawProfileTorso(hip = hip, shoulder = shoulder, accent = accent, chestExpandPx = breathFill * 1.4f)
 
         // Side handle & anchored near arm
@@ -183,7 +188,7 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
         drawSteelBeam(Offset(146f, 164f), Offset(176f, 162f), thickness = 4.6f)
         drawErgonomicHandle(nearGrip, gripLength = 12f, angleDeg = 86f, accent = accent)
 
-        val nearElbow = solveTwoBoneIk(shoulder, nearGrip, 42f, 41f, bendDir = 1f)
+        val nearElbow = solveTwoBoneIk(shoulder, nearGrip, 38f, 38f, bendDir = 1f)
         drawSculptedLimb(
             shoulder, nearElbow, r1 = 8.6f, r2 = 6.2f,
             muscleBulgeFront = 0.16f, muscleBulgeBack = 0.12f,
@@ -195,6 +200,7 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
             muscleBulgeFront = 0.10f, muscleBulgeBack = 0.08f,
             lightColor = GymStudioPalette.ApparelLight, midColor = GymStudioPalette.ApparelMid, shadowColor = GymStudioPalette.ApparelDark
         )
+        drawDeltoidCap(shoulder, radius = 8.2f, isClothed = true)
         drawSculptedLimb(
             nearElbow, nearGrip, r1 = 6.0f, r2 = 4.4f,
             muscleBulgeFront = 0.15f, muscleBulgeBack = 0.08f,
@@ -202,7 +208,7 @@ object SeatedLegExtensionAnimation : ExerciseAnimationRenderer {
         )
         drawGrippingHand(nearGrip, isFar = false)
 
-        // Foreground lever arm, eccentric cam & ankle roller
+        // Foreground lever arm (coaxial with knee -> constant length), eccentric cam & ankle roller
         val leverMid = Offset(
             camPivot.x + shinUx * (rollerDist * 0.56f) + frontNx * 6.5f,
             camPivot.y + shinUy * (rollerDist * 0.56f) + frontNy * 6.5f

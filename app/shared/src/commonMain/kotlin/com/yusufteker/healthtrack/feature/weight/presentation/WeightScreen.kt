@@ -64,6 +64,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.DeviceConnectHintCard
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.HealthToastHost
@@ -154,10 +155,7 @@ fun WeightScreen(
             },
             text = {
                 Text(
-                    text = str(
-                        "$formattedDate tarihli ${entry.weightKg} kg kaydını silmek istediğinize emin misiniz?",
-                        "Are you sure you want to delete the ${entry.weightKg} kg entry from $formattedDate?"
-                    )
+                    text = strFmt("{0} tarihli {1} kg kaydını silmek istediğinize emin misiniz?", "Are you sure you want to delete the {1} kg entry from {0}?", formattedDate, entry.weightKg)
                 )
             },
             confirmButton = {
@@ -299,7 +297,7 @@ fun WeightScreen(
                                         .padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = str("${state.entries.size} Kayıt", "${state.entries.size} Entries"),
+                                        text = strFmt("{0} Kayıt", "{0} Entries", state.entries.size),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -308,10 +306,7 @@ fun WeightScreen(
                             if (!isHistoryExpanded && state.entries.isNotEmpty()) {
                                 val latest = state.entries.last()
                                 Text(
-                                    text = str(
-                                        "Son ölçüm: ${latest.weightKg} kg • ${formatDisplayDateTr(latest.date, appLang())}",
-                                        "Latest: ${latest.weightKg} kg • ${formatDisplayDateTr(latest.date, appLang())}"
-                                    ),
+                                    text = strFmt("Son ölçüm: {0} kg • {1}", "Latest: {0} kg • {1}", latest.weightKg, formatDisplayDateTr(latest.date, appLang())),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                                 )
@@ -566,10 +561,7 @@ private fun AddWeightDialog(
                                 }
                         ) {
                             Text(
-                                text = str(
-                                    "💡 $suggestedText kg mı demek istediniz? Düzeltmek için dokunun",
-                                    "💡 Did you mean $suggestedText kg? Tap to fix"
-                                ),
+                                text = strFmt("💡 {0} kg mı demek istediniz? Düzeltmek için dokunun", "💡 Did you mean {0} kg? Tap to fix", suggestedText),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = HealthColors.Primary,
@@ -593,10 +585,7 @@ private fun AddWeightDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = str(
-                                    "⚠️ Son ölçümünüzden $formattedDelta kg farklı görünüyor, doğru mu?",
-                                    "⚠️ Differs by $formattedDelta kg from your last entry — is this correct?"
-                                ),
+                                text = strFmt("⚠️ Son ölçümünüzden {0} kg farklı görünüyor, doğru mu?", "⚠️ Differs by {0} kg from your last entry — is this correct?", formattedDelta),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = warningColor,
@@ -675,7 +664,7 @@ private fun AddWeightDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = str("📅 Tarih: $dateInput", "📅 Date: $dateInput"),
+                            text = strFmt("📅 Tarih: {0}", "📅 Date: {0}", dateInput),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -957,7 +946,7 @@ private fun CurrentBioMassHeroCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = str("Hedef: $target kg", "Goal: $target kg"),
+                                text = strFmt("Hedef: {0} kg", "Goal: {0} kg", target),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = HealthColors.Primary
@@ -972,7 +961,7 @@ private fun CurrentBioMassHeroCard(
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = if (percentage > 0) str("%$percentage tamamlandı", "$percentage% completed") else str("Hedef belirlendi", "Goal set"),
+                        text = if (percentage > 0) strFmt("%{0} tamamlandı", "{0}% completed", percentage) else str("Hedef belirlendi", "Goal set"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1006,7 +995,7 @@ private fun CurrentBioMassHeroCard(
                     horizontalArrangement = Arrangement.Start
                 ) {
                     Text(
-                        text = str("Başlangıç: ${initial ?: "–"} kg", "Start: ${initial ?: "–"} kg"),
+                        text = strFmt("Başlangıç: {0} kg", "Start: {0} kg", initial ?: "–"),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

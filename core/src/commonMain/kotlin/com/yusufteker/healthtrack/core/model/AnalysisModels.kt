@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.model
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -74,22 +75,18 @@ data class HealthAiReport(
             )
         }
         val userLine = if (userName.isNotBlank()) {
-            trEn("👤 *Kullanıcı:* $userName\n", "👤 *User:* $userName\n", language)
+            trEnFmt("👤 *Kullanıcı:* {0}\n", "👤 *User:* {0}\n", userName, lang = language)
         } else ""
         val minUnit = trEn("dk", "min", language)
         val weightLine = when {
             periodType == AnalysisPeriodType.DAILY && endWeightKg != null ->
-                trEn("⚖️ *Güncel Kilo:* $endWeightKg kg", "⚖️ *Current Weight:* $endWeightKg kg", language) +
-                    (targetWeightKg?.let { trEn(" (Hedef: $it kg)", " (Goal: $it kg)", language) } ?: "")
+                trEnFmt("⚖️ *Güncel Kilo:* {0} kg", "⚖️ *Current Weight:* {0} kg", endWeightKg, lang = language) +
+                    (targetWeightKg?.let { trEnFmt(" (Hedef: {0} kg)", " (Goal: {0} kg)", it, lang = language) } ?: "")
             periodType == AnalysisPeriodType.WEEKLY && endWeightKg != null -> {
                 val deltaStr = weightDeltaKg?.let { d ->
                     if (d > 0) " (+$d kg)" else " ($d kg)"
                 } ?: ""
-                trEn(
-                    "⚖️ *Kilo Trendi:* ${startWeightKg ?: endWeightKg} kg → $endWeightKg kg$deltaStr",
-                    "⚖️ *Weight Trend:* ${startWeightKg ?: endWeightKg} kg → $endWeightKg kg$deltaStr",
-                    language
-                )
+                trEnFmt("⚖️ *Kilo Trendi:* {0} kg → {1} kg{2}", "⚖️ *Weight Trend:* {0} kg → {1} kg{2}", startWeightKg ?: endWeightKg, endWeightKg, deltaStr, lang = language)
             }
             else -> null
         }
@@ -97,25 +94,25 @@ data class HealthAiReport(
         return buildString {
             appendLine(headerTitle)
             append(userLine)
-            appendLine(trEn("🗓️ *Dönem:* $periodLabel", "🗓️ *Period:* $periodLabel", language))
-            appendLine(trEn("🏆 *AI Sağlık & Uyum Skoru:* $score / 100", "🏆 *AI Health & Consistency Score:* $score / 100", language))
+            appendLine(trEnFmt("🗓️ *Dönem:* {0}", "🗓️ *Period:* {0}", periodLabel, lang = language))
+            appendLine(trEnFmt("🏆 *AI Sağlık & Uyum Skoru:* {0} / 100", "🏆 *AI Health & Consistency Score:* {0} / 100", score, lang = language))
             appendLine("────────────────────")
             appendLine("✨ *$headline*")
             appendLine(summary)
             appendLine()
             appendLine(trEn("📌 *Özet Metrikler:*", "📌 *Key Metrics:*", language))
             if (periodType == AnalysisPeriodType.DAILY) {
-                appendLine(trEn("• 🍽️ Alınan Kalori: *$avgCaloriesIntake / $targetCalories kcal*", "• 🍽️ Calorie Intake: *$avgCaloriesIntake / $targetCalories kcal*", language))
-                appendLine(trEn("• 🔥 Egzersiz Yakımı: *$totalCaloriesBurned kcal* ($totalWorkoutMinutes $minUnit)", "• 🔥 Workout Burn: *$totalCaloriesBurned kcal* ($totalWorkoutMinutes $minUnit)", language))
-                appendLine(trEn("• ⚡ Net Kalori: *${avgCaloriesIntake - totalCaloriesBurned} kcal*", "• ⚡ Net Calories: *${avgCaloriesIntake - totalCaloriesBurned} kcal*", language))
-                appendLine(trEn("• 🥩 Protein: *${avgProteinG.toInt()}g / ${targetProteinG.toInt()}g*", "• 🥩 Protein: *${avgProteinG.toInt()}g / ${targetProteinG.toInt()}g*", language))
-                appendLine(trEn("• 🍞 Karb: *${avgCarbsG.toInt()}g* | 🥑 Yağ: *${avgFatG.toInt()}g* | 🌿 Lif: *${avgFiberG.toInt()}g*", "• 🍞 Carbs: *${avgCarbsG.toInt()}g* | 🥑 Fat: *${avgFatG.toInt()}g* | 🌿 Fiber: *${avgFiberG.toInt()}g*", language))
+                appendLine(trEnFmt("• 🍽️ Alınan Kalori: *{0} / {1} kcal*", "• 🍽️ Calorie Intake: *{0} / {1} kcal*", avgCaloriesIntake, targetCalories, lang = language))
+                appendLine(trEnFmt("• 🔥 Egzersiz Yakımı: *{0} kcal* ({1} {2})", "• 🔥 Workout Burn: *{0} kcal* ({1} {2})", totalCaloriesBurned, totalWorkoutMinutes, minUnit, lang = language))
+                appendLine(trEnFmt("• ⚡ Net Kalori: *{0} kcal*", "• ⚡ Net Calories: *{0} kcal*", avgCaloriesIntake - totalCaloriesBurned, lang = language))
+                appendLine(trEnFmt("• 🥩 Protein: *{0}g / {1}g*", "• 🥩 Protein: *{0}g / {1}g*", avgProteinG.toInt(), targetProteinG.toInt(), lang = language))
+                appendLine(trEnFmt("• 🍞 Karb: *{0}g* | 🥑 Yağ: *{1}g* | 🌿 Lif: *{2}g*", "• 🍞 Carbs: *{0}g* | 🥑 Fat: *{1}g* | 🌿 Fiber: *{2}g*", avgCarbsG.toInt(), avgFatG.toInt(), avgFiberG.toInt(), lang = language))
             } else {
-                appendLine(trEn("• 📅 Kayıtlı Gün: *$loggedDaysCount / 7 gün*", "• 📅 Logged Days: *$loggedDaysCount / 7 days*", language))
-                appendLine(trEn("• 🍽️ Ort. Günlük Kalori: *$avgCaloriesIntake / $targetCalories kcal*", "• 🍽️ Avg. Daily Calories: *$avgCaloriesIntake / $targetCalories kcal*", language))
-                appendLine(trEn("• 🔥 Toplam Spor Yakımı: *$totalCaloriesBurned kcal* ($workoutCount antrenman, $totalWorkoutMinutes $minUnit)", "• 🔥 Total Workout Burn: *$totalCaloriesBurned kcal* ($workoutCount workouts, $totalWorkoutMinutes $minUnit)", language))
-                appendLine(trEn("• 🥩 Ort. Protein: *${avgProteinG.toInt()}g / ${targetProteinG.toInt()}g*", "• 🥩 Avg. Protein: *${avgProteinG.toInt()}g / ${targetProteinG.toInt()}g*", language))
-                appendLine(trEn("• 🍞 Ort. Karb: *${avgCarbsG.toInt()}g* | 🥑 Yağ: *${avgFatG.toInt()}g* | 🌿 Lif: *${avgFiberG.toInt()}g*", "• 🍞 Avg. Carbs: *${avgCarbsG.toInt()}g* | 🥑 Fat: *${avgFatG.toInt()}g* | 🌿 Fiber: *${avgFiberG.toInt()}g*", language))
+                appendLine(trEnFmt("• 📅 Kayıtlı Gün: *{0} / 7 gün*", "• 📅 Logged Days: *{0} / 7 days*", loggedDaysCount, lang = language))
+                appendLine(trEnFmt("• 🍽️ Ort. Günlük Kalori: *{0} / {1} kcal*", "• 🍽️ Avg. Daily Calories: *{0} / {1} kcal*", avgCaloriesIntake, targetCalories, lang = language))
+                appendLine(trEnFmt("• 🔥 Toplam Spor Yakımı: *{0} kcal* ({1} antrenman, {2} {3})", "• 🔥 Total Workout Burn: *{0} kcal* ({1} workouts, {2} {3})", totalCaloriesBurned, workoutCount, totalWorkoutMinutes, minUnit, lang = language))
+                appendLine(trEnFmt("• 🥩 Ort. Protein: *{0}g / {1}g*", "• 🥩 Avg. Protein: *{0}g / {1}g*", avgProteinG.toInt(), targetProteinG.toInt(), lang = language))
+                appendLine(trEnFmt("• 🍞 Ort. Karb: *{0}g* | 🥑 Yağ: *{1}g* | 🌿 Lif: *{2}g*", "• 🍞 Avg. Carbs: *{0}g* | 🥑 Fat: *{1}g* | 🌿 Fiber: *{2}g*", avgCarbsG.toInt(), avgFatG.toInt(), avgFiberG.toInt(), lang = language))
             }
             if (weightLine != null) {
                 appendLine("• $weightLine")

@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.model
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -368,15 +369,15 @@ fun formatNudgeCooldownRemaining(
     if (remainingMs <= 0L) return ""
     if (remainingMs < 60_000L) {
         val secs = ((remainingMs + 999L) / 1000L).coerceAtLeast(1L)
-        return trEn("${secs}sn", "${secs}s", language)
+        return trEnFmt("{0}sn", "{0}s", secs, lang = language)
     }
     val totalMinutes = ((remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
     val hours = totalMinutes / 60L
     val mins = totalMinutes % 60L
     return when {
-        hours > 0L && mins > 0L -> trEn("${hours}s ${mins}dk", "${hours}h ${mins}m", language)
-        hours > 0L -> trEn("${hours}s", "${hours}h", language)
-        else -> trEn("${mins}dk", "${mins}m", language)
+        hours > 0L && mins > 0L -> trEnFmt("{0}s {1}dk", "{0}h {1}m", hours, mins, lang = language)
+        hours > 0L -> trEnFmt("{0}s", "{0}h", hours, lang = language)
+        else -> trEnFmt("{0}dk", "{0}m", mins, lang = language)
     }
 }
 
@@ -414,11 +415,7 @@ fun ChallengeDto.localizedCoopRuleSummary(
 ): String {
     val g = coopGoalTypeEnum
     val formatted = formatChallengeNumber(coopTargetValue)
-    return trEn(
-        "Ortak Hedef: $formatted ${g.localizedUnit(language)} • ${localizedDurationLabel(language)}",
-        "Team Goal: $formatted ${g.localizedUnit(language)} • ${localizedDurationLabel(language)}",
-        language
-    )
+    return trEnFmt("Ortak Hedef: {0} {1} • {2}", "Team Goal: {0} {1} • {2}", formatted, g.localizedUnit(language), localizedDurationLabel(language), lang = language)
 }
 
 val ChallengeDto.statusEnum: ChallengeStatus
@@ -447,24 +444,12 @@ fun ChallengeDto.localizedTitle(
     if (isCoop) {
         val g = coopGoalTypeEnum
         val formatted = formatChallengeNumber(coopTargetValue)
-        return trEn(
-            "Birlikte $formatted ${g.localizedUnit(language)}",
-            "Together $formatted ${g.localizedUnit(language)}",
-            language
-        )
+        return trEnFmt("Birlikte {0} {1}", "Together {0} {1}", formatted, g.localizedUnit(language), lang = language)
     }
 
     return when (typeEnum) {
-        ChallengeType.WORKOUT_DAYS -> trEn(
-            "Haftada $targetDaysPerWeek Gün Spor ($minWorkoutMinutes dk)",
-            "$targetDaysPerWeek Days/Wk Workout (${minWorkoutMinutes}m)",
-            language
-        )
-        ChallengeType.CALORIE_LIMIT -> trEn(
-            "Haftada $targetDaysPerWeek Gün Kalori (%$calorieTolerancePercent)",
-            "$targetDaysPerWeek Days/Wk Calorie (+$calorieTolerancePercent%)",
-            language
-        )
+        ChallengeType.WORKOUT_DAYS -> trEnFmt("Haftada {0} Gün Spor ({1} dk)", "{0} Days/Wk Workout ({1}m)", targetDaysPerWeek, minWorkoutMinutes, lang = language)
+        ChallengeType.CALORIE_LIMIT -> trEnFmt("Haftada {0} Gün Kalori (%{1})", "{0} Days/Wk Calorie (+{1}%)", targetDaysPerWeek, calorieTolerancePercent, lang = language)
     }
 }
 
@@ -475,16 +460,8 @@ fun ChallengeDto.localizedRuleSummary(
         return localizedCoopRuleSummary(language)
     }
     return when (typeEnum) {
-        ChallengeType.WORKOUT_DAYS -> trEn(
-            "Haftada $targetDaysPerWeek gün • Min $minWorkoutMinutes dk spor",
-            "$targetDaysPerWeek days/wk • Min $minWorkoutMinutes min workout",
-            language
-        )
-        ChallengeType.CALORIE_LIMIT -> trEn(
-            "Haftada $targetDaysPerWeek gün • Kalori +%$calorieTolerancePercent esneme",
-            "$targetDaysPerWeek days/wk • +$calorieTolerancePercent% calorie leeway",
-            language
-        )
+        ChallengeType.WORKOUT_DAYS -> trEnFmt("Haftada {0} gün • Min {1} dk spor", "{0} days/wk • Min {1} min workout", targetDaysPerWeek, minWorkoutMinutes, lang = language)
+        ChallengeType.CALORIE_LIMIT -> trEnFmt("Haftada {0} gün • Kalori +%{1} esneme", "{0} days/wk • +{1}% calorie leeway", targetDaysPerWeek, calorieTolerancePercent, lang = language)
     }
 }
 
@@ -496,6 +473,6 @@ fun ChallengeDto.localizedDurationLabel(
         4 -> trEn("1 Ay (4 Hafta)", "1 Month (4 Weeks)", language)
         12 -> trEn("3 Ay (12 Hafta)", "3 Months (12 Weeks)", language)
         52 -> trEn("1 Yıl (52 Hafta)", "1 Year (52 Weeks)", language)
-        else -> trEn("$durationWeeks Hafta", "$durationWeeks Weeks", language)
+        else -> trEnFmt("{0} Hafta", "{0} Weeks", durationWeeks, lang = language)
     }
 }

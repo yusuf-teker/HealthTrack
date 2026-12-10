@@ -63,6 +63,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 
@@ -488,10 +489,10 @@ fun WeightReminderDialog(
                                             " ($h:$m)"
                                         }
                                         val desc = when (option) {
-                                            WeightReminderFrequency.EVERY_3_DAYS -> str("Son tartımından sonra 3 gün geçtiğinde hatırlatır$timeSuffix.", "Reminds you 3 days after your last weigh-in$timeSuffix.")
-                                            WeightReminderFrequency.WEEKLY -> str("Haftada 1 kez tartılma hatırlatması yapar$timeSuffix.", "Sends a weigh-in reminder once a week$timeSuffix.")
-                                            WeightReminderFrequency.DAILY -> str("Her gün tartılma hatırlatması yapar$timeSuffix.", "Sends a daily weigh-in reminder$timeSuffix.")
-                                            WeightReminderFrequency.EVERY_2_DAYS -> str("2 günde bir tartılma hatırlatması yapar$timeSuffix.", "Sends a weigh-in reminder every 2 days$timeSuffix.")
+                                            WeightReminderFrequency.EVERY_3_DAYS -> strFmt("Son tartımından sonra 3 gün geçtiğinde hatırlatır{0}.", "Reminds you 3 days after your last weigh-in{0}.", timeSuffix)
+                                            WeightReminderFrequency.WEEKLY -> strFmt("Haftada 1 kez tartılma hatırlatması yapar{0}.", "Sends a weigh-in reminder once a week{0}.", timeSuffix)
+                                            WeightReminderFrequency.DAILY -> strFmt("Her gün tartılma hatırlatması yapar{0}.", "Sends a daily weigh-in reminder{0}.", timeSuffix)
+                                            WeightReminderFrequency.EVERY_2_DAYS -> strFmt("2 günde bir tartılma hatırlatması yapar{0}.", "Sends a weigh-in reminder every 2 days{0}.", timeSuffix)
                                             WeightReminderFrequency.OFF -> str("Tartı hatırlatıcısı gönderilmez.", "No weigh-in reminders will be sent.")
                                         }
                                         Text(

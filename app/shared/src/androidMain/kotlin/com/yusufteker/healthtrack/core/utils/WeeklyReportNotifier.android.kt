@@ -18,6 +18,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yusufteker.healthtrack.app.shared.R
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.HealthAiReport
 import io.github.aakira.napier.Napier
 import java.util.Calendar
@@ -114,30 +115,18 @@ actual fun rememberWeeklyReportNotifier(): WeeklyReportNotifier {
                     )
                         .setSmallIcon(R.drawable.ic_notification)
                         .setContentTitle(
-                            trEn(
-                                "📈 Haftalık Raporun Hazır! (${report.periodLabel})",
-                                "📈 Your Weekly Report Is Ready! (${report.periodLabel})"
-                            )
+                            trEnFmt("📈 Haftalık Raporun Hazır! ({0})", "📈 Your Weekly Report Is Ready! ({0})", report.periodLabel)
                         )
                         .setContentText(
-                            trEn(
-                                "WhatsApp'ta kendine göndermek için dokunun. (Skor: ${report.score}/100)",
-                                "Tap to send it to yourself on WhatsApp. (Score: ${report.score}/100)"
-                            )
+                            trEnFmt("WhatsApp'ta kendine göndermek için dokunun. (Skor: {0}/100)", "Tap to send it to yourself on WhatsApp. (Score: {0}/100)", report.score)
                         )
                         .setStyle(
                             NotificationCompat.BigTextStyle()
                                 .setBigContentTitle(
-                                    trEn(
-                                        "📈 ${report.periodLabel} Sağlık Raporu",
-                                        "📈 ${report.periodLabel} Health Report"
-                                    )
+                                    trEnFmt("📈 {0} Sağlık Raporu", "📈 {0} Health Report", report.periodLabel)
                                 )
                                 .bigText(
-                                    trEn(
-                                        "${report.headline}\n${report.summary}\n\n👉 Dokunarak WhatsApp'ta kendine gönder!",
-                                        "${report.headline}\n${report.summary}\n\n👉 Tap to send to yourself on WhatsApp!"
-                                    )
+                                    trEnFmt("{0}\n{1}\n\n👉 Dokunarak WhatsApp'ta kendine gönder!", "{0}\n{1}\n\n👉 Tap to send to yourself on WhatsApp!", report.headline, report.summary)
                                 )
                         )
                         .setContentIntent(whatsappPendingIntent)

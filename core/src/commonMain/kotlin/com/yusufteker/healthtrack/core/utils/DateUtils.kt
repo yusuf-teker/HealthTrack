@@ -10,25 +10,56 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
-private val TURKISH_MONTHS = listOf(
-    "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+private val MONTHS_FULL: Map<AppLanguage, List<String>> = mapOf(
+    AppLanguage.TR to listOf("", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"),
+    AppLanguage.EN to listOf("", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
+    AppLanguage.DE to listOf("", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
+    AppLanguage.FR to listOf("", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"),
+    AppLanguage.ES to listOf("", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"),
+    AppLanguage.IT to listOf("", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"),
+    AppLanguage.PT to listOf("", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"),
+    AppLanguage.RU to listOf("", "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"),
+    AppLanguage.JA to listOf("", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+    AppLanguage.KO to listOf("", "1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"),
+    AppLanguage.ZH to listOf("", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+    AppLanguage.NL to listOf("", "Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December")
 )
 
-private val TURKISH_MONTHS_SHORT = listOf(
-    "", "Oca", "Şub", "Mar", "Nis", "May", "Haz",
-    "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"
+private val MONTHS_SHORT: Map<AppLanguage, List<String>> = mapOf(
+    AppLanguage.TR to listOf("", "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"),
+    AppLanguage.EN to listOf("", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    AppLanguage.DE to listOf("", "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"),
+    AppLanguage.FR to listOf("", "Jan", "Fév", "Mar", "Avr", "Mai", "Jui", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"),
+    AppLanguage.ES to listOf("", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"),
+    AppLanguage.IT to listOf("", "Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"),
+    AppLanguage.PT to listOf("", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"),
+    AppLanguage.RU to listOf("", "Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"),
+    AppLanguage.JA to listOf("", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+    AppLanguage.KO to listOf("", "1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"),
+    AppLanguage.ZH to listOf("", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+    AppLanguage.NL to listOf("", "Jan", "Feb", "Mrt", "Apr", "Mei", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec")
 )
 
-private val ENGLISH_MONTHS = listOf(
-    "", "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
+private val WEEKDAYS_SHORT: Map<AppLanguage, List<String>> = mapOf(
+    AppLanguage.TR to listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"),
+    AppLanguage.EN to listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+    AppLanguage.DE to listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"),
+    AppLanguage.FR to listOf("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"),
+    AppLanguage.ES to listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"),
+    AppLanguage.IT to listOf("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"),
+    AppLanguage.PT to listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"),
+    AppLanguage.RU to listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"),
+    AppLanguage.JA to listOf("月", "火", "水", "木", "金", "土", "日"),
+    AppLanguage.KO to listOf("월", "화", "수", "목", "금", "토", "일"),
+    AppLanguage.ZH to listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),
+    AppLanguage.NL to listOf("Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo")
 )
 
-private val ENGLISH_MONTHS_SHORT = listOf(
-    "", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-)
+private fun monthsFor(language: AppLanguage): List<String> =
+    MONTHS_FULL[language] ?: MONTHS_FULL.getValue(AppLanguage.EN)
+
+private fun monthsShortFor(language: AppLanguage): List<String> =
+    MONTHS_SHORT[language] ?: MONTHS_SHORT.getValue(AppLanguage.EN)
 
 data class WeekDayItem(
     val dayName: String,
@@ -101,11 +132,7 @@ fun getWeekDaysForDate(
     centerDate: String,
     language: AppLanguage = LocalizationManager.currentLanguage
 ): List<WeekDayItem> {
-    val dayNames = if (language == AppLanguage.TR) {
-        listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
-    } else {
-        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    }
+    val dayNames = WEEKDAYS_SHORT[language] ?: WEEKDAYS_SHORT.getValue(AppLanguage.EN)
     return try {
         val parsed = LocalDate.parse(centerDate.trim())
         val dayIndex = parsed.dayOfWeek.ordinal // Monday is 0, Sunday is 6
@@ -133,7 +160,7 @@ fun formatMonthYearHeader(
 ): String {
     return try {
         val parsed = LocalDate.parse(isoDate.trim())
-        val months = if (language == AppLanguage.TR) TURKISH_MONTHS else ENGLISH_MONTHS
+        val months = monthsFor(language)
         val monthName = months.getOrElse(parsed.month.ordinal + 1) { "" }
         "$monthName ${parsed.year}"
     } catch (_: Exception) {
@@ -176,7 +203,7 @@ fun formatDisplayDateTr(
     return try {
         val parts = isoDate.split("-").map { it.toInt() }
         val day = if (parts[2] < 10) "0${parts[2]}" else "${parts[2]}"
-        val months = if (language == AppLanguage.TR) TURKISH_MONTHS else ENGLISH_MONTHS
+        val months = monthsFor(language)
         val month = months.getOrElse(parts[1]) { "" }
         val year = parts[0]
         "$day $month $year"
@@ -213,7 +240,7 @@ fun formatDayMonthYear(
     return try {
         val parts = isoDate.split("-").map { it.toInt() }
         val day = if (parts[2] < 10) "0${parts[2]}" else "${parts[2]}"
-        val monthsShort = if (language == AppLanguage.TR) TURKISH_MONTHS_SHORT else ENGLISH_MONTHS_SHORT
+        val monthsShort = monthsShortFor(language)
         val month = monthsShort.getOrElse(parts[1]) { "" }
         val year = parts[0]
         "$day $month $year"
@@ -250,7 +277,7 @@ fun formatWeekRangeTr(
         val sParts = sundayIso.split("-").map { it.toInt() }
         val mDay = if (mParts[2] < 10) "0${mParts[2]}" else "${mParts[2]}"
         val sDay = if (sParts[2] < 10) "0${sParts[2]}" else "${sParts[2]}"
-        val monthsShort = if (language == AppLanguage.TR) TURKISH_MONTHS_SHORT else ENGLISH_MONTHS_SHORT
+        val monthsShort = monthsShortFor(language)
         val mMonth = monthsShort.getOrElse(mParts[1]) { "" }
         val sMonth = monthsShort.getOrElse(sParts[1]) { "" }
         val year = sParts[0]
@@ -324,11 +351,7 @@ fun shiftYearMonth(year: Int, month: Int, deltaMonths: Int): Pair<Int, Int> {
 fun getLocalizedMonthNamesShort(
     language: AppLanguage = LocalizationManager.currentLanguage
 ): List<String> {
-    return if (language == AppLanguage.TR) {
-        TURKISH_MONTHS_SHORT.drop(1)
-    } else {
-        ENGLISH_MONTHS_SHORT.drop(1)
-    }
+    return monthsShortFor(language).drop(1)
 }
 
 /**
@@ -337,11 +360,7 @@ fun getLocalizedMonthNamesShort(
 fun getLocalizedWeekdayHeaders(
     language: AppLanguage = LocalizationManager.currentLanguage
 ): List<String> {
-    return if (language == AppLanguage.TR) {
-        listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
-    } else {
-        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    }
+    return WEEKDAYS_SHORT[language] ?: WEEKDAYS_SHORT.getValue(AppLanguage.EN)
 }
 
 /**
@@ -369,7 +388,7 @@ fun buildCalendarMonthGrid(
         )
     }
 
-    val months = if (language == AppLanguage.TR) TURKISH_MONTHS else ENGLISH_MONTHS
+    val months = monthsFor(language)
     val monthTitle = "${months.getOrElse(safeMonth) { "" }} $year"
 
     return CalendarMonthGrid(

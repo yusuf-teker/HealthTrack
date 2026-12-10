@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -282,10 +283,7 @@ fun GroceryListBottomSheet(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = str(
-                            "Planora'ya Gönder (${selectedItems.size})",
-                            "Send to Planora (${selectedItems.size})"
-                        ),
+                        text = strFmt("Planora'ya Gönder ({0})", "Send to Planora ({0})", selectedItems.size),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

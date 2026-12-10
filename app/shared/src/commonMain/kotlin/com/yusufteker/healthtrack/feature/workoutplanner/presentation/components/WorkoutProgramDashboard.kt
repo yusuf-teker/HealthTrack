@@ -30,11 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -47,7 +46,6 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
@@ -96,6 +94,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.WorkoutPla
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -127,171 +126,69 @@ fun WorkoutProgramDashboard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Quick Save, Saved Weekly Programs, Share & Shared Inbox Bar
-        item(key = "saved_programs_bar") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Compact Pending Incoming Shared Program Banner (only shown when pending > 0)
+        if (state.pendingSharedCount > 0) {
+            item(key = "pending_shared_banner") {
+                val accent = Color(0xFF10B981)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .bounceClick()
+                        .clickable { onIntent(WorkoutPlannerIntent.OnSetSharedInboxSheetOpen(true)) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = accent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
                 ) {
-                    Surface(
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onIntent(WorkoutPlannerIntent.OnSetSaveProgramDialogOpen(true)) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.BookmarkAdd,
-                                contentDescription = null,
-                                tint = HealthColors.Primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = str("Programı Kaydet", "Save Program"),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onIntent(WorkoutPlannerIntent.OnSetSavedProgramsSheetOpen(true)) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (state.savedPrograms.isNotEmpty()) {
-                            HealthColors.Primary.copy(alpha = 0.14f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (state.savedPrograms.isNotEmpty()) {
-                                HealthColors.Primary.copy(alpha = 0.45f)
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                            }
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Bookmarks,
-                                contentDescription = null,
-                                tint = HealthColors.Primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (state.savedPrograms.isNotEmpty()) {
-                                    str("Kayıtlılar (${state.savedPrograms.size})", "Saved (${state.savedPrograms.size})")
-                                } else {
-                                    str("Kayıtlılar", "Saved")
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (state.savedPrograms.isNotEmpty()) HealthColors.Primary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                // Row 2: In-App Weekly Program Sharing & Incoming Programs Inbox
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .bounceClick()
-                            .clickable { onIntent(WorkoutPlannerIntent.OnOpenShareProgramSheet(program)) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = HealthColors.Primary.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.42f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = null,
-                                tint = HealthColors.Primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = str("Arkadaşla Paylaş", "Share Program"),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = HealthColors.Primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    val hasPending = state.pendingSharedCount > 0
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .bounceClick()
-                            .clickable { onIntent(WorkoutPlannerIntent.OnSetSharedInboxSheetOpen(true)) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (hasPending) {
-                            Color(0xFF10B981).copy(alpha = 0.18f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (hasPending) Color(0xFF10B981).copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Inbox,
                                 contentDescription = null,
-                                tint = if (hasPending) Color(0xFF10B981) else HealthColors.Primary,
+                                tint = accent,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (hasPending) {
-                                    str("Gelenler (${state.pendingSharedCount})", "Inbox (${state.pendingSharedCount})")
-                                } else {
-                                    str("Paylaşılanlar", "Shared")
-                                },
+                                text = str(
+                                    "${state.pendingSharedCount} yeni paylaşılan program",
+                                    if (state.pendingSharedCount == 1) {
+                                        "1 new shared program"
+                                    } else {
+                                        "${state.pendingSharedCount} new shared programs"
+                                    }
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (hasPending) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface,
+                                color = accent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = str("İncele", "View"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -318,7 +215,7 @@ fun WorkoutProgramDashboard(
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text(
-                                    text = str("H${w.weekNumber}", "W${w.weekNumber}"),
+                                    text = strFmt("H{0}", "W{0}", w.weekNumber),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -550,10 +447,7 @@ fun WorkoutProgramDashboard(
                                         Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = str(
-                                                "Seçilenleri Kaydet ($doneCount/$totalCount • ~$checkedCalories kcal)",
-                                                "Log Selected ($doneCount/$totalCount • ~$checkedCalories kcal)"
-                                            ),
+                                            text = strFmt("Seçilenleri Kaydet ({0}/{1} • ~{2} kcal)", "Log Selected ({0}/{1} • ~{2} kcal)", doneCount, totalCount, checkedCalories),
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -574,10 +468,7 @@ fun WorkoutProgramDashboard(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = str(
-                                            "Tüm Günü Kaydet (~$estCalories kcal)",
-                                            "Log Full Day (~$estCalories kcal)"
-                                        ),
+                                        text = strFmt("Tüm Günü Kaydet (~{0} kcal)", "Log Full Day (~{0} kcal)", estCalories),
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -797,7 +688,7 @@ private fun DayFocusRegenerateSheetContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = str("$dayLabel Bölge Seç & Yenile 🎯", "Customize $dayLabel Focus 🎯"),
+                    text = strFmt("{0} Bölge Seç & Yenile 🎯", "Customize {0} Focus 🎯", dayLabel),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -1591,7 +1482,7 @@ private fun CategorizedExercisePickerSheetContent(
                 },
                 label = {
                     Text(
-                        text = str("⭐ Favori Aletlerim (${state.favoriteEquipment.size})", "⭐ Favorite Gear (${state.favoriteEquipment.size})"),
+                        text = strFmt("⭐ Favori Aletlerim ({0})", "⭐ Favorite Gear ({0})", state.favoriteEquipment.size),
                         fontWeight = FontWeight.SemiBold
                     )
                 },

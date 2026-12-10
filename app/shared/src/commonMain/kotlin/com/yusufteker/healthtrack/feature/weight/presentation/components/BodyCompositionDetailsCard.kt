@@ -31,6 +31,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlin.math.abs
@@ -227,8 +228,8 @@ fun BodyCompositionDetailsCard(
                         add(
                             MetricTileData(
                                 title = str("Vücut Yaşı", "Body Age"),
-                                value = str("${report.bodyAge} yaş", "${report.bodyAge} yrs"),
-                                subtitle = str("Gerçek yaş: ${report.age}", "Actual age: ${report.age}"),
+                                value = strFmt("{0} yaş", "{0} yrs", report.bodyAge),
+                                subtitle = strFmt("Gerçek yaş: {0}", "Actual age: {0}", report.age),
                                 status = if (report.bodyAge <= report.age) MetricRangeStatus.NORMAL else MetricRangeStatus.HIGH
                             )
                         )
@@ -247,7 +248,7 @@ fun BodyCompositionDetailsCard(
                                 MetricTileData(
                                     title = str("Kas Kütlesi", "Muscle Mass"),
                                     value = "$mKg kg",
-                                    subtitle = report.musclePercent?.let { str("Oran: %$it", "Ratio: $it%") } ?: "",
+                                    subtitle = report.musclePercent?.let { strFmt("Oran: %{0}", "Ratio: {0}%", it) } ?: "",
                                     status = report.muscleStatus ?: MetricRangeStatus.NORMAL
                                 )
                             )
@@ -313,10 +314,7 @@ fun BodyCompositionDetailsCard(
                             MetricTileData(
                                 title = str("İdeal Kilo", "Ideal Weight"),
                                 value = "${report.idealWeightKg} kg",
-                                subtitle = str(
-                                    "Fark: $deltaSign${report.weightDeltaFromIdealKg} kg",
-                                    "Diff: $deltaSign${report.weightDeltaFromIdealKg} kg"
-                                ),
+                                subtitle = strFmt("Fark: {0}{1} kg", "Diff: {0}{1} kg", deltaSign, report.weightDeltaFromIdealKg),
                                 status = if (abs(report.weightDeltaFromIdealKg) <= 4.0) MetricRangeStatus.NORMAL else MetricRangeStatus.HIGH
                             )
                         )
@@ -344,10 +342,7 @@ fun BodyCompositionDetailsCard(
                     val genderLabel = if (report.isMale) str("Erkek", "Male") else str("Kadın", "Female")
                     val ohmText = report.impedanceOhm?.let { " • $it Ω" }.orEmpty()
                     Text(
-                        text = str(
-                            "Hesaplama profili: ${report.heightCm.toInt()} cm • ${report.age} yaş • $genderLabel$ohmText (Doğru BIA için Profil bilgilerinin Zepp Life ile aynı olduğundan emin ol.)",
-                            "Profile used: ${report.heightCm.toInt()} cm • ${report.age} yrs • $genderLabel$ohmText (Match Profile stats with Zepp Life for consistent BIA.)"
-                        ),
+                        text = strFmt("Hesaplama profili: {0} cm • {1} yaş • {2}{3} (Doğru BIA için Profil bilgilerinin Zepp Life ile aynı olduğundan emin ol.)", "Profile used: {0} cm • {1} yrs • {2}{3} (Match Profile stats with Zepp Life for consistent BIA.)", report.heightCm.toInt(), report.age, genderLabel, ohmText),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                         modifier = Modifier.padding(top = 4.dp)

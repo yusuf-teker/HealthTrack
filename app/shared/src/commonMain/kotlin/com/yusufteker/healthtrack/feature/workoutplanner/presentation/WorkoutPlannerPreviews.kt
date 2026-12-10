@@ -239,6 +239,42 @@ fun WorkoutPlannerDashboardLightPreview() {
 
 @Preview
 @Composable
+fun WorkoutPlannerDashboardPendingShareDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 0,
+                pendingSharedCount = 2
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutPlannerDashboardPendingShareLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 0,
+                pendingSharedCount = 1
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
 fun WorkoutPlannerGeneratingDarkPreview() {
     HealthTrackTheme(darkTheme = true) {
         WorkoutPlannerScreen(

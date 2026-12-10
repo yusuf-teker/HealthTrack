@@ -4,6 +4,7 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.WeightReminderFrequency
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.preferences.ReminderPreferences
@@ -70,11 +71,7 @@ object HealthReminderLogic {
     ): Pair<String, String> {
         val title = trEn("Tartıldın mı? ⚖️", "Time to Weigh In? ⚖️", language)
         val body = when {
-            daysSinceLastWeight != null && daysSinceLastWeight >= 2 -> trEn(
-                "$daysSinceLastWeight gündür kilonu güncellemedin. Hedefine olan gelişimini görmek için tartıya çıkma zamanı!",
-                "You haven't updated your weight for $daysSinceLastWeight days. Step on the scale to track your progress toward your goal!",
-                language
-            )
+            daysSinceLastWeight != null && daysSinceLastWeight >= 2 -> trEnFmt("{0} gündür kilonu güncellemedin. Hedefine olan gelişimini görmek için tartıya çıkma zamanı!", "You haven't updated your weight for {0} days. Step on the scale to track your progress toward your goal!", daysSinceLastWeight, lang = language)
             freq == WeightReminderFrequency.DAILY -> trEn(
                 "Günaydın! Sabah kilonu kaydetmeyi unutma. Güncel kilonu ekleyerek hedefine bir adım daha yaklaş.",
                 "Good morning! Don't forget to log your morning weight and get one step closer to your goal.",

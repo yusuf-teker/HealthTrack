@@ -53,6 +53,7 @@ import com.yusufteker.healthtrack.core.model.WidgetTelemetrySnapshot
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import kotlin.math.roundToInt
 
 enum class WidgetPreviewSize {
@@ -669,10 +670,7 @@ fun WidgetLivePreviewMedium(
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
                         Text(
-                            text = previewFeedback ?: str(
-                                "Spor yaz (AI hesaplar) • 🔥 ${snapshot.burnedCalories} kcal",
-                                "Describe workout (AI) • 🔥 ${snapshot.burnedCalories} kcal"
-                            ),
+                            text = previewFeedback ?: strFmt("Spor yaz (AI hesaplar) • 🔥 {0} kcal", "Describe workout (AI) • 🔥 {0} kcal", snapshot.burnedCalories),
                             color = if (previewFeedback != null) Color(0xFF06D6A0) else secondaryText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -723,7 +721,7 @@ fun WidgetLivePreviewMedium(
                         )
                         Text(
                             text = previewFeedback ?: (snapshot.targetWeightKg?.let {
-                                str("Hedef: $it kg", "Goal: $it kg")
+                                strFmt("Hedef: {0} kg", "Goal: {0} kg", it)
                             } ?: ""),
                             color = if (previewFeedback != null) Color(0xFF06D6A0) else Color(0xFFC084FC),
                             fontSize = 11.sp,
@@ -751,7 +749,7 @@ fun WidgetLivePreviewMedium(
                                 Text(lbl, color = primaryText, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        val savedFeedbackText = str("✓ $roundedWeight kg kaydedildi", "✓ Saved $roundedWeight kg")
+                        val savedFeedbackText = strFmt("✓ {0} kg kaydedildi", "✓ Saved {0} kg", roundedWeight)
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(9.dp))

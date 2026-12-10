@@ -40,10 +40,12 @@ import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -334,7 +336,7 @@ fun InventoryMixStudioDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = str("${customFoods.size} Ürün / Karışım", "${customFoods.size} Products / Mixes"),
+                                    text = strFmt("{0} Ürün / Karışım", "{0} Products / Mixes", customFoods.size),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     color = HealthColors.Primary,
                                     fontWeight = FontWeight.SemiBold
@@ -472,11 +474,7 @@ fun InventoryMixStudioDialog(
                                         )
                                         onAddItemsToMeal(
                                             listOf(quickFoodItem),
-                                            trEn(
-                                                "${item.name} (${item.calories} kcal) öğüne eklendi.",
-                                                "${item.name} (${item.calories} kcal) added to meal.",
-                                                lang
-                                            )
+                                            trEnFmt("{0} ({1} kcal) öğüne eklendi.", "{0} ({1} kcal) added to meal.", item.name, item.calories, lang = lang)
                                         )
                                         onDismiss()
                                     }
@@ -696,7 +694,7 @@ fun InventoryMixStudioDialog(
                                                 ) {
                                                     Text(
                                                         text = if (effectiveIngredients.size > 1) {
-                                                            str("⚡ ${effectiveIngredients.size} İçerik", "⚡ ${effectiveIngredients.size} Items")
+                                                            strFmt("⚡ {0} İçerik", "⚡ {0} Items", effectiveIngredients.size)
                                                         } else {
                                                             str("🏷️ Tekli", "🏷️ Single")
                                                         },
@@ -868,10 +866,7 @@ fun InventoryMixStudioDialog(
                                     ) {
                                         ModeOptionChip(
                                             title = str("Tek Satır Olarak Ekle", "Add as Single Row"),
-                                            subtitle = str(
-                                                "${currentSelected.name} adıyla tek satır",
-                                                "Single row named ${currentSelected.name}"
-                                            ),
+                                            subtitle = strFmt("{0} adıyla tek satır", "Single row named {0}", currentSelected.name),
                                             selected = !addSeparately,
                                             onClick = { addSeparately = false },
                                             modifier = Modifier.weight(1f)
@@ -927,11 +922,7 @@ fun InventoryMixStudioDialog(
                                         }
                                         onAddItemsToMeal(
                                             foodItems,
-                                            trEn(
-                                                "${currentSelected.name} (${foodItems.size} içerik, $totalCalories kcal) öğüne eklendi.",
-                                                "${currentSelected.name} (${foodItems.size} items, $totalCalories kcal) added to meal.",
-                                                lang
-                                            )
+                                            trEnFmt("{0} ({1} içerik, {2} kcal) öğüne eklendi.", "{0} ({1} items, {2} kcal) added to meal.", currentSelected.name, foodItems.size, totalCalories, lang = lang)
                                         )
                                     } else {
                                         val combinedPortion = if (activeScaledIngredients.size == 1) {
@@ -978,11 +969,7 @@ fun InventoryMixStudioDialog(
                                         )
                                         onAddItemsToMeal(
                                             listOf(singleItem),
-                                            trEn(
-                                                "${currentSelected.name} ($totalCalories kcal) öğüne eklendi.",
-                                                "${currentSelected.name} ($totalCalories kcal) added to meal.",
-                                                lang
-                                            )
+                                            trEnFmt("{0} ({1} kcal) öğüne eklendi.", "{0} ({1} kcal) added to meal.", currentSelected.name, totalCalories, lang = lang)
                                         )
                                     }
                                     onDismiss()
@@ -1005,7 +992,7 @@ fun InventoryMixStudioDialog(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = str("Öğünüme Ekle ($totalCalories kcal)", "Add to My Meal ($totalCalories kcal)"),
+                                    text = strFmt("Öğünüme Ekle ({0} kcal)", "Add to My Meal ({0} kcal)", totalCalories),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )
@@ -1095,10 +1082,7 @@ fun InventoryMixStudioDialog(
                     },
                     text = {
                         Text(
-                            text = str(
-                                "\"${currentSelected.name}\" envanterinizden silinecek. Emin misiniz?",
-                                "\"${currentSelected.name}\" will be removed from your inventory. Are you sure?"
-                            ),
+                            text = strFmt("\"{0}\" envanterinizden silinecek. Emin misiniz?", "\"{0}\" will be removed from your inventory. Are you sure?", currentSelected.name),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },
@@ -1172,7 +1156,7 @@ private fun InventoryGridItemCard(
                 ) {
                     Text(
                         text = if (isMix) {
-                            str("⚡ ${effectiveIngredients.size} İçerik", "⚡ ${effectiveIngredients.size} Items")
+                            strFmt("⚡ {0} İçerik", "⚡ {0} Items", effectiveIngredients.size)
                         } else {
                             str("🏷️ Tekli", "🏷️ Single")
                         },
@@ -1265,13 +1249,13 @@ private fun InventoryGridItemCard(
                     color = HealthColors.NutrientProtein
                 )
                 Text(
-                    text = str("K: ${item.carbsG.roundToInt()}g", "C: ${item.carbsG.roundToInt()}g"),
+                    text = strFmt("K: {0}g", "C: {0}g", item.carbsG.roundToInt()),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     fontWeight = FontWeight.Bold,
                     color = HealthColors.NutrientCarbs
                 )
                 Text(
-                    text = str("Y: ${item.fatG.roundToInt()}g", "F: ${item.fatG.roundToInt()}g"),
+                    text = strFmt("Y: {0}g", "F: {0}g", item.fatG.roundToInt()),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     fontWeight = FontWeight.Bold,
                     color = HealthColors.NutrientLipids
@@ -1450,10 +1434,7 @@ private fun IngredientLevelWidgetCard(
                         )
                         Text(
                             text = if (isEnabled) {
-                                str(
-                                    "$scaledCalories kcal • ${scaledProtein}g P • ${scaledCarbs}g K • ${scaledFat}g Y",
-                                    "$scaledCalories kcal • ${scaledProtein}g P • ${scaledCarbs}g C • ${scaledFat}g F"
-                                )
+                                strFmt("{0} kcal • {1}g P • {2}g K • {3}g Y", "{0} kcal • {1}g P • {2}g C • {3}g F", scaledCalories, scaledProtein, scaledCarbs, scaledFat)
                             } else {
                                 str("Bu öğünde devre dışı (eklenmeyecek)", "Disabled for this meal (won't be added)")
                             },

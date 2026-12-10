@@ -105,6 +105,7 @@ import com.yusufteker.healthtrack.core.utils.formatDayMonthYear
 import com.yusufteker.healthtrack.core.utils.rememberCameraPhotoLauncher
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.round
@@ -793,7 +794,7 @@ fun PlanoraIncomingRequestsCard(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(str("Tümünü Gör (${requests.size})", "See All (${requests.size})"))
+                    Text(strFmt("Tümünü Gör ({0})", "See All ({0})", requests.size))
                 }
             }
         }
@@ -1616,10 +1617,7 @@ fun PlanoraFriendProfileSheetContent(
                                 val latestDateStr = weightSummary?.latestWeightDate
                                 if (!latestDateStr.isNullOrBlank()) {
                                     Text(
-                                        text = str(
-                                            "Son ölçüm: ${formatDayMonthYear(latestDateStr, lang)}",
-                                            "Last weighed: ${formatDayMonthYear(latestDateStr, lang)}"
-                                        ),
+                                        text = strFmt("Son ölçüm: {0}", "Last weighed: {0}", formatDayMonthYear(latestDateStr, lang)),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1679,10 +1677,7 @@ fun PlanoraFriendProfileSheetContent(
                             val targetKg = weightSummary.targetWeightKg
                             if (targetKg != null) {
                                 Text(
-                                    text = str(
-                                        "Hedef: ${round(targetKg * 10.0) / 10.0} kg",
-                                        "Goal: ${round(targetKg * 10.0) / 10.0} kg"
-                                    ),
+                                    text = strFmt("Hedef: {0} kg", "Goal: {0} kg", round(targetKg * 10.0) / 10.0),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -1715,7 +1710,7 @@ fun PlanoraFriendProfileSheetContent(
             ) {
                 FriendStatMiniCard(
                     label = str("Seri", "Streak"),
-                    value = str("${healthProfile.streakDays} gün", "${healthProfile.streakDays}d"),
+                    value = strFmt("{0} gün", "{0}d", healthProfile.streakDays),
                     accent = HealthColors.TertiaryVariant,
                     modifier = Modifier.weight(1f)
                 )
@@ -1817,7 +1812,7 @@ fun PlanoraFriendProfileSheetContent(
                                     val metaParts = buildList {
                                         add(formatDayMonthYear(activity.date, lang))
                                         if (activity.durationMinutes > 0) {
-                                            add(str("${activity.durationMinutes} dk", "${activity.durationMinutes} min"))
+                                            add(strFmt("{0} dk", "{0} min", activity.durationMinutes))
                                         }
                                     }
                                     Text(

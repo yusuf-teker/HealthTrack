@@ -42,6 +42,7 @@ import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import kotlinx.coroutines.delay
 
@@ -142,7 +143,7 @@ private fun ActiveChallengeMiniCard(
     } else {
         val oppFirstName = oppPart?.name?.substringBefore(" ")?.ifBlank { oppPart.name } ?: ""
         if (oppFirstName.isNotBlank()) {
-            str("$oppFirstName ile ${challenge.typeEnum.localizedTitle(lang)}", "${challenge.typeEnum.localizedTitle(lang)} vs $oppFirstName")
+            strFmt("{0} ile {1}", "{1} vs {0}", oppFirstName, challenge.typeEnum.localizedTitle(lang))
         } else {
             challenge.localizedTitle(lang)
         }
@@ -160,20 +161,14 @@ private fun ActiveChallengeMiniCard(
         val unit = challenge.coopGoalTypeEnum.localizedUnit(lang)
         val remStr = formatChallengeNumber(challenge.coopRemainingValue)
         if (compact) {
-            str("Kalan $remStr $unit", "$remStr $unit left")
+            strFmt("Kalan {0} {1}", "{0} {1} left", remStr, unit)
         } else {
-            str(
-                "Ortak Hedef • Ödüle $remStr $unit kaldı",
-                "Co-op Goal • $remStr $unit left to reward"
-            )
+            strFmt("Ortak Hedef • Ödüle {0} {1} kaldı", "Co-op Goal • {0} {1} left to reward", remStr, unit)
         }
     } else if (compact) {
-        "$myDays/$targetDays ${str("gün", "d")} • ${str("${challenge.currentRoundNumber}/${challenge.durationWeeks}. Hf", "W${challenge.currentRoundNumber}/${challenge.durationWeeks}")}"
+        "$myDays/$targetDays ${str("gün", "d")} • ${strFmt("{0}/{1}. Hf", "W{0}/{1}", challenge.currentRoundNumber, challenge.durationWeeks)}"
     } else {
-        str(
-            "Bu hafta $myDays/$targetDays gün • ${challenge.currentRoundNumber}/${challenge.durationWeeks}. Hafta",
-            "This week $myDays/$targetDays days • Week ${challenge.currentRoundNumber}/${challenge.durationWeeks}"
-        )
+        strFmt("Bu hafta {0}/{1} gün • {2}/{3}. Hafta", "This week {0}/{1} days • Week {2}/{3}", myDays, targetDays, challenge.currentRoundNumber, challenge.durationWeeks)
     }
 
     GlassCard(

@@ -35,6 +35,7 @@ import com.yusufteker.healthtrack.core.utils.BleScaleScanState
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 import kotlinx.coroutines.Dispatchers
@@ -353,7 +354,7 @@ fun BleScaleMeasureDialogContent(
                                     )
                                     Text(
                                         text = reading?.muscleMassKg?.let { "$it kg" }
-                                            ?: reading?.boneMassKg?.let { str("Kemik $it kg", "Bone $it kg") }
+                                            ?: reading?.boneMassKg?.let { strFmt("Kemik {0} kg", "Bone {0} kg", it) }
                                             ?: str("Empedans bekliyor", "Awaiting BIA"),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -367,10 +368,7 @@ fun BleScaleMeasureDialogContent(
                 // Anthropometric BIA hint
                 val sexLabel = if (userIsMale) str("Erkek", "Male") else str("Kadın", "Female")
                 Text(
-                    text = str(
-                        "BIA profili: ${userHeightCm.toInt()} cm • $userAge yaş • $sexLabel (Profil ekranından güncellenir).",
-                        "BIA profile: ${userHeightCm.toInt()} cm • $userAge yrs • $sexLabel (updated from Profile)."
-                    ),
+                    text = strFmt("BIA profili: {0} cm • {1} yaş • {2} (Profil ekranından güncellenir).", "BIA profile: {0} cm • {1} yrs • {2} (updated from Profile).", userHeightCm.toInt(), userAge, sexLabel),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

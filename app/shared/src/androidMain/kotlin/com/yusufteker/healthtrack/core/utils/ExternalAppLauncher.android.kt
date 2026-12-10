@@ -167,6 +167,38 @@ class AndroidExternalAppLauncher(private val context: Context) : ExternalAppLaun
 
         return false
     }
+
+    override fun sendEmail(to: String, subject: String, body: String): Boolean {
+        return try {
+            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                data = Uri.parse("mailto:")
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, body)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(emailIntent)
+            true
+        } catch (_: Exception) {
+            try {
+                val encodedSubject = Uri.encode(subject)
+                val encodedBody = Uri.encode(body)
+                val fallbackUri = Uri.parse("mailto:$to?subject=$encodedSubject&body=$encodedBody")
+                val viewIntent = Intent(Intent.ACTION_VIEW, fallbackUri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(viewIntent)
+                true
+            } catch (_: Exception) {
+                try {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val clip = android.content.ClipData.newPlainText("HealthTrack Email", to)
+                    clipboard?.setPrimaryClip(clip)
+                } catch (_: Exception) {}
+                false
+            }
+        }
+    }
 }
 
 @Composable

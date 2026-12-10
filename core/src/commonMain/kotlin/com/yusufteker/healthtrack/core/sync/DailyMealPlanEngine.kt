@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.sync
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
@@ -58,26 +59,18 @@ class DailyMealPlanEngine(
         val proteinDiff = (targetProteinG - avgDailyProtein).roundToInt()
         if (proteinDiff > 10) {
             isHighProteinNeed = true
-            detectedDeficiencies.add(trEn("Protein Açığı: ${proteinDiff}g", "Protein Gap: ${proteinDiff}g", language))
+            detectedDeficiencies.add(trEnFmt("Protein Açığı: {0}g", "Protein Gap: {0}g", proteinDiff, lang = language))
             deficitNotes.add(
-                trEn(
-                    "günlük protein hedefin ortalama ${proteinDiff}g gerisinde kaldı",
-                    "daily protein averaged ${proteinDiff}g below target",
-                    language
-                )
+                trEnFmt("günlük protein hedefin ortalama {0}g gerisinde kaldı", "daily protein averaged {0}g below target", proteinDiff, lang = language)
             )
         }
 
         val fiberDiff = (goal.fiberG - avgDailyFiber).roundToInt()
         if (fiberDiff > 5) {
             isFiberNeed = true
-            detectedDeficiencies.add(trEn("Lif İhtiyacı: ${fiberDiff}g", "Fiber Need: ${fiberDiff}g", language))
+            detectedDeficiencies.add(trEnFmt("Lif İhtiyacı: {0}g", "Fiber Need: {0}g", fiberDiff, lang = language))
             deficitNotes.add(
-                trEn(
-                    "lif tüketimi hedefin ${fiberDiff}g altında",
-                    "fiber intake was ${fiberDiff}g below target",
-                    language
-                )
+                trEnFmt("lif tüketimi hedefin {0}g altında", "fiber intake was {0}g below target", fiberDiff, lang = language)
             )
         }
 

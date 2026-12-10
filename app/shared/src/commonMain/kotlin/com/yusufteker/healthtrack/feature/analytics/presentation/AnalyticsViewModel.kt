@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
@@ -233,10 +234,7 @@ class AnalyticsViewModel(
                 _state.update {
                     it.copy(
                         infoMessage = if (phone.isNotBlank()) {
-                            trEn(
-                                "WhatsApp rapor numarası ($phone) kaydedildi.",
-                                "WhatsApp report number ($phone) saved."
-                            )
+                            trEnFmt("WhatsApp rapor numarası ({0}) kaydedildi.", "WhatsApp report number ({0}) saved.", phone)
                         } else {
                             trEn(
                                 "WhatsApp kişi seçici modu aktif edildi.",
@@ -294,10 +292,7 @@ class AnalyticsViewModel(
             database.upsertNutritionGoal(updatedGoal)
             _state.update {
                 it.copy(
-                    infoMessage = trEn(
-                        "✓ Günlük kalori hedefin $safeCalories kcal olarak kalibre edildi.",
-                        "✓ Daily calorie target calibrated to $safeCalories kcal."
-                    )
+                    infoMessage = trEnFmt("✓ Günlük kalori hedefin {0} kcal olarak kalibre edildi.", "✓ Daily calorie target calibrated to {0} kcal.", safeCalories)
                 )
             }
             launch { syncEngine?.sync() }
@@ -672,10 +667,7 @@ class AnalyticsViewModel(
                     it.copy(
                         isGenerating = false,
                         currentReport = report,
-                        infoMessage = trEn(
-                            "${report.periodLabel} AI analizi oluşturuldu (Skor: ${report.score}/100).",
-                            "${report.periodLabel} AI analysis created (Score: ${report.score}/100)."
-                        )
+                        infoMessage = trEnFmt("{0} AI analizi oluşturuldu (Skor: {1}/100).", "{0} AI analysis created (Score: {1}/100).", report.periodLabel, report.score)
                     )
                 }
             } catch (e: CancellationException) {
@@ -750,10 +742,7 @@ class AnalyticsViewModel(
         _state.update {
             it.copy(
                 pendingAutoWeeklyReport = autoReport,
-                infoMessage = trEn(
-                    "Geçen haftanın (${autoReport.periodLabel}) AI raporu otomatik oluşturuldu!",
-                    "Last week's (${autoReport.periodLabel}) AI report was automatically generated!"
-                )
+                infoMessage = trEnFmt("Geçen haftanın ({0}) AI raporu otomatik oluşturuldu!", "Last week's ({0}) AI report was automatically generated!", autoReport.periodLabel)
             )
         }
     }

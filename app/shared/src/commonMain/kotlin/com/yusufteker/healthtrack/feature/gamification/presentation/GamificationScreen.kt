@@ -101,6 +101,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.PlanoraFollowListSheet
@@ -489,10 +490,7 @@ private fun OverviewSection(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = str(
-                                "Bugün +${summary.todayEarnedXp} XP • Bio-Skor ${summary.todayScore}/100",
-                                "Today +${summary.todayEarnedXp} XP • Bio-Score ${summary.todayScore}/100"
-                            ),
+                            text = strFmt("Bugün +{0} XP • Bio-Skor {1}/100", "Today +{0} XP • Bio-Score {1}/100", summary.todayEarnedXp, summary.todayScore),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -507,7 +505,7 @@ private fun OverviewSection(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = str("Sonraki Seviye: Lv.${summary.level + 1}", "Next Level: Lv.${summary.level + 1}"),
+                        text = strFmt("Sonraki Seviye: Lv.{0}", "Next Level: Lv.{0}", summary.level + 1),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -621,10 +619,7 @@ private fun OverviewSection(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             )
             Text(
-                text = str(
-                    "${summary.unlockedBadgesCount}/${summary.totalBadgesCount} rozet • ${summary.unlockedTiersCount}/${summary.totalTiersCount} seviye",
-                    "${summary.unlockedBadgesCount}/${summary.totalBadgesCount} badges • ${summary.unlockedTiersCount}/${summary.totalTiersCount} tiers"
-                ),
+                text = strFmt("{0}/{1} rozet • {2}/{3} seviye", "{0}/{1} badges • {2}/{3} tiers", summary.unlockedBadgesCount, summary.totalBadgesCount, summary.unlockedTiersCount, summary.totalTiersCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -885,9 +880,9 @@ private fun BadgeGridCard(
                     ) {
                         Text(
                             text = if (isMaxed) {
-                                str("MAKS ${achievement.currentLevel}/${achievement.maxLevel}", "MAX ${achievement.currentLevel}/${achievement.maxLevel}")
+                                strFmt("MAKS {0}/{1}", "MAX {0}/{1}", achievement.currentLevel, achievement.maxLevel)
                             } else {
-                                str("Sv.${achievement.currentLevel}/${achievement.maxLevel}", "Lv.${achievement.currentLevel}/${achievement.maxLevel}")
+                                strFmt("Sv.{0}/{1}", "Lv.{0}/{1}", achievement.currentLevel, achievement.maxLevel)
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
@@ -939,7 +934,7 @@ private fun BadgeGridCard(
 
             // Progress bar to next stage (or maxed XP summary)
             val displayedProgressText = when {
-                isMaxed -> str("Tamamlandı • +${achievement.earnedXp} XP", "Maxed • +${achievement.earnedXp} XP")
+                isMaxed -> strFmt("Tamamlandı • +{0} XP", "Maxed • +{0} XP", achievement.earnedXp)
                 badge.isSportBadge -> "${achievement.stageStepCurrent}/${achievement.stageStepTarget} ${badge.localizedUnit(lang)}"
                 else -> "${achievement.progressCurrent}/${achievement.progressTarget} ${badge.localizedUnit(lang)}"
             }
@@ -1135,7 +1130,7 @@ private fun BadgeStagesDetailSheet(
                                 Column {
                                     Text(
                                         text = if (badge.maxLevel > 1) {
-                                            "${str("Seviye ${stage.level}", "Level ${stage.level}")} • ${badge.rankForLevel(stage.level).localizedLabel(lang)}"
+                                            "${strFmt("Seviye {0}", "Level {0}", stage.level)} • ${badge.rankForLevel(stage.level).localizedLabel(lang)}"
                                         } else {
                                             str("Başlangıç Rozeti", "Starter Badge")
                                         },
@@ -1408,10 +1403,7 @@ private fun LeaderboardSection(
                         tint = Color(0xFFFB923C)
                     )
                     Text(
-                        text = str(
-                            "${state.followRequests.size} bekleyen arkadaşlık isteğin var",
-                            "You have ${state.followRequests.size} pending friend request(s)"
-                        ),
+                        text = strFmt("{0} bekleyen arkadaşlık isteğin var", "You have {0} pending friend request(s)", state.followRequests.size),
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -1472,13 +1464,13 @@ private fun LeaderboardSection(
                         text = if (state.period == LeaderboardPeriod.WEEKLY) {
                             formatWeekRangeTr(data.startDate, data.endDate, lang)
                         } else {
-                            str("Bugün • ${data.startDate}", "Today • ${data.startDate}")
+                            strFmt("Bugün • {0}", "Today • {0}", data.startDate)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = str("${data.totalParticipants} katılımcı", "${data.totalParticipants} participants"),
+                        text = strFmt("{0} katılımcı", "{0} participants", data.totalParticipants),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

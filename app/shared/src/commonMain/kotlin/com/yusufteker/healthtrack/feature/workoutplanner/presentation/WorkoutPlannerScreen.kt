@@ -38,17 +38,23 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -62,6 +68,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +93,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
 
@@ -93,6 +104,8 @@ fun WorkoutPlannerScreen(
     onIntent: (WorkoutPlannerIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var isDashboardMenuExpanded by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -131,29 +144,186 @@ fun WorkoutPlannerScreen(
                             fontWeight = FontWeight.ExtraBold
                         )
                         if (state.mode == WorkoutPlannerMode.DASHBOARD) {
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onIntent(WorkoutPlannerIntent.OnOpenNewProgramWizard) },
-                                color = HealthColors.Primary.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = HealthColors.Primary,
-                                        modifier = Modifier.size(14.dp)
+                            val hasPending = state.pendingSharedCount > 0
+                            Box {
+                                IconButton(onClick = { isDashboardMenuExpanded = true }) {
+                                    Box {
+                                        Icon(
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = str("Program Menüsü", "Program Menu")
+                                        )
+                                        if (hasPending) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFF10B981))
+                                            )
+                                        }
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = isDashboardMenuExpanded,
+                                    onDismissRequest = { isDashboardMenuExpanded = false },
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
                                     )
-                                    Text(
-                                        text = str("Yeni", "New"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = HealthColors.Primary
+                                ) {
+                                    if (state.activeProgram != null) {
+                                        DropdownMenuItem(
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.BookmarkAdd,
+                                                    contentDescription = null,
+                                                    tint = HealthColors.Primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            },
+                                            text = {
+                                                Text(
+                                                    text = str("Programı Kaydet", "Save Program"),
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            },
+                                            onClick = {
+                                                isDashboardMenuExpanded = false
+                                                onIntent(WorkoutPlannerIntent.OnSetSaveProgramDialogOpen(true))
+                                            }
+                                        )
+                                    }
+
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Bookmarks,
+                                                contentDescription = null,
+                                                tint = HealthColors.Primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Text(
+                                                text = str("Kayıtlı Programlar", "Saved Programs"),
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        trailingIcon = if (state.savedPrograms.isNotEmpty()) {
+                                            {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = HealthColors.Primary.copy(alpha = 0.16f)
+                                                ) {
+                                                    Text(
+                                                        text = "${state.savedPrograms.size}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = HealthColors.Primary,
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        } else null,
+                                        onClick = {
+                                            isDashboardMenuExpanded = false
+                                            onIntent(WorkoutPlannerIntent.OnSetSavedProgramsSheetOpen(true))
+                                        }
+                                    )
+
+                                    state.activeProgram?.let { activeProgram ->
+                                        DropdownMenuItem(
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.Share,
+                                                    contentDescription = null,
+                                                    tint = HealthColors.Primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            },
+                                            text = {
+                                                Text(
+                                                    text = str("Arkadaşla Paylaş", "Share Program"),
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            },
+                                            onClick = {
+                                                isDashboardMenuExpanded = false
+                                                onIntent(WorkoutPlannerIntent.OnOpenShareProgramSheet(activeProgram))
+                                            }
+                                        )
+                                    }
+
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Inbox,
+                                                contentDescription = null,
+                                                tint = if (hasPending) Color(0xFF10B981) else HealthColors.Primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Text(
+                                                text = if (hasPending) {
+                                                    str("Gelen Programlar", "Shared Inbox")
+                                                } else {
+                                                    str("Paylaşılanlar", "Shared Programs")
+                                                },
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (hasPending) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        },
+                                        trailingIcon = if (hasPending) {
+                                            {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = Color(0xFF10B981).copy(alpha = 0.18f)
+                                                ) {
+                                                    Text(
+                                                        text = "${state.pendingSharedCount}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color(0xFF10B981),
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        } else null,
+                                        onClick = {
+                                            isDashboardMenuExpanded = false
+                                            onIntent(WorkoutPlannerIntent.OnSetSharedInboxSheetOpen(true))
+                                        }
+                                    )
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+                                    )
+
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = HealthColors.Primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Text(
+                                                text = str("Yeni Program Oluştur", "Create New Program"),
+                                                fontWeight = FontWeight.Bold,
+                                                color = HealthColors.Primary
+                                            )
+                                        },
+                                        onClick = {
+                                            isDashboardMenuExpanded = false
+                                            onIntent(WorkoutPlannerIntent.OnOpenNewProgramWizard)
+                                        }
                                     )
                                 }
                             }
@@ -185,7 +355,7 @@ fun WorkoutPlannerScreen(
                                             )
                                             Text(
                                                 text = if (hasPending) {
-                                                    str("Gelen (${state.pendingSharedCount})", "Inbox (${state.pendingSharedCount})")
+                                                    strFmt("Gelen ({0})", "Inbox ({0})", state.pendingSharedCount)
                                                 } else {
                                                     str("Gelenler", "Inbox")
                                                 },
@@ -468,8 +638,8 @@ fun WorkoutPlannerScreen(
                             )
                             Text(
                                 text = str(
-                                    "Mevcut haftalık antrenmanını 'Programı Kaydet' ile saklayıp istediğin hafta kolayca başlatabilirsin.",
-                                    "Use 'Save Program' on your active plan to reuse it any week."
+                                    "Sağ üstteki menüden 'Programı Kaydet' ile mevcut planını saklayıp istediğin hafta kolayca başlatabilirsin.",
+                                    "Use 'Save Program' from the top-right menu to reuse your active plan any week."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -512,10 +682,7 @@ fun WorkoutPlannerScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = str(
-                                                    "$activeDaysCount gün/hafta • $totalExercises hareket • ${saved.inventory.environment.localizedLabel(language)}",
-                                                    "$activeDaysCount days/wk • $totalExercises exercises • ${saved.inventory.environment.localizedLabel(language)}"
-                                                ),
+                                                text = strFmt("{0} gün/hafta • {1} hareket • {2}", "{0} days/wk • {1} exercises • {2}", activeDaysCount, totalExercises, saved.inventory.environment.localizedLabel(language)),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )

@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.core.utils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.sync.DeviceWorkoutFilter
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -570,10 +571,7 @@ private fun mapDailyStepWorkouts(
                 externalId = "hk_steps_$isoDate",
                 date = isoDate,
                 category = DeviceExerciseCategory.DAILY_STEPS,
-                customTitle = trEn(
-                    "$remainingSteps Adım • Günlük Hareket",
-                    "$remainingSteps Steps • Daily Movement"
-                ),
+                customTitle = trEnFmt("{0} Adım • Günlük Hareket", "{0} Steps • Daily Movement", remainingSteps),
                 durationMinutes = estimatedDurationMinutes,
                 caloriesBurned = remainingActiveKcal, // 0 triggers weight-adjusted step calorie calculation in DeviceHealthSyncManager
                 distanceMeters = remainingDistanceMeters,

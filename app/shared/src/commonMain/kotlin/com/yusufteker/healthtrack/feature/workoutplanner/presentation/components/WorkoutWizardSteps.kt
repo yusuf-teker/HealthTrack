@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
@@ -80,6 +81,7 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.WorkoutPla
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -139,10 +141,7 @@ fun WorkoutWizardModeAndGoalStep(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = str(
-                                "Kayıtlı Programlarım (${state.savedPrograms.size})",
-                                "My Saved Programs (${state.savedPrograms.size})"
-                            ),
+                            text = strFmt("Kayıtlı Programlarım ({0})", "My Saved Programs ({0})", state.savedPrograms.size),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -259,10 +258,7 @@ fun WorkoutWizardModeAndGoalStep(
                         )
                         Text(
                             text = if (favCount > 0) {
-                                str(
-                                    "$favCount favori ekipmanından akıllı program oluşturur",
-                                    "Builds smart plan exclusively from your $favCount favorite gear"
-                                )
+                                strFmt("{0} favori ekipmanından akıllı program oluşturur", "Builds smart plan exclusively from your {0} favorite gear", favCount)
                             } else {
                                 str(
                                     "Ekipman adımında ⭐ ile favori seçtiğinde sadece onları kullanır",
@@ -444,7 +440,7 @@ fun WorkoutWizardModeAndGoalStep(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = str("$mins dk", "$mins min"),
+                            text = strFmt("{0} dk", "{0} min", mins),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.onSurface,
@@ -598,7 +594,7 @@ fun WorkoutWizardEnvironmentStep(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
-                        text = str("$count Gün", "$count Days"),
+                        text = strFmt("{0} Gün", "{0} Days", count),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.onSurface,
@@ -638,10 +634,7 @@ fun WorkoutWizardEnvironmentStep(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = str(
-                                "$gymCount Salon · $homeCount Ev · $restCount Dinlenme  •  Dokun: Salon → Ev → Dinlen",
-                                "$gymCount Gym · $homeCount Home · $restCount Rest  •  Tap: Gym → Home → Rest"
-                            ),
+                            text = strFmt("{0} Salon · {1} Ev · {2} Dinlenme  •  Dokun: Salon → Ev → Dinlen", "{0} Gym · {1} Home · {2} Rest  •  Tap: Gym → Home → Rest", gymCount, homeCount, restCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -741,10 +734,7 @@ fun WorkoutWizardEnvironmentStep(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = str(
-                                "$activeCount Gün Antrenman · $restCount Gün Dinlenme  •  Günlere dokunarak seç",
-                                "$activeCount Training Days · $restCount Rest Days  •  Tap days to toggle"
-                            ),
+                            text = strFmt("{0} Gün Antrenman · {1} Gün Dinlenme  •  Günlere dokunarak seç", "{0} Training Days · {1} Rest Days  •  Tap days to toggle", activeCount, restCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -851,7 +841,7 @@ fun WorkoutWizardDayFocusStep(
             muscles.isEmpty() -> trEn("Otomatik", "Auto", language)
             MuscleCategory.FULL_BODY in muscles -> trEn("Tümü", "Full Body", language)
             muscles.size == 1 -> muscles.first().localizedLabel(language)
-            else -> trEn("${muscles.size} Bölge", "${muscles.size} Areas", language)
+            else -> trEnFmt("{0} Bölge", "{0} Areas", muscles.size, lang = language)
         }
     }
 
@@ -1040,10 +1030,7 @@ fun WorkoutWizardDayFocusStep(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = str(
-                        "${fullDays[focusedDay]} ne çalışmak istersin?",
-                        "What do you want to train on ${fullDays[focusedDay]}?"
-                    ),
+                    text = strFmt("{0} ne çalışmak istersin?", "What do you want to train on {0}?", fullDays[focusedDay]),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -1304,8 +1291,8 @@ fun WorkoutWizardEquipmentStep(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 listOf(
-                    Triple(TrainingEnvironment.HOME, str("🏠 Ev ($homeCount)", "🏠 Home ($homeCount)"), HealthColors.Primary),
-                    Triple(TrainingEnvironment.GYM, str("🏋️ Salon ($gymCount)", "🏋️ Gym ($gymCount)"), Color(0xFF3B82F6))
+                    Triple(TrainingEnvironment.HOME, strFmt("🏠 Ev ({0})", "🏠 Home ({0})", homeCount), HealthColors.Primary),
+                    Triple(TrainingEnvironment.GYM, strFmt("🏋️ Salon ({0})", "🏋️ Gym ({0})", gymCount), Color(0xFF3B82F6))
                 ).forEach { (tabEnv, tabLabel, tabAccent) ->
                     val isTabSelected = activeEnv == tabEnv
                     Surface(
@@ -1432,7 +1419,7 @@ fun WorkoutWizardEquipmentStep(
                 },
                 label = {
                     Text(
-                        text = str("⭐ Favorilerim (${state.favoriteEquipment.size})", "⭐ Favorites (${state.favoriteEquipment.size})"),
+                        text = strFmt("⭐ Favorilerim ({0})", "⭐ Favorites ({0})", state.favoriteEquipment.size),
                         fontWeight = FontWeight.SemiBold
                     )
                 },

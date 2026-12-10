@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.core.content.ContextCompat
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -251,10 +252,7 @@ actual fun rememberBleScaleBridge(): BleScaleBridge {
                 stateFlow.value = BleScaleLiveState(
                     scanState = BleScaleScanState.ERROR,
                     liveReading = stateFlow.value.liveReading,
-                    statusMessage = trEn(
-                        "Bluetooth tarama hatası (kod: $errorCode).",
-                        "Bluetooth scan error (code: $errorCode)."
-                    )
+                    statusMessage = trEnFmt("Bluetooth tarama hatası (kod: {0}).", "Bluetooth scan error (code: {0}).", errorCode)
                 )
             }
         }

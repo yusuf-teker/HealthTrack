@@ -2,6 +2,7 @@ package com.yusufteker.healthtrack.core.network
 
 import com.yusufteker.healthtrack.core.i18n.LocalizationManager
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import io.github.aakira.napier.Napier
 import io.ktor.client.*
@@ -217,10 +218,7 @@ class HealthApiClient(
         }
         if (!response.status.isSuccess()) {
             throw IllegalStateException(
-                trEn(
-                    "Bu barkod ($cleanCode) ürün veritabanında bulunamadı. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.",
-                    "Barcode ($cleanCode) was not found in the product database. Snap the nutrition label to add it with AI."
-                )
+                trEnFmt("Bu barkod ({0}) ürün veritabanında bulunamadı. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.", "Barcode ({0}) was not found in the product database. Snap the nutrition label to add it with AI.", cleanCode)
             )
         }
 
@@ -229,10 +227,7 @@ class HealthApiClient(
         val product = root["product"] as? JsonObject
         if (status != 1 || product == null) {
             throw IllegalStateException(
-                trEn(
-                    "Bu barkod ($cleanCode) ürün veritabanında bulunamadı. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.",
-                    "Barcode ($cleanCode) was not found in the product database. Snap the nutrition label to add it with AI."
-                )
+                trEnFmt("Bu barkod ({0}) ürün veritabanında bulunamadı. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.", "Barcode ({0}) was not found in the product database. Snap the nutrition label to add it with AI.", cleanCode)
             )
         }
 
@@ -244,7 +239,7 @@ class HealthApiClient(
 
         val rawName = product.str("product_name_tr")
             ?: product.str("product_name")
-            ?: trEn("Paketli Ürün ($cleanCode)", "Packaged Product ($cleanCode)")
+            ?: trEnFmt("Paketli Ürün ({0})", "Packaged Product ({0})", cleanCode)
         val primaryBrand = product.str("brands")
             ?.split(",")
             ?.firstOrNull()
@@ -273,10 +268,7 @@ class HealthApiClient(
 
         if (calories == 0 && protein == 0.0 && carbs == 0.0 && fat == 0.0) {
             throw IllegalStateException(
-                trEn(
-                    "$displayName bulundu ancak besin değerleri eksik. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.",
-                    "$displayName was found, but its nutrition values are missing. Snap the nutrition label to add it with AI."
-                )
+                trEnFmt("{0} bulundu ancak besin değerleri eksik. Besin etiketinin fotoğrafını çekerek AI ile ekleyebilirsin.", "{0} was found, but its nutrition values are missing. Snap the nutrition label to add it with AI.", displayName)
             )
         }
 
@@ -294,7 +286,7 @@ class HealthApiClient(
         )
 
         FoodAiResultDto(
-            summary = trEn("Barkod ile bulundu ($cleanCode)", "Found via barcode ($cleanCode)"),
+            summary = trEnFmt("Barkod ile bulundu ({0})", "Found via barcode ({0})", cleanCode),
             totalCalories = calories,
             items = listOf(item),
             disclaimer = trEn(

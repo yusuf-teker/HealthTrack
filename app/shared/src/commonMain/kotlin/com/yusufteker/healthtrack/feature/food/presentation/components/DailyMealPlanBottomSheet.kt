@@ -31,6 +31,7 @@ import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.GradientText
 import com.yusufteker.healthtrack.ui.components.bounceClick
@@ -277,10 +278,7 @@ fun DailyMealPlanBottomSheet(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = str(
-                                            "${plan.totalCalories} kcal • ${plan.totalProteinG.toInt()}g Protein • ${plan.totalFiberG.toInt()}g Lif",
-                                            "${plan.totalCalories} kcal • ${plan.totalProteinG.toInt()}g Protein • ${plan.totalFiberG.toInt()}g Fiber"
-                                        ),
+                                        text = strFmt("{0} kcal • {1}g Protein • {2}g Lif", "{0} kcal • {1}g Protein • {2}g Fiber", plan.totalCalories, plan.totalProteinG.toInt(), plan.totalFiberG.toInt()),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Black,
                                         color = HealthColors.Primary
@@ -407,7 +405,7 @@ private fun MealSlotCard(
                                 modifier = Modifier.size(11.dp)
                             )
                             Text(
-                                text = str("${slot.prepTimeMinutes} dk pratik", "${slot.prepTimeMinutes} min prep"),
+                                text = strFmt("{0} dk pratik", "{0} min prep", slot.prepTimeMinutes),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -504,7 +502,7 @@ private fun MealSlotCard(
                     MacroTelemetryChip("${slot.calories} kcal", HealthColors.Primary)
                     MacroTelemetryChip("${slot.proteinG.toInt()}g P", Color(0xFF00E676))
                     MacroTelemetryChip(
-                        str("${slot.fiberG.toInt()}g Lif", "${slot.fiberG.toInt()}g Fiber"),
+                        strFmt("{0}g Lif", "{0}g Fiber", slot.fiberG.toInt()),
                         Color(0xFFFFB703)
                     )
                 }

@@ -63,6 +63,7 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 
 /**
  * Daily yesterday evaluation popup shown at most once per calendar day on first app launch.
@@ -441,7 +442,7 @@ private fun DailyRecapChallengeChip(
     } else {
         val oppFirstName = oppPart?.name?.substringBefore(" ")?.ifBlank { oppPart.name } ?: ""
         if (oppFirstName.isNotBlank()) {
-            str("$oppFirstName ile ${challenge.typeEnum.localizedTitle(lang)}", "${challenge.typeEnum.localizedTitle(lang)} vs $oppFirstName")
+            strFmt("{0} ile {1}", "{1} vs {0}", oppFirstName, challenge.typeEnum.localizedTitle(lang))
         } else {
             challenge.localizedTitle(lang)
         }

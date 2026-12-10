@@ -250,4 +250,32 @@ class LocalizationTest {
         assertTrue(tipsEn.isNotEmpty())
         assertTrue(tipsEn.any { it.title.contains("Iron Absorption", ignoreCase = true) && it.highlightNutrient == "Iron + Vitamin C" })
     }
+
+    @Test
+    fun testAllTwelveLanguagesSupportedAndTranslationsResolve() {
+        assertEquals(12, AppLanguage.entries.size)
+        val expectedCodes = setOf("tr", "en", "de", "fr", "es", "it", "pt", "ru", "ja", "ko", "zh", "nl")
+        assertEquals(expectedCodes, AppLanguage.entries.map { it.code }.toSet())
+
+        AppLanguage.entries.forEach { lang ->
+            assertEquals(lang, AppLanguage.fromCode(lang.code))
+            assertEquals(lang, AppLanguage.fromCode(lang.bcp47Tag))
+            assertTrue(formatMonthYearHeader("2026-11-04", lang).isNotBlank())
+            assertEquals(7, getWeekDaysForDate("2026-11-04", lang).size)
+            val translated = trEn("Kaydet", "Save", lang)
+            assertTrue(translated.isNotBlank(), "Save translation missing for $lang")
+        }
+
+        // Verify non-TR/EN languages return distinct localized strings
+        assertEquals("Speichern", trEn("Kaydet", "Save", AppLanguage.DE))
+        assertEquals("Enregistrer", trEn("Kaydet", "Save", AppLanguage.FR))
+        assertEquals("Guardar", trEn("Kaydet", "Save", AppLanguage.ES))
+        assertEquals("Salva", trEn("Kaydet", "Save", AppLanguage.IT))
+        assertEquals("Сохранить", trEn("Kaydet", "Save", AppLanguage.RU))
+        assertEquals("保存", trEn("Kaydet", "Save", AppLanguage.JA))
+        assertEquals("저장", trEn("Kaydet", "Save", AppLanguage.KO))
+        assertEquals("保存", trEn("Kaydet", "Save", AppLanguage.ZH))
+        assertEquals("Opslaan", trEn("Kaydet", "Save", AppLanguage.NL))
+        assertEquals("Salvar", trEn("Kaydet", "Save", AppLanguage.PT))
+    }
 }

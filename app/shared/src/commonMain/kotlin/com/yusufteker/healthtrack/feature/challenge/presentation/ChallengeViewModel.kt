@@ -3,6 +3,7 @@ package com.yusufteker.healthtrack.feature.challenge.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
@@ -328,10 +329,7 @@ class ChallengeViewModel(
             if (coopTarget < minRequired) {
                 _state.update {
                     it.copy(
-                        createError = trEn(
-                            "Ortak hedef en az $minRequired ${form.coopGoalType.localizedUnit()} olmalı.",
-                            "Team goal must be at least $minRequired ${form.coopGoalType.localizedUnit()}."
-                        )
+                        createError = trEnFmt("Ortak hedef en az {0} {1} olmalı.", "Team goal must be at least {0} {1}.", minRequired, form.coopGoalType.localizedUnit())
                     )
                 }
                 return

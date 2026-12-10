@@ -2,6 +2,7 @@ package com.yusufteker.healthtrack.core.sync
 
 import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.i18n.trEn
+import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.network.*
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
@@ -407,10 +408,7 @@ class SyncEngine(
 
             if (pushError != null) {
                 _syncState.value = SyncState.Error(
-                    trEn(
-                        "Yerel değişiklikler iletilemedi ($pushError) ancak sunucu güncellemeleri alındı.",
-                        "Local changes could not be pushed ($pushError), but server updates were pulled."
-                    )
+                    trEnFmt("Yerel değişiklikler iletilemedi ({0}) ancak sunucu güncellemeleri alındı.", "Local changes could not be pushed ({0}), but server updates were pulled.", pushError)
                 )
                 return@withLock false
             } else {

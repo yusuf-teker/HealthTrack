@@ -47,6 +47,13 @@ interface ExternalAppLauncher {
      * Fallbacks to system sharing or clipboard if Planora is not installed.
      */
     fun sendToPlanoraTodo(title: String, items: List<String>): Boolean
+
+    /**
+     * Opens the user's email app pre-filled with recipient, subject, and body.
+     * Returns true if an email client was launched, or false if no email client is available
+     * (in which case the recipient email may be copied to the clipboard as a fallback).
+     */
+    fun sendEmail(to: String, subject: String, body: String): Boolean
 }
 
 /**

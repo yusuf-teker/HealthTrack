@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.yusufteker.healthtrack.core.model.MealPreferencesCatalog
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
@@ -85,10 +86,7 @@ fun WizardAllergensStep(
             )
             Text(
                 text = if (excludedIngredients.isNotEmpty()) {
-                    str(
-                        "Önceki seçimlerin otomatik yüklendi (${excludedIngredients.size} hariç). İstersen düzenleyebilir veya yenilerini ekleyebilirsin.",
-                        "Your previous selections are pre-filled (${excludedIngredients.size} excluded). Adjust anytime."
-                    )
+                    strFmt("Önceki seçimlerin otomatik yüklendi ({0} hariç). İstersen düzenleyebilir veya yenilerini ekleyebilirsin.", "Your previous selections are pre-filled ({0} excluded). Adjust anytime.", excludedIngredients.size)
                 } else {
                     str(
                         "Burada seçtiklerin haftalık yemek planında ve alışveriş listesinde kesinlikle yer almaz.",

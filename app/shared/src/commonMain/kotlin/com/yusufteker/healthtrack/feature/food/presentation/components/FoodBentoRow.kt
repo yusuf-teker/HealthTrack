@@ -39,6 +39,7 @@ import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.theme.strFmt
 import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlin.math.roundToInt
@@ -215,7 +216,7 @@ private fun MicroCapsule(
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
-            text = str("%$percentage", "$percentage%"),
+            text = strFmt("%{0}", "{0}%", percentage),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
@@ -372,7 +373,7 @@ private fun WeightScaleBentoCard(
                                 modifier = Modifier.size(11.dp)
                             )
                             Text(
-                                text = str("$sign$diffRounded kg bu hafta", "$sign$diffRounded kg this week"),
+                                text = strFmt("{0}{1} kg bu hafta", "{0}{1} kg this week", sign, diffRounded),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = badgeColor
@@ -382,7 +383,7 @@ private fun WeightScaleBentoCard(
                 } else {
                     val badgeText = when {
                         isWeightExactForDate -> if (isToday) str("Bugün Tartıldı", "Weighed Today") else str("📅 Tartım Kaydı", "📅 Weigh-in Log")
-                        weightRecordDate != null -> str("Son: $weightRecordDate", "Last: $weightRecordDate")
+                        weightRecordDate != null -> strFmt("Son: {0}", "Last: {0}", weightRecordDate)
                         displayWeight != null -> str("Profil Kilosu", "Profile Weight")
                         else -> str("Kayıt Bekleniyor", "Waiting for Log")
                     }
