@@ -296,6 +296,12 @@ class HealthDatabase(
         }
     }
 
+    fun getCustomFoods(userId: Int): List<CustomFoodItem> {
+        return _customFoodsFlow.value
+            .filter { it.userId == userId || it.userId == 0 }
+            .sortedByDescending { it.updatedAt }
+    }
+
     suspend fun upsertCustomFood(item: CustomFoodItem) = dbMutex.withLock {
         val current = _customFoodsFlow.value.toMutableList()
         val index = current.indexOfFirst { it.id == item.id }

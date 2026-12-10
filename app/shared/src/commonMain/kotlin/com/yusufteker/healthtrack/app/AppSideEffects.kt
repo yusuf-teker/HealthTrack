@@ -18,6 +18,8 @@ import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.CheckAppVersionUseCase
+import com.yusufteker.healthtrack.core.model.FoodItem
+import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.FriendActivityType
 import com.yusufteker.healthtrack.core.model.HealthReminderType
 import com.yusufteker.healthtrack.core.model.PushTokenBus
@@ -44,10 +46,12 @@ import com.yusufteker.healthtrack.core.utils.BleScaleScanState
 import com.yusufteker.healthtrack.core.utils.DailyReminderNotifier
 import com.yusufteker.healthtrack.core.utils.DeviceHealthBridge
 import com.yusufteker.healthtrack.core.utils.HuaweiDeepLinkBus
+import com.yusufteker.healthtrack.core.utils.MealSlotResolver
 import com.yusufteker.healthtrack.core.utils.WeeklyReportNotifier
 import com.yusufteker.healthtrack.core.utils.WidgetBridge
 import com.yusufteker.healthtrack.core.utils.WidgetDeepLinkBus
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
+import com.yusufteker.healthtrack.core.utils.getCurrentLocalHour
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationSection
 import com.yusufteker.healthtrack.feature.weight.presentation.components.BleScaleSheetCoordinator
@@ -434,12 +438,52 @@ fun AppSideEffects(
             val pendingWaterMl = widgetBridge.consumePendingWaterDeltaMl(today)
             val pendingWorkouts = widgetBridge.consumePendingWorkouts()
             val pendingWeights = widgetBridge.consumePendingWeights()
-            if (pendingWaterMl > 0 || pendingWorkouts.isNotEmpty() || pendingWeights.isNotEmpty()) {
+            val pendingFoods = widgetBridge.consumePendingFoods()
+            if (pendingWaterMl > 0 || pendingWorkouts.isNotEmpty() || pendingWeights.isNotEmpty() || pendingFoods.isNotEmpty()) {
                 coroutineScope.launch {
                     val nowMs = currentTimeMillis()
                     if (pendingWaterMl > 0) {
                         val currentTarget = widgetSnapshotBuilder.buildTodaySnapshot(session.userId, today).waterTargetMl
                         database.addWater(session.userId, today, pendingWaterMl, currentTarget)
+                    }
+                    pendingFoods.forEachIndexed { idx, item ->
+                        val ts = item.createdAtMs.takeIf { it > 0L } ?: (nowMs + idx)
+                        val entryDate = item.dateIso.ifBlank { today }
+                        val logId = "food_${session.userId}_$entryDate"
+                        val existingLog = database.getFoodById(logId)
+                        val foodItem = FoodItem(
+                            id = "widget_food_${session.userId}_${ts}_$idx",
+                            name = item.name.trim(),
+                            formattedPortion = item.portion.ifBlank { "1 Porsiyon" },
+                            calories = item.calories.coerceAtLeast(0),
+                            proteinG = item.proteinG.coerceAtLeast(0.0),
+                            carbsG = item.carbsG.coerceAtLeast(0.0),
+                            fatG = item.fatG.coerceAtLeast(0.0),
+                            fiberG = item.fiberG.coerceAtLeast(0.0),
+                            mealSlot = MealSlotResolver.inferMealSlotFromHour(getCurrentLocalHour()),
+                            loggedAt = ts
+                        )
+                        val combinedItems = listOf(foodItem) + (existingLog?.items ?: emptyList())
+                        val totalCals = combinedItems.sumOf { it.calories }
+                        database.upsertFood(
+                            FoodLog(
+                                id = logId,
+                                userId = session.userId,
+                                date = entryDate,
+                                rawText = combinedItems.joinToString(", ") { "${it.name} (${it.formattedPortion})" },
+                                summary = existingLog?.summary,
+                                totalCalories = totalCals,
+                                items = combinedItems,
+                                createdAt = existingLog?.createdAt ?: ts,
+                                updatedAt = ts,
+                                syncStatus = SyncStatus.PENDING
+                            )
+                        )
+                        SmartNotificationAntiSpamPolicy.markDomainEngaged(
+                            tokenStorage = tokenStorage,
+                            type = HealthReminderType.FOOD,
+                            nowMs = ts
+                        )
                     }
                     pendingWorkouts.forEachIndexed { idx, item ->
                         val ts = item.createdAtMs.takeIf { it > 0L } ?: (nowMs + idx)

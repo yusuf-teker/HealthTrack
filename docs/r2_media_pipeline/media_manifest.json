@@ -40,468 +40,896 @@
       "iconKey": "ing_tomato",
       "labelTr": "Domates",
       "labelEn": "Tomato",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_tomato.webp"
     },
     {
       "iconKey": "ing_pepper",
       "labelTr": "Biber",
       "labelEn": "Bell Pepper",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_pepper.webp"
     },
     {
       "iconKey": "ing_red_pepper",
       "labelTr": "Kapya Biber",
       "labelEn": "Red Pepper",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_red_pepper.webp"
     },
     {
       "iconKey": "ing_cucumber",
       "labelTr": "Salatalık",
       "labelEn": "Cucumber",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_cucumber.webp"
     },
     {
       "iconKey": "ing_onion",
       "labelTr": "Soğan",
       "labelEn": "Onion",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_onion.webp"
     },
     {
       "iconKey": "ing_garlic",
       "labelTr": "Sarımsak",
       "labelEn": "Garlic",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_garlic.webp"
     },
     {
       "iconKey": "ing_spinach",
       "labelTr": "Ispanak",
       "labelEn": "Spinach",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_spinach.webp"
     },
     {
       "iconKey": "ing_lettuce",
       "labelTr": "Yeşillik / Marul",
       "labelEn": "Greens / Lettuce",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_lettuce.webp"
+    },
+    {
+      "iconKey": "ing_arugula",
+      "labelTr": "Roka / Semizotu",
+      "labelEn": "Arugula",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_arugula.webp"
     },
     {
       "iconKey": "ing_parsley",
       "labelTr": "Maydanoz / Dereotu",
       "labelEn": "Parsley / Herbs",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_parsley.webp"
     },
     {
       "iconKey": "ing_broccoli",
       "labelTr": "Brokoli",
       "labelEn": "Broccoli",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_broccoli.webp"
     },
     {
       "iconKey": "ing_cauliflower",
       "labelTr": "Karnabahar",
       "labelEn": "Cauliflower",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_cauliflower.webp"
     },
     {
       "iconKey": "ing_zucchini",
       "labelTr": "Kabak",
       "labelEn": "Zucchini",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_zucchini.webp"
+    },
+    {
+      "iconKey": "ing_pumpkin",
+      "labelTr": "Balkabağı",
+      "labelEn": "Pumpkin",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_pumpkin.webp"
     },
     {
       "iconKey": "ing_eggplant",
       "labelTr": "Patlıcan",
       "labelEn": "Eggplant",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_eggplant.webp"
     },
     {
       "iconKey": "ing_carrot",
       "labelTr": "Havuç",
       "labelEn": "Carrot",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_carrot.webp"
     },
     {
       "iconKey": "ing_potato",
       "labelTr": "Patates",
       "labelEn": "Potato",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_potato.webp"
     },
     {
       "iconKey": "ing_sweet_potato",
       "labelTr": "Tatlı Patates",
       "labelEn": "Sweet Potato",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_sweet_potato.webp"
+    },
+    {
+      "iconKey": "ing_mashed_potato",
+      "labelTr": "Patates Püresi",
+      "labelEn": "Mashed Potatoes",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_mashed_potato.webp"
     },
     {
       "iconKey": "ing_mushroom",
       "labelTr": "Mantar",
       "labelEn": "Mushroom",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_mushroom.webp"
     },
     {
       "iconKey": "ing_green_bean",
       "labelTr": "Taze Fasulye",
       "labelEn": "Green Beans",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_green_bean.webp"
+    },
+    {
+      "iconKey": "ing_okra",
+      "labelTr": "Bamya",
+      "labelEn": "Okra",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_okra.webp"
     },
     {
       "iconKey": "ing_peas",
       "labelTr": "Bezelye",
       "labelEn": "Peas",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_peas.webp"
     },
     {
       "iconKey": "ing_corn",
       "labelTr": "Mısır",
       "labelEn": "Corn",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_corn.webp"
     },
     {
       "iconKey": "ing_avocado",
       "labelTr": "Avokado",
       "labelEn": "Avocado",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_avocado.webp"
+    },
+    {
+      "iconKey": "ing_cabbage",
+      "labelTr": "Lahana",
+      "labelEn": "Cabbage",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_cabbage.webp"
+    },
+    {
+      "iconKey": "ing_red_cabbage",
+      "labelTr": "Mor Lahana",
+      "labelEn": "Red Cabbage",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_red_cabbage.webp"
+    },
+    {
+      "iconKey": "ing_radish",
+      "labelTr": "Turp / Pancar",
+      "labelEn": "Radish / Beetroot",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_radish.webp"
+    },
+    {
+      "iconKey": "ing_leek",
+      "labelTr": "Pırasa / Taze Soğan",
+      "labelEn": "Leek / Scallion",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_leek.webp"
+    },
+    {
+      "iconKey": "ing_artichoke",
+      "labelTr": "Enginar",
+      "labelEn": "Artichoke",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_artichoke.webp"
+    },
+    {
+      "iconKey": "ing_olive",
+      "labelTr": "Zeytin",
+      "labelEn": "Olives",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_olive.webp"
     },
     {
       "iconKey": "ing_lemon",
       "labelTr": "Limon",
       "labelEn": "Lemon",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_lemon.webp"
     },
     {
       "iconKey": "ing_banana",
       "labelTr": "Muz",
       "labelEn": "Banana",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_banana.webp"
     },
     {
       "iconKey": "ing_apple",
       "labelTr": "Elma",
       "labelEn": "Apple",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_apple.webp"
+    },
+    {
+      "iconKey": "ing_pear",
+      "labelTr": "Armut",
+      "labelEn": "Pear",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_pear.webp"
+    },
+    {
+      "iconKey": "ing_peach",
+      "labelTr": "Şeftali / Kayısı",
+      "labelEn": "Peach / Apricot",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_peach.webp"
     },
     {
       "iconKey": "ing_berry",
       "labelTr": "Orman Meyvesi",
       "labelEn": "Berries",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_berry.webp"
     },
     {
       "iconKey": "ing_strawberry",
       "labelTr": "Çilek",
       "labelEn": "Strawberry",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_strawberry.webp"
+    },
+    {
+      "iconKey": "ing_cherry",
+      "labelTr": "Kiraz / Vişne",
+      "labelEn": "Cherries",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_cherry.webp"
     },
     {
       "iconKey": "ing_orange",
       "labelTr": "Portakal",
       "labelEn": "Orange",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_orange.webp"
     },
     {
-      "iconKey": "ing_olive",
-      "labelTr": "Zeytin",
-      "labelEn": "Olives",
-      "imagePath": "ingredients/ing_olive.webp"
+      "iconKey": "ing_watermelon",
+      "labelTr": "Karpuz",
+      "labelEn": "Watermelon",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_watermelon.webp"
     },
     {
-      "iconKey": "ing_cabbage",
-      "labelTr": "Lahana",
-      "labelEn": "Cabbage",
-      "imagePath": "ingredients/ing_cabbage.webp"
+      "iconKey": "ing_melon",
+      "labelTr": "Kavun",
+      "labelEn": "Melon",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_melon.webp"
+    },
+    {
+      "iconKey": "ing_grape",
+      "labelTr": "Üzüm",
+      "labelEn": "Grapes",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_grape.webp"
+    },
+    {
+      "iconKey": "ing_pomegranate",
+      "labelTr": "Nar",
+      "labelEn": "Pomegranate",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_pomegranate.webp"
+    },
+    {
+      "iconKey": "ing_kiwi",
+      "labelTr": "Kivi",
+      "labelEn": "Kiwi",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_kiwi.webp"
+    },
+    {
+      "iconKey": "ing_pineapple",
+      "labelTr": "Ananas",
+      "labelEn": "Pineapple",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_pineapple.webp"
     },
     {
       "iconKey": "ing_chicken",
       "labelTr": "Tavuk Göğsü / But",
       "labelEn": "Chicken",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_chicken.webp"
+    },
+    {
+      "iconKey": "ing_grilled_chicken",
+      "labelTr": "Izgara Tavuk",
+      "labelEn": "Grilled Chicken",
+      "aisle": "PROTEIN",
+      "imagePath": "ingredients/ing_grilled_chicken.webp"
     },
     {
       "iconKey": "ing_turkey",
       "labelTr": "Hindi Eti",
       "labelEn": "Turkey",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_turkey.webp"
     },
     {
       "iconKey": "ing_beef",
       "labelTr": "Dana Kıyma / Et",
       "labelEn": "Beef",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_beef.webp"
+    },
+    {
+      "iconKey": "ing_steak",
+      "labelTr": "Izgara Et / Biftek",
+      "labelEn": "Grilled Steak",
+      "aisle": "PROTEIN",
+      "imagePath": "ingredients/ing_steak.webp"
+    },
+    {
+      "iconKey": "ing_kebab",
+      "labelTr": "Döner / Kebap",
+      "labelEn": "Doner Kebab",
+      "aisle": "PROTEIN",
+      "imagePath": "ingredients/ing_kebab.webp"
+    },
+    {
+      "iconKey": "ing_sausage",
+      "labelTr": "Sucuk / Sosis",
+      "labelEn": "Sucuk / Sausage",
+      "aisle": "PROTEIN",
+      "imagePath": "ingredients/ing_sausage.webp"
     },
     {
       "iconKey": "ing_salmon",
       "labelTr": "Somon",
       "labelEn": "Salmon",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_salmon.webp"
     },
     {
       "iconKey": "ing_tuna",
       "labelTr": "Ton Balığı",
       "labelEn": "Tuna",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_tuna.webp"
     },
     {
       "iconKey": "ing_white_fish",
       "labelTr": "Levrek / Çipura",
       "labelEn": "White Fish",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_white_fish.webp"
     },
     {
       "iconKey": "ing_shrimp",
       "labelTr": "Karides",
       "labelEn": "Shrimp",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_shrimp.webp"
+    },
+    {
+      "iconKey": "ing_sushi",
+      "labelTr": "Sushi",
+      "labelEn": "Sushi",
+      "aisle": "PROTEIN",
+      "imagePath": "ingredients/ing_sushi.webp"
     },
     {
       "iconKey": "ing_egg",
       "labelTr": "Yumurta",
       "labelEn": "Egg",
+      "aisle": "DAIRY_EGGS",
       "imagePath": "ingredients/ing_egg.webp"
+    },
+    {
+      "iconKey": "ing_omelet",
+      "labelTr": "Omlet / Menemen",
+      "labelEn": "Omelet",
+      "aisle": "DAIRY_EGGS",
+      "imagePath": "ingredients/ing_omelet.webp"
     },
     {
       "iconKey": "ing_yogurt",
       "labelTr": "Yoğurt / Süzme",
       "labelEn": "Yogurt",
+      "aisle": "DAIRY_EGGS",
       "imagePath": "ingredients/ing_yogurt.webp"
+    },
+    {
+      "iconKey": "ing_cacik",
+      "labelTr": "Cacık",
+      "labelEn": "Cacik / Tzatziki",
+      "aisle": "DAIRY_EGGS",
+      "imagePath": "ingredients/ing_cacik.webp"
+    },
+    {
+      "iconKey": "ing_tarator",
+      "labelTr": "Havuç Tarator / Meze",
+      "labelEn": "Carrot Yogurt Dip",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_tarator.webp"
+    },
+    {
+      "iconKey": "ing_ayran",
+      "labelTr": "Ayran",
+      "labelEn": "Ayran",
+      "aisle": "DAIRY_EGGS",
+      "imagePath": "ingredients/ing_ayran.webp"
     },
     {
       "iconKey": "ing_milk",
       "labelTr": "Süt / Badem Sütü",
       "labelEn": "Milk",
+      "aisle": "DAIRY_EGGS",
       "imagePath": "ingredients/ing_milk.webp"
     },
     {
       "iconKey": "ing_cheese",
-      "labelTr": "Peynir / Lor / Kaşar",
+      "labelTr": "Kaşar / Cheddar",
       "labelEn": "Cheese",
+      "aisle": "DAIRY_EGGS",
       "imagePath": "ingredients/ing_cheese.webp"
+    },
+    {
+      "iconKey": "ing_feta",
+      "labelTr": "Beyaz Peynir / Lor",
+      "labelEn": "Feta Cheese",
+      "aisle": "DAIRY_EGGS",
+      "imagePath": "ingredients/ing_feta.webp"
     },
     {
       "iconKey": "ing_butter",
       "labelTr": "Tereyağı",
       "labelEn": "Butter",
+      "aisle": "DAIRY_EGGS",
       "imagePath": "ingredients/ing_butter.webp"
     },
     {
       "iconKey": "ing_kefir",
       "labelTr": "Kefir",
       "labelEn": "Kefir",
+      "aisle": "DAIRY_EGGS",
       "imagePath": "ingredients/ing_kefir.webp"
     },
     {
       "iconKey": "ing_rice",
-      "labelTr": "Pirinç",
-      "labelEn": "Rice",
+      "labelTr": "Pirinç / Pilav",
+      "labelEn": "Rice Pilaf",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_rice.webp"
     },
     {
       "iconKey": "ing_bulgur",
       "labelTr": "Bulgur",
       "labelEn": "Bulgur",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_bulgur.webp"
+    },
+    {
+      "iconKey": "ing_couscous",
+      "labelTr": "Kuskus / Şehriye",
+      "labelEn": "Couscous / Orzo",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_couscous.webp"
     },
     {
       "iconKey": "ing_quinoa",
       "labelTr": "Kinoa",
       "labelEn": "Quinoa",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_quinoa.webp"
     },
     {
       "iconKey": "ing_oats",
       "labelTr": "Yulaf Ezmesi",
       "labelEn": "Rolled Oats",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_oats.webp"
+    },
+    {
+      "iconKey": "ing_granola",
+      "labelTr": "Granola / Müsli",
+      "labelEn": "Granola / Muesli",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_granola.webp"
     },
     {
       "iconKey": "ing_pasta",
       "labelTr": "Makarna",
       "labelEn": "Pasta",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_pasta.webp"
+    },
+    {
+      "iconKey": "ing_noodle",
+      "labelTr": "Noodle / Erişte",
+      "labelEn": "Noodles",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_noodle.webp"
+    },
+    {
+      "iconKey": "ing_manti",
+      "labelTr": "Mantı",
+      "labelEn": "Turkish Manti",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_manti.webp"
     },
     {
       "iconKey": "ing_bread",
       "labelTr": "Tam Buğday Ekmek",
       "labelEn": "Whole Wheat Bread",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_bread.webp"
+    },
+    {
+      "iconKey": "ing_simit",
+      "labelTr": "Simit",
+      "labelEn": "Turkish Simit",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_simit.webp"
+    },
+    {
+      "iconKey": "ing_borek",
+      "labelTr": "Börek / Poğaça",
+      "labelEn": "Borek Pastry",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_borek.webp"
+    },
+    {
+      "iconKey": "ing_pide",
+      "labelTr": "Pide / Lahmacun",
+      "labelEn": "Turkish Pide",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_pide.webp"
     },
     {
       "iconKey": "ing_wrap",
       "labelTr": "Tam Buğday Lavaş",
       "labelEn": "Whole Wheat Wrap",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_wrap.webp"
+    },
+    {
+      "iconKey": "ing_sandwich",
+      "labelTr": "Tost / Sandviç",
+      "labelEn": "Toast / Sandwich",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_sandwich.webp"
+    },
+    {
+      "iconKey": "ing_pizza",
+      "labelTr": "Pizza",
+      "labelEn": "Pizza",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_pizza.webp"
+    },
+    {
+      "iconKey": "ing_burger",
+      "labelTr": "Hamburger",
+      "labelEn": "Burger",
+      "aisle": "PROTEIN",
+      "imagePath": "ingredients/ing_burger.webp"
     },
     {
       "iconKey": "ing_flour",
       "labelTr": "Un / Yulaf Unu",
       "labelEn": "Flour",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_flour.webp"
     },
     {
       "iconKey": "ing_lentil",
       "labelTr": "Mercimek",
       "labelEn": "Lentils",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_lentil.webp"
     },
     {
       "iconKey": "ing_chickpea",
       "labelTr": "Nohut",
       "labelEn": "Chickpeas",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_chickpea.webp"
+    },
+    {
+      "iconKey": "ing_hummus",
+      "labelTr": "Humus",
+      "labelEn": "Hummus",
+      "aisle": "GRAINS_LEGUMES",
+      "imagePath": "ingredients/ing_hummus.webp"
     },
     {
       "iconKey": "ing_beans",
       "labelTr": "Fasulye / Barbunya",
       "labelEn": "Beans",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_beans.webp"
+    },
+    {
+      "iconKey": "ing_salad",
+      "labelTr": "Salata / Çoban Salata",
+      "labelEn": "Fresh Salad",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_salad.webp"
+    },
+    {
+      "iconKey": "ing_sarma",
+      "labelTr": "Yaprak Sarma / Dolma",
+      "labelEn": "Stuffed Grape Leaves",
+      "aisle": "PRODUCE",
+      "imagePath": "ingredients/ing_sarma.webp"
     },
     {
       "iconKey": "ing_olive_oil",
       "labelTr": "Zeytinyağı",
       "labelEn": "Olive Oil",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_olive_oil.webp"
     },
     {
       "iconKey": "ing_tomato_paste",
       "labelTr": "Domates Salçası",
       "labelEn": "Tomato Paste",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_tomato_paste.webp"
     },
     {
       "iconKey": "ing_spice",
       "labelTr": "Baharat",
       "labelEn": "Spices",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_spice.webp"
     },
     {
       "iconKey": "ing_sauce",
-      "labelTr": "Sos / Pesto / Soya",
-      "labelEn": "Sauce",
+      "labelTr": "Sos / Pesto",
+      "labelEn": "Pesto / Sauce",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_sauce.webp"
+    },
+    {
+      "iconKey": "ing_ketchup",
+      "labelTr": "Ketçap",
+      "labelEn": "Ketchup",
+      "aisle": "PANTRY_SPICES",
+      "imagePath": "ingredients/ing_ketchup.webp"
+    },
+    {
+      "iconKey": "ing_mayo",
+      "labelTr": "Mayonez / Ranch",
+      "labelEn": "Mayonnaise",
+      "aisle": "PANTRY_SPICES",
+      "imagePath": "ingredients/ing_mayo.webp"
+    },
+    {
+      "iconKey": "ing_mustard",
+      "labelTr": "Hardal",
+      "labelEn": "Mustard",
+      "aisle": "PANTRY_SPICES",
+      "imagePath": "ingredients/ing_mustard.webp"
+    },
+    {
+      "iconKey": "ing_soy_sauce",
+      "labelTr": "Soya Sosu / BBQ",
+      "labelEn": "Soy / BBQ Sauce",
+      "aisle": "PANTRY_SPICES",
+      "imagePath": "ingredients/ing_soy_sauce.webp"
     },
     {
       "iconKey": "ing_honey",
       "labelTr": "Bal / Pekmez",
       "labelEn": "Honey",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_honey.webp"
+    },
+    {
+      "iconKey": "ing_jam",
+      "labelTr": "Reçel / Marmelat",
+      "labelEn": "Jam",
+      "aisle": "PANTRY_SPICES",
+      "imagePath": "ingredients/ing_jam.webp"
     },
     {
       "iconKey": "ing_cocoa",
       "labelTr": "Kakao / Bitter",
-      "labelEn": "Cocoa",
+      "labelEn": "Cocoa / Chocolate",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_cocoa.webp"
     },
     {
       "iconKey": "ing_tahini",
       "labelTr": "Tahin",
       "labelEn": "Tahini",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_tahini.webp"
     },
     {
       "iconKey": "ing_vinegar",
       "labelTr": "Sirke / Nar Ekşisi",
       "labelEn": "Vinegar",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_vinegar.webp"
     },
     {
       "iconKey": "ing_walnut",
       "labelTr": "Ceviz",
       "labelEn": "Walnuts",
+      "aisle": "NUTS_SNACKS",
       "imagePath": "ingredients/ing_walnut.webp"
     },
     {
       "iconKey": "ing_almond",
       "labelTr": "Badem",
       "labelEn": "Almonds",
+      "aisle": "NUTS_SNACKS",
       "imagePath": "ingredients/ing_almond.webp"
+    },
+    {
+      "iconKey": "ing_hazelnut",
+      "labelTr": "Fındık",
+      "labelEn": "Hazelnuts",
+      "aisle": "NUTS_SNACKS",
+      "imagePath": "ingredients/ing_hazelnut.webp"
+    },
+    {
+      "iconKey": "ing_pistachio",
+      "labelTr": "Antep Fıstığı",
+      "labelEn": "Pistachios",
+      "aisle": "NUTS_SNACKS",
+      "imagePath": "ingredients/ing_pistachio.webp"
+    },
+    {
+      "iconKey": "ing_peanut",
+      "labelTr": "Yer Fıstığı / Kaju",
+      "labelEn": "Peanuts / Cashews",
+      "aisle": "NUTS_SNACKS",
+      "imagePath": "ingredients/ing_peanut.webp"
     },
     {
       "iconKey": "ing_peanut_butter",
       "labelTr": "Fıstık Ezmesi",
       "labelEn": "Peanut Butter",
+      "aisle": "NUTS_SNACKS",
       "imagePath": "ingredients/ing_peanut_butter.webp"
+    },
+    {
+      "iconKey": "ing_dates",
+      "labelTr": "Hurma / İncir",
+      "labelEn": "Dates / Figs",
+      "aisle": "NUTS_SNACKS",
+      "imagePath": "ingredients/ing_dates.webp"
     },
     {
       "iconKey": "ing_chia",
       "labelTr": "Chia / Keten Tohumu",
       "labelEn": "Chia / Flax Seeds",
+      "aisle": "NUTS_SNACKS",
       "imagePath": "ingredients/ing_chia.webp"
     },
     {
       "iconKey": "ing_tofu",
       "labelTr": "Tofu",
       "labelEn": "Tofu",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_tofu.webp"
     },
     {
       "iconKey": "ing_protein_powder",
       "labelTr": "Protein Tozu",
       "labelEn": "Protein Powder",
+      "aisle": "NUTS_SNACKS",
       "imagePath": "ingredients/ing_protein_powder.webp"
     },
     {
       "iconKey": "ing_burger_bun",
       "labelTr": "Hamburger Ekmeği",
       "labelEn": "Burger Bun",
+      "aisle": "GRAINS_LEGUMES",
       "imagePath": "ingredients/ing_burger_bun.webp"
     },
     {
       "iconKey": "ing_patty",
       "labelTr": "Köfte / Burger Köftesi",
       "labelEn": "Beef Patty",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_patty.webp"
     },
     {
       "iconKey": "ing_bacon",
       "labelTr": "Bacon / Pastırma",
       "labelEn": "Bacon",
+      "aisle": "PROTEIN",
       "imagePath": "ingredients/ing_bacon.webp"
     },
     {
       "iconKey": "ing_fries",
       "labelTr": "Patates Kızartması",
       "labelEn": "French Fries",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_fries.webp"
     },
     {
       "iconKey": "ing_pickle",
       "labelTr": "Turşu",
       "labelEn": "Pickles",
+      "aisle": "PRODUCE",
       "imagePath": "ingredients/ing_pickle.webp"
     },
     {
       "iconKey": "ing_cream",
       "labelTr": "Krema",
       "labelEn": "Heavy Cream",
+      "aisle": "DAIRY_EGGS",
       "imagePath": "ingredients/ing_cream.webp"
     },
     {
       "iconKey": "ing_coffee",
       "labelTr": "Kahve",
       "labelEn": "Coffee",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_coffee.webp"
     },
     {
       "iconKey": "ing_tea",
       "labelTr": "Çay",
       "labelEn": "Tea",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_tea.webp"
     },
     {
       "iconKey": "ing_soup",
       "labelTr": "Çorba",
       "labelEn": "Soup",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_soup.webp"
     },
     {
       "iconKey": "ing_dessert",
       "labelTr": "Tatlı / Pasta",
       "labelEn": "Dessert / Cake",
+      "aisle": "NUTS_SNACKS",
       "imagePath": "ingredients/ing_dessert.webp"
+    },
+    {
+      "iconKey": "ing_ice_cream",
+      "labelTr": "Dondurma",
+      "labelEn": "Ice Cream",
+      "aisle": "NUTS_SNACKS",
+      "imagePath": "ingredients/ing_ice_cream.webp"
     },
     {
       "iconKey": "ing_drink",
       "labelTr": "İçecek",
       "labelEn": "Drink",
+      "aisle": "PANTRY_SPICES",
       "imagePath": "ingredients/ing_drink.webp"
     }
   ],

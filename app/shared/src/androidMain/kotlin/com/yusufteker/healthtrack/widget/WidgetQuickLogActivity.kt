@@ -70,6 +70,7 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WeightEntry
+import com.yusufteker.healthtrack.core.model.WorkoutDurationEstimator
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.network.AiQuotaExceededException
 import com.yusufteker.healthtrack.core.network.HealthApiClient
@@ -273,13 +274,19 @@ class WidgetQuickLogActivity : ComponentActivity() {
         result.fold(
             onSuccess = { aiResult ->
                 val now = currentTimeMillis()
+                val reconciled = WorkoutDurationEstimator.reconcileAiEstimate(
+                    rawText = rawText,
+                    aiDurationMinutes = aiResult.durationMinutes,
+                    aiCaloriesBurned = aiResult.caloriesBurned,
+                    userWeightKg = currentSnap.latestWeightKg
+                )
                 val log = WorkoutLog(
                     id = "widget_workout_${userId}_${now}",
                     userId = userId,
                     date = today,
                     rawText = rawText,
-                    caloriesBurned = aiResult.caloriesBurned.coerceAtLeast(0),
-                    durationMinutes = aiResult.durationMinutes.coerceAtLeast(0),
+                    caloriesBurned = reconciled.caloriesBurned,
+                    durationMinutes = reconciled.durationMinutes,
                     aiAnalysis = aiResult.summary,
                     createdAt = now,
                     updatedAt = now,
@@ -294,8 +301,8 @@ class WidgetQuickLogActivity : ComponentActivity() {
 
                 val isTr = updatedSnapshot.languageCode.lowercase().startsWith("tr")
                 Result.success(
-                    if (isTr) "✓ -${aiResult.caloriesBurned} kcal (${aiResult.durationMinutes} dk) eklendi!"
-                    else "✓ Logged -${aiResult.caloriesBurned} kcal (${aiResult.durationMinutes} min)!"
+                    if (isTr) "✓ -${reconciled.caloriesBurned} kcal (${reconciled.durationMinutes} dk) eklendi!"
+                    else "✓ Logged -${reconciled.caloriesBurned} kcal (${reconciled.durationMinutes} min)!"
                 )
             },
             onFailure = { err ->

@@ -15,6 +15,8 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.yusufteker.healthtrack.app.shared.R
+import com.yusufteker.healthtrack.core.model.QuickFoodShortcut
+import com.yusufteker.healthtrack.core.model.QuickWorkoutShortcut
 import com.yusufteker.healthtrack.core.model.WidgetTelemetrySnapshot
 import kotlin.math.roundToInt
 
@@ -24,6 +26,9 @@ internal object HealthTrackWidgetRenderer {
     const val ACTION_CYCLE_PAGE = "com.yusufteker.healthtrack.widget.ACTION_CYCLE_PAGE"
     const val ACTION_SET_PAGE = "com.yusufteker.healthtrack.widget.ACTION_SET_PAGE"
     const val ACTION_QUICK_WORKOUT = "com.yusufteker.healthtrack.widget.ACTION_QUICK_WORKOUT"
+    const val ACTION_QUICK_FOOD = "com.yusufteker.healthtrack.widget.ACTION_QUICK_FOOD"
+    const val ACTION_CYCLE_WORKOUT_SHORTCUT_PAGE = "com.yusufteker.healthtrack.widget.ACTION_CYCLE_WORKOUT_SHORTCUT_PAGE"
+    const val ACTION_CYCLE_FOOD_SHORTCUT_PAGE = "com.yusufteker.healthtrack.widget.ACTION_CYCLE_FOOD_SHORTCUT_PAGE"
     const val ACTION_ADJUST_WEIGHT = "com.yusufteker.healthtrack.widget.ACTION_ADJUST_WEIGHT"
     const val ACTION_SAVE_WEIGHT = "com.yusufteker.healthtrack.widget.ACTION_SAVE_WEIGHT"
 
@@ -35,6 +40,13 @@ internal object HealthTrackWidgetRenderer {
     const val EXTRA_WORKOUT_TITLE_EN = "extra_workout_title_en"
     const val EXTRA_WORKOUT_DURATION_MIN = "extra_workout_duration_min"
     const val EXTRA_WORKOUT_CALORIES = "extra_workout_calories"
+    const val EXTRA_FOOD_NAME = "extra_food_name"
+    const val EXTRA_FOOD_PORTION = "extra_food_portion"
+    const val EXTRA_FOOD_CALORIES = "extra_food_calories"
+    const val EXTRA_FOOD_PROTEIN = "extra_food_protein"
+    const val EXTRA_FOOD_CARBS = "extra_food_carbs"
+    const val EXTRA_FOOD_FAT = "extra_food_fat"
+    const val EXTRA_FOOD_FIBER = "extra_food_fiber"
     const val EXTRA_WEIGHT_DELTA_TENTHS = "extra_weight_delta_tenths"
 
     const val PAGE_SUMMARY = 0
@@ -136,38 +148,34 @@ internal object HealthTrackWidgetRenderer {
             createAddWaterPendingIntent(context, 250, 2001)
         )
 
-        // ==================== PAGE 1: AI FOOD ====================
+        // ==================== PAGE 1: AI FOOD & QUICK FAVORITE FOODS ====================
         views.setInt(R.id.widget_ai_food_input_box, "setBackgroundResource", inputBg)
-        views.setTextColor(R.id.widget_ai_food_input_box, secondaryTextColor)
-        views.setTextViewText(
+        val foodPromptText = if (!feedback.isNullOrBlank() && activePage == PAGE_AI_FOOD) {
+            feedback
+        } else if (isTr) {
+            "✨ Ne yedin? Yaz (AI) • ${snapshot.consumedCalories}/${snapshot.targetCalories} kcal"
+        } else {
+            "✨ What did you eat? (AI) • ${snapshot.consumedCalories}/${snapshot.targetCalories} kcal"
+        }
+        views.setTextViewText(R.id.widget_ai_food_input_box, foodPromptText)
+        views.setTextColor(
             R.id.widget_ai_food_input_box,
-            if (isTr) "✨ Ne yedin? Örn: 2 yumurta, 1 dilim ekmek..."
-            else "✨ What did you eat? e.g. 2 eggs, toast..."
-        )
-        views.setTextViewText(
-            R.id.widget_ai_food_cta_btn,
-            if (isTr) "✨ AI ile Hesapla & Öğüne Ekle" else "✨ AI Calculate & Add Meal"
-        )
-        views.setTextViewText(
-            R.id.widget_ai_food_kcal_summary,
-            if (isTr) "Bugün: ${snapshot.consumedCalories} / ${snapshot.targetCalories} kcal"
-            else "Today: ${snapshot.consumedCalories} / ${snapshot.targetCalories} kcal"
-        )
-        views.setTextViewText(
-            R.id.widget_ai_food_manual_link,
-            if (isTr) "+ Manuel Ekle" else "+ Manual"
+            if (!feedback.isNullOrBlank() && activePage == PAGE_AI_FOOD) Color.parseColor("#06D6A0") else secondaryTextColor
         )
         views.setOnClickPendingIntent(
             R.id.widget_ai_food_input_box,
             createQuickLogPendingIntent(context, WidgetQuickLogActivity.MODE_AI_FOOD, 6010)
         )
-        views.setOnClickPendingIntent(
-            R.id.widget_ai_food_cta_btn,
-            createQuickLogPendingIntent(context, WidgetQuickLogActivity.MODE_AI_FOOD, 6011)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_ai_food_manual_link,
-            createDeepLinkPendingIntent(context, "healthtrack://open?tab=food&action=add_food", 1005)
+        bindQuickFoodRow(
+            context = context,
+            views = views,
+            snapshot = snapshot,
+            isTr = isTr,
+            actionBg = actionBg,
+            slotIds = listOf(R.id.widget_food_slot_0, R.id.widget_food_slot_1, R.id.widget_food_slot_2),
+            prevBtnId = R.id.widget_food_prev_btn,
+            nextBtnId = R.id.widget_food_next_btn,
+            requestCodeBase = 6300
         )
 
         // ==================== PAGE 2: WORKOUT ====================
@@ -184,33 +192,24 @@ internal object HealthTrackWidgetRenderer {
             R.id.widget_workout_ai_input_box,
             if (!feedback.isNullOrBlank() && activePage == PAGE_WORKOUT) Color.parseColor("#06D6A0") else secondaryTextColor
         )
-        views.setTextViewText(
-            R.id.widget_workout_preset_run,
-            if (isTr) "🏃 30dk Koşu\n-310 kcal" else "🏃 30m Run\n-310 kcal"
-        )
-        views.setTextViewText(
-            R.id.widget_workout_preset_gym,
-            if (isTr) "🏋️ 45dk Fitness\n-260 kcal" else "🏋️ 45m Gym\n-260 kcal"
-        )
-        views.setTextViewText(
-            R.id.widget_workout_preset_walk,
-            if (isTr) "🚶 30dk Yürüyüş\n-150 kcal" else "🚶 30m Walk\n-150 kcal"
-        )
         views.setOnClickPendingIntent(
             R.id.widget_workout_ai_input_box,
             createQuickLogPendingIntent(context, WidgetQuickLogActivity.MODE_AI_WORKOUT, 6020)
         )
-        views.setOnClickPendingIntent(
-            R.id.widget_workout_preset_run,
-            createQuickWorkoutPendingIntent(context, "30 dk Koşu", "30 min Run", 30, 310, 6101)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_workout_preset_gym,
-            createQuickWorkoutPendingIntent(context, "45 dk Fitness", "45 min Fitness", 45, 260, 6102)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_workout_preset_walk,
-            createQuickWorkoutPendingIntent(context, "30 dk Yürüyüş", "30 min Walk", 30, 150, 6103)
+        bindQuickWorkoutRow(
+            context = context,
+            views = views,
+            snapshot = snapshot,
+            isTr = isTr,
+            actionBg = actionBg,
+            slotIds = listOf(
+                R.id.widget_workout_preset_run,
+                R.id.widget_workout_preset_gym,
+                R.id.widget_workout_preset_walk
+            ),
+            prevBtnId = R.id.widget_workout_prev_btn,
+            nextBtnId = R.id.widget_workout_next_btn,
+            requestCodeBase = 6100
         )
 
         // ==================== PAGE 3: WEIGHT ====================
@@ -280,6 +279,8 @@ internal object HealthTrackWidgetRenderer {
         val isTr = snapshot.languageCode.lowercase().startsWith("tr")
         val primaryText = if (isDark) Color.parseColor("#F8FAFC") else Color.parseColor("#0F172A")
         val secondaryText = if (isDark) Color.parseColor("#CBD5E1") else Color.parseColor("#475569")
+        val actionBg = if (isDark) R.drawable.bg_widget_pill_action else R.drawable.bg_widget_pill_action_light
+        val feedback = HealthTrackWidgetStore.getRecentFeedback(context)
 
         views.setInt(
             R.id.widget_ai_food_root,
@@ -292,24 +293,33 @@ internal object HealthTrackWidgetRenderer {
             if (isDark) R.drawable.bg_widget_input_dark else R.drawable.bg_widget_input_light
         )
         views.setTextColor(R.id.widget_standalone_ai_title, primaryText)
-        views.setTextColor(R.id.widget_standalone_ai_input, secondaryText)
+        views.setTextColor(
+            R.id.widget_standalone_ai_input,
+            if (!feedback.isNullOrBlank()) Color.parseColor("#06D6A0") else secondaryText
+        )
 
         views.setTextViewText(R.id.widget_standalone_ai_title, if (isTr) "AI Öğün Ekle" else "AI Meal Log")
         views.setTextViewText(R.id.widget_standalone_ai_kcal, "${snapshot.consumedCalories} / ${snapshot.targetCalories} kcal")
         views.setTextViewText(
             R.id.widget_standalone_ai_input,
-            if (isTr) "✨ Ne yedin? Örn: 2 yumurta, 1 dilim ekmek..."
-            else "✨ What did you eat? e.g. 2 eggs, toast..."
-        )
-        views.setTextViewText(
-            R.id.widget_standalone_ai_btn,
-            if (isTr) "✨ AI ile Hesapla & Öğüne Ekle" else "✨ AI Calculate & Add Meal"
+            if (!feedback.isNullOrBlank()) feedback
+            else if (isTr) "✨ Ne yedin? Yaz (AI hesaplar)..."
+            else "✨ What did you eat? (AI)..."
         )
 
         val quickIntent = createQuickLogPendingIntent(context, WidgetQuickLogActivity.MODE_AI_FOOD, 7001)
-        views.setOnClickPendingIntent(R.id.widget_ai_food_root, quickIntent)
         views.setOnClickPendingIntent(R.id.widget_standalone_ai_input, quickIntent)
-        views.setOnClickPendingIntent(R.id.widget_standalone_ai_btn, quickIntent)
+        bindQuickFoodRow(
+            context = context,
+            views = views,
+            snapshot = snapshot,
+            isTr = isTr,
+            actionBg = actionBg,
+            slotIds = listOf(R.id.widget_standalone_food_0, R.id.widget_standalone_food_1, R.id.widget_standalone_food_2),
+            prevBtnId = R.id.widget_standalone_food_prev,
+            nextBtnId = R.id.widget_standalone_food_next,
+            requestCodeBase = 7300
+        )
         return views
     }
 
@@ -322,6 +332,7 @@ internal object HealthTrackWidgetRenderer {
         val isTr = snapshot.languageCode.lowercase().startsWith("tr")
         val primaryText = if (isDark) Color.parseColor("#F8FAFC") else Color.parseColor("#0F172A")
         val secondaryText = if (isDark) Color.parseColor("#CBD5E1") else Color.parseColor("#475569")
+        val actionBg = if (isDark) R.drawable.bg_widget_pill_action else R.drawable.bg_widget_pill_action_light
         val feedback = HealthTrackWidgetStore.getRecentFeedback(context)
 
         views.setInt(
@@ -348,34 +359,24 @@ internal object HealthTrackWidgetRenderer {
             if (!feedback.isNullOrBlank()) Color.parseColor("#06D6A0") else secondaryText
         )
 
-        views.setTextViewText(
-            R.id.widget_standalone_workout_run,
-            if (isTr) "🏃 30dk Koşu\n-310 kcal" else "🏃 30m Run\n-310 kcal"
-        )
-        views.setTextViewText(
-            R.id.widget_standalone_workout_gym,
-            if (isTr) "🏋️ 45dk Fitness\n-260 kcal" else "🏋️ 45m Gym\n-260 kcal"
-        )
-        views.setTextViewText(
-            R.id.widget_standalone_workout_walk,
-            if (isTr) "🚶 30dk Yürüyüş\n-150 kcal" else "🚶 30m Walk\n-150 kcal"
-        )
-
         views.setOnClickPendingIntent(
             R.id.widget_standalone_workout_input,
             createQuickLogPendingIntent(context, WidgetQuickLogActivity.MODE_AI_WORKOUT, 7010)
         )
-        views.setOnClickPendingIntent(
-            R.id.widget_standalone_workout_run,
-            createQuickWorkoutPendingIntent(context, "30 dk Koşu", "30 min Run", 30, 310, 7101)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_standalone_workout_gym,
-            createQuickWorkoutPendingIntent(context, "45 dk Fitness", "45 min Fitness", 45, 260, 7102)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_standalone_workout_walk,
-            createQuickWorkoutPendingIntent(context, "30 dk Yürüyüş", "30 min Walk", 30, 150, 7103)
+        bindQuickWorkoutRow(
+            context = context,
+            views = views,
+            snapshot = snapshot,
+            isTr = isTr,
+            actionBg = actionBg,
+            slotIds = listOf(
+                R.id.widget_standalone_workout_run,
+                R.id.widget_standalone_workout_gym,
+                R.id.widget_standalone_workout_walk
+            ),
+            prevBtnId = R.id.widget_standalone_workout_prev,
+            nextBtnId = R.id.widget_standalone_workout_next,
+            requestCodeBase = 7100
         )
         return views
     }
@@ -741,6 +742,175 @@ internal object HealthTrackWidgetRenderer {
         val intent = Intent(context, HealthTrackTelemetryWidgetProvider::class.java).apply {
             action = ACTION_ADJUST_WEIGHT
             putExtra(EXTRA_WEIGHT_DELTA_TENTHS, deltaTenths)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun resolveWidgetWorkouts(snapshot: WidgetTelemetrySnapshot, isTr: Boolean): List<QuickWorkoutShortcut> {
+        if (snapshot.quickWorkouts.isNotEmpty()) return snapshot.quickWorkouts.take(6)
+        return listOf(
+            QuickWorkoutShortcut("def_run", if (isTr) "30 dk Koşu" else "30 min Run", 30, 310, "🏃"),
+            QuickWorkoutShortcut("def_gym", if (isTr) "45 dk Fitness" else "45 min Fitness", 45, 260, "🏋️"),
+            QuickWorkoutShortcut("def_walk", if (isTr) "30 dk Yürüyüş" else "30 min Walk", 30, 150, "🚶")
+        )
+    }
+
+    private fun resolveWidgetFoods(snapshot: WidgetTelemetrySnapshot, isTr: Boolean): List<QuickFoodShortcut> {
+        if (snapshot.quickFoods.isNotEmpty()) return snapshot.quickFoods.take(6)
+        return listOf(
+            QuickFoodShortcut("def_egg", if (isTr) "Yumurta" else "Boiled Eggs", if (isTr) "2 Adet" else "2 pcs", 144, 12.6, 0.8, 9.6, 0.0, "🥚"),
+            QuickFoodShortcut("def_chicken", if (isTr) "Tavuk Göğsü" else "Chicken Breast", "150g", 248, 46.5, 0.0, 5.4, 0.0, "🍗"),
+            QuickFoodShortcut("def_oats", if (isTr) "Yulaf Ezmesi" else "Rolled Oats", "50g", 190, 6.6, 33.8, 3.3, 5.0, "🥣")
+        )
+    }
+
+    private fun abbreviateWidgetLabel(text: String, maxLen: Int = 13): String {
+        val clean = text.trim()
+        return if (clean.length <= maxLen) clean else clean.take(maxLen - 1).trimEnd() + "…"
+    }
+
+    private fun bindQuickWorkoutRow(
+        context: Context,
+        views: RemoteViews,
+        snapshot: WidgetTelemetrySnapshot,
+        isTr: Boolean,
+        actionBg: Int,
+        slotIds: List<Int>,
+        prevBtnId: Int,
+        nextBtnId: Int,
+        requestCodeBase: Int
+    ) {
+        val items = resolveWidgetWorkouts(snapshot, isTr)
+        val hasTwoPages = items.size > 3
+        val page = if (hasTwoPages) HealthTrackWidgetStore.getWorkoutShortcutPage(context) % 2 else 0
+        val slice = items.drop(page * 3).take(3)
+
+        views.setViewVisibility(prevBtnId, if (hasTwoPages) View.VISIBLE else View.GONE)
+        views.setViewVisibility(nextBtnId, if (hasTwoPages) View.VISIBLE else View.GONE)
+        if (hasTwoPages) {
+            views.setInt(prevBtnId, "setBackgroundResource", actionBg)
+            views.setInt(nextBtnId, "setBackgroundResource", actionBg)
+            views.setOnClickPendingIntent(
+                prevBtnId,
+                createCycleShortcutPagePendingIntent(context, ACTION_CYCLE_WORKOUT_SHORTCUT_PAGE, -1, requestCodeBase + 20)
+            )
+            views.setOnClickPendingIntent(
+                nextBtnId,
+                createCycleShortcutPagePendingIntent(context, ACTION_CYCLE_WORKOUT_SHORTCUT_PAGE, 1, requestCodeBase + 21)
+            )
+        }
+
+        slotIds.forEachIndexed { idx, viewId ->
+            val item = slice.getOrNull(idx)
+            if (item == null) {
+                views.setViewVisibility(viewId, View.GONE)
+            } else {
+                views.setViewVisibility(viewId, View.VISIBLE)
+                val shortTitle = abbreviateWidgetLabel(item.title, maxLen = if (hasTwoPages) 11 else 13)
+                views.setTextViewText(viewId, "${item.emoji} $shortTitle\n-${item.caloriesBurned} kcal")
+                views.setOnClickPendingIntent(
+                    viewId,
+                    createQuickWorkoutPendingIntent(
+                        context = context,
+                        titleTr = item.title,
+                        titleEn = item.title,
+                        durationMin = item.durationMinutes,
+                        caloriesBurned = item.caloriesBurned,
+                        requestCode = requestCodeBase + 1 + page * 3 + idx
+                    )
+                )
+            }
+        }
+    }
+
+    private fun bindQuickFoodRow(
+        context: Context,
+        views: RemoteViews,
+        snapshot: WidgetTelemetrySnapshot,
+        isTr: Boolean,
+        actionBg: Int,
+        slotIds: List<Int>,
+        prevBtnId: Int,
+        nextBtnId: Int,
+        requestCodeBase: Int
+    ) {
+        val items = resolveWidgetFoods(snapshot, isTr)
+        val hasTwoPages = items.size > 3
+        val page = if (hasTwoPages) HealthTrackWidgetStore.getFoodShortcutPage(context) % 2 else 0
+        val slice = items.drop(page * 3).take(3)
+
+        views.setViewVisibility(prevBtnId, if (hasTwoPages) View.VISIBLE else View.GONE)
+        views.setViewVisibility(nextBtnId, if (hasTwoPages) View.VISIBLE else View.GONE)
+        if (hasTwoPages) {
+            views.setInt(prevBtnId, "setBackgroundResource", actionBg)
+            views.setInt(nextBtnId, "setBackgroundResource", actionBg)
+            views.setOnClickPendingIntent(
+                prevBtnId,
+                createCycleShortcutPagePendingIntent(context, ACTION_CYCLE_FOOD_SHORTCUT_PAGE, -1, requestCodeBase + 20)
+            )
+            views.setOnClickPendingIntent(
+                nextBtnId,
+                createCycleShortcutPagePendingIntent(context, ACTION_CYCLE_FOOD_SHORTCUT_PAGE, 1, requestCodeBase + 21)
+            )
+        }
+
+        slotIds.forEachIndexed { idx, viewId ->
+            val item = slice.getOrNull(idx)
+            if (item == null) {
+                views.setViewVisibility(viewId, View.GONE)
+            } else {
+                views.setViewVisibility(viewId, View.VISIBLE)
+                val shortName = abbreviateWidgetLabel(item.name, maxLen = if (hasTwoPages) 11 else 13)
+                views.setTextViewText(viewId, "${item.emoji} $shortName\n+${item.calories} kcal")
+                views.setOnClickPendingIntent(
+                    viewId,
+                    createQuickFoodPendingIntent(
+                        context = context,
+                        item = item,
+                        requestCode = requestCodeBase + 1 + page * 3 + idx
+                    )
+                )
+            }
+        }
+    }
+
+    private fun createQuickFoodPendingIntent(
+        context: Context,
+        item: QuickFoodShortcut,
+        requestCode: Int
+    ): PendingIntent {
+        val intent = Intent(context, HealthTrackTelemetryWidgetProvider::class.java).apply {
+            action = ACTION_QUICK_FOOD
+            putExtra(EXTRA_FOOD_NAME, item.name)
+            putExtra(EXTRA_FOOD_PORTION, item.portion)
+            putExtra(EXTRA_FOOD_CALORIES, item.calories)
+            putExtra(EXTRA_FOOD_PROTEIN, item.proteinG)
+            putExtra(EXTRA_FOOD_CARBS, item.carbsG)
+            putExtra(EXTRA_FOOD_FAT, item.fatG)
+            putExtra(EXTRA_FOOD_FIBER, item.fiberG)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun createCycleShortcutPagePendingIntent(
+        context: Context,
+        actionName: String,
+        delta: Int,
+        requestCode: Int
+    ): PendingIntent {
+        val intent = Intent(context, HealthTrackTelemetryWidgetProvider::class.java).apply {
+            action = actionName
+            putExtra(EXTRA_PAGE_DELTA, delta)
         }
         return PendingIntent.getBroadcast(
             context,

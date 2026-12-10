@@ -9,10 +9,12 @@ import com.yusufteker.healthtrack.core.model.MealSlotSuggestion
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.FoodItem
 import com.yusufteker.healthtrack.core.model.FoodLog
+import com.yusufteker.healthtrack.core.model.FoodQuickShortcutsConfig
 import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.model.NutrientProgress
 import com.yusufteker.healthtrack.core.model.NutrientSynergyTip
 import com.yusufteker.healthtrack.core.model.NutritionGoal
+import com.yusufteker.healthtrack.core.model.QuickFoodShortcut
 import com.yusufteker.healthtrack.core.model.RestModeConfig
 import com.yusufteker.healthtrack.core.model.RestModeReason
 import com.yusufteker.healthtrack.core.model.SmartMealSuggestion
@@ -146,7 +148,12 @@ data class FoodState(
 
     // ── Dinlenme Modu (yalnızca aktifken ince kapsül gösterilir) ──
     val restModeConfig: RestModeConfig = RestModeConfig(),
-    val isRestModeSheetOpen: Boolean = false
+    val isRestModeSheetOpen: Boolean = false,
+
+    // ── Hızlı Favori / En Çok Tüketilen Yemek Kısayolları (Uygulama + Widget) ──
+    val quickFoodShortcuts: List<QuickFoodShortcut> = emptyList(),
+    val quickFoodCandidates: List<QuickFoodShortcut> = emptyList(),
+    val foodShortcutsConfig: FoodQuickShortcutsConfig = FoodQuickShortcutsConfig()
 )
 
 enum class FoodScanTarget {
@@ -299,6 +306,10 @@ sealed interface FoodIntent {
         val muteReminders: Boolean
     ) : FoodIntent
     data object OnDisableRestMode : FoodIntent
+
+    // ── Hızlı Favori Yemek Kısayolları ──
+    data class OnQuickAddFoodShortcut(val shortcut: QuickFoodShortcut) : FoodIntent
+    data class OnSaveFoodShortcutsConfig(val config: FoodQuickShortcutsConfig) : FoodIntent
 }
 
 sealed interface FoodEffect {

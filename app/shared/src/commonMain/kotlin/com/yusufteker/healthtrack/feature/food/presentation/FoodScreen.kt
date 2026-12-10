@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.RestaurantMenu
@@ -95,13 +96,17 @@ import com.yusufteker.healthtrack.core.model.CustomFoodItem
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.utils.WidgetDeepLinkBus
+import com.yusufteker.healthtrack.core.utils.VoiceListeningBanner
 import com.yusufteker.healthtrack.core.utils.rememberSpeechToTextLauncher
 import com.yusufteker.healthtrack.core.utils.rememberExternalAppLauncher
+import com.yusufteker.healthtrack.feature.food.presentation.components.AiPhotoAnalysisLoadingDialog
+import com.yusufteker.healthtrack.feature.food.presentation.components.CustomizeQuickFoodsBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.DailyMealPlanBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.DailyMealSuggestionBanner
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodAutocompleteDropdown
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodHydrationAndSmartMealRow
 import com.yusufteker.healthtrack.feature.food.presentation.components.FoodPhotoScanBottomSheet
+import com.yusufteker.healthtrack.feature.food.presentation.components.FoodQuickShortcutsStrip
 import com.yusufteker.healthtrack.feature.food.presentation.components.GroceryListBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.SmartMealMatcherBottomSheet
 import com.yusufteker.healthtrack.feature.food.presentation.components.buildFoodAutocompleteSuggestions
@@ -159,6 +164,7 @@ fun FoodScreen(
     val speechLauncher = rememberSpeechToTextLauncher()
     val appLauncher = rememberExternalAppLauncher()
     var showManualAddSheet by remember { mutableStateOf(false) }
+    var showCustomizeQuickFoods by remember { mutableStateOf(false) }
     var showGeneralMicrosSheet by remember { mutableStateOf(false) }
     var showInventoryStudio by remember { mutableStateOf(false) }
     var initialStudioItem by remember { mutableStateOf<CustomFoodItem?>(null) }
@@ -208,6 +214,7 @@ fun FoodScreen(
         state.isDailyMealPlanSheetOpen ||
         state.isRestModeSheetOpen ||
         showManualAddSheet ||
+        showCustomizeQuickFoods ||
         showGeneralMicrosSheet ||
         isEditingFoodItemSheetOpen ||
         activeBioSheet != null
@@ -333,7 +340,7 @@ fun FoodScreen(
                     val hasText = rawTextInput.isNotBlank()
                     val showCamera = !hasText
                     val showClear = hasText
-                    val showMic = speechLauncher.isAvailable && (!hasText || lastInputFromVoice)
+                    val showMic = speechLauncher.isAvailable && (!hasText || lastInputFromVoice || speechLauncher.isListening)
                     val autocompleteSuggestions = remember(rawTextInput, state.customFoods, state.frequentFoods, lang) {
                         buildFoodAutocompleteSuggestions(
                             query = rawTextInput,
@@ -450,8 +457,10 @@ fun FoodScreen(
                                 }
                                 if (showMic) {
                                     val voicePrompt = str("Ne yediniz? Sesinizle söyleyin...", "What did you eat? Speak now...")
+                                    val isVoiceListening = speechLauncher.isListening
                                     IconButton(
                                         onClick = {
+                                            dismissKeyboard()
                                             speechLauncher.launch(voicePrompt) { spokenText ->
                                                 val current = rawTextInput.trim()
                                                 val updated =
@@ -464,13 +473,20 @@ fun FoodScreen(
                                         modifier = Modifier
                                             .size(34.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                            .background(
+                                                if (isVoiceListening) Color(0xFFEF4444)
+                                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                            )
                                             .bounceClick()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Mic,
-                                            contentDescription = str("Sesle Söyle", "Voice Input"),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            imageVector = if (isVoiceListening) Icons.Default.Stop else Icons.Default.Mic,
+                                            contentDescription = if (isVoiceListening) {
+                                                str("Dinlemeyi Durdur", "Stop Listening")
+                                            } else {
+                                                str("Sesle Söyle", "Voice Input")
+                                            },
+                                            tint = if (isVoiceListening) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -501,6 +517,8 @@ fun FoodScreen(
                         minLines = 1,
                         maxLines = 3
                     )
+
+                    VoiceListeningBanner(speechLauncher = speechLauncher)
 
                     // Instant Zero-Quota Autocomplete Suggestions
                     AnimatedVisibility(
@@ -642,6 +660,20 @@ fun FoodScreen(
                     }
 
                     // Learned Routine / Yesterday Slot Suggestion Pill temporarily disabled per user preference
+
+                    // Customizable Favorite / Most Consumed Quick-Add Foods Strip (synced 1:1 with Home Screen Widget)
+                    FoodQuickShortcutsStrip(
+                        shortcuts = state.quickFoodShortcuts,
+                        mode = state.foodShortcutsConfig.mode,
+                        onQuickAdd = { shortcut ->
+                            dismissKeyboard()
+                            onIntent(FoodIntent.OnQuickAddFoodShortcut(shortcut))
+                        },
+                        onCustomizeClick = {
+                            dismissKeyboard()
+                            showCustomizeQuickFoods = true
+                        }
+                    )
 
                     if (state.isGuest) {
                         Surface(
@@ -1135,6 +1167,27 @@ fun FoodScreen(
                 },
                 onOpenPro = onOpenPremiumOffer,
                 onDismiss = { onIntent(FoodIntent.OnClosePhotoScanSheet) }
+            )
+        }
+
+        // ── Blocking Full-Screen Brand Loading Overlay during AI Photo/Label Analysis ──
+        if (state.isPhotoScanAnalyzing) {
+            AiPhotoAnalysisLoadingDialog(
+                target = state.photoScanTarget,
+                photoBitmap = state.lastScannedPhotoBitmap
+            )
+        }
+
+        // ── Customize Quick Favorite Foods Sheet ──
+        if (showCustomizeQuickFoods) {
+            CustomizeQuickFoodsBottomSheet(
+                currentConfig = state.foodShortcutsConfig,
+                candidates = state.quickFoodCandidates,
+                onSave = { updatedConfig ->
+                    onIntent(FoodIntent.OnSaveFoodShortcutsConfig(updatedConfig))
+                    showCustomizeQuickFoods = false
+                },
+                onDismiss = { showCustomizeQuickFoods = false }
             )
         }
 

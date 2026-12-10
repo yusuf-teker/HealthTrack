@@ -23,6 +23,19 @@ data class PendingWidgetWeight(
     val createdAtMs: Long = 0L
 )
 
+@Serializable
+data class PendingWidgetFood(
+    val dateIso: String,
+    val name: String,
+    val portion: String = "1 Porsiyon",
+    val calories: Int,
+    val proteinG: Double = 0.0,
+    val carbsG: Double = 0.0,
+    val fatG: Double = 0.0,
+    val fiberG: Double = 0.0,
+    val createdAtMs: Long = 0L
+)
+
 data class WidgetDeepLinkTarget(
     val tabName: String,
     val action: String? = null,
@@ -202,6 +215,11 @@ interface WidgetBridge {
      * Consumes any quick weight logs triggered directly from the widget while the app was inactive (e.g. iOS AppIntents).
      */
     fun consumePendingWeights(): List<PendingWidgetWeight> = emptyList()
+
+    /**
+     * Consumes any quick food logs triggered directly from the widget while the app was inactive (e.g. iOS AppIntents).
+     */
+    fun consumePendingFoods(): List<PendingWidgetFood> = emptyList()
 
     /**
      * Requests OS-level widget addition (Android 8.0+ pin dialog) or reports whether manual guide should be shown.

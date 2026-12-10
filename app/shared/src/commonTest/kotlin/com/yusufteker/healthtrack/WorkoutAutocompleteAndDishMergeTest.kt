@@ -202,5 +202,39 @@ class WorkoutAutocompleteAndDishMergeTest {
 
         val blackPepper = IngredientIconCatalog.resolveByName("Karabiber")
         assertEquals("ing_spice", blackPepper.iconKey)
+
+        // Turkish dishes, mezzes, and adjectival modifier precedence
+        assertEquals("ing_cacik", IngredientIconCatalog.resolveByName("Cacık").iconKey)
+        assertEquals("ing_tarator", IngredientIconCatalog.resolveByName("Havuç Tarator").iconKey)
+        assertEquals("ing_tarator", IngredientIconCatalog.resolveByName("Yoğurtlu Havuç").iconKey)
+        assertEquals("ing_carrot", IngredientIconCatalog.resolveByName("Havuç").iconKey)
+        assertEquals("ing_carrot", IngredientIconCatalog.resolveByName("Rendelenmiş Havuç Salatası").iconKey)
+        assertEquals("ing_green_bean", IngredientIconCatalog.resolveByName("Zeytinyağlı Taze Fasulye").iconKey)
+        assertEquals("ing_sarma", IngredientIconCatalog.resolveByName("Zeytinyağlı Yaprak Sarma").iconKey)
+        assertEquals("ing_rice", IngredientIconCatalog.resolveByName("Tereyağlı Pirinç Pilavı").iconKey)
+        assertEquals("ing_pasta", IngredientIconCatalog.resolveByName("Salçalı Makarna").iconKey)
+        assertEquals("ing_yogurt", IngredientIconCatalog.resolveByName("Sarımsaklı Yoğurt").iconKey)
+        assertEquals("ing_ayran", IngredientIconCatalog.resolveByName("Ayran").iconKey)
+        assertEquals("ing_hummus", IngredientIconCatalog.resolveByName("Humus").iconKey)
+        assertEquals("ing_salad", IngredientIconCatalog.resolveByName("Çoban Salata").iconKey)
+        assertEquals("ing_grilled_chicken", IngredientIconCatalog.resolveByName("Izgara Tavuk Göğsü").iconKey)
+        assertEquals("ing_kebab", IngredientIconCatalog.resolveByName("Et Döner").iconKey)
+        assertEquals("ing_feta", IngredientIconCatalog.resolveByName("Beyaz Peynir").iconKey)
+        assertEquals("ing_borek", IngredientIconCatalog.resolveByName("Su Böreği").iconKey)
+        assertEquals("ing_pide", IngredientIconCatalog.resolveByName("Kaşarlı Pide").iconKey)
+        assertEquals("ing_simit", IngredientIconCatalog.resolveByName("Simit").iconKey)
+        assertEquals("ing_manti", IngredientIconCatalog.resolveByName("Kayseri Mantısı").iconKey)
+        assertEquals("ing_artichoke", IngredientIconCatalog.resolveByName("Zeytinyağlı Enginar").iconKey)
+        assertEquals("ing_pomegranate", IngredientIconCatalog.resolveByName("Nar").iconKey)
+        assertEquals("ing_vinegar", IngredientIconCatalog.resolveByName("Nar Ekşisi").iconKey)
+        assertEquals("ing_ketchup", IngredientIconCatalog.resolveByName("Ketçap").iconKey)
+        assertEquals("ing_mayo", IngredientIconCatalog.resolveByName("Mayonez").iconKey)
+        assertEquals("ing_pizza", IngredientIconCatalog.resolveByName("Margherita Pizza").iconKey)
+        assertEquals("ing_burger", IngredientIconCatalog.resolveByName("Cheeseburger").iconKey)
+        assertEquals("ing_ice_cream", IngredientIconCatalog.resolveByName("Dondurma").iconKey)
+
+        // Every catalog entry must point to a real R2 WebP asset path
+        assertTrue(IngredientIconCatalog.items.size >= 125)
+        assertTrue(IngredientIconCatalog.items.values.all { it.r2RelativePath.startsWith("ingredients/") && it.r2RelativePath.endsWith(".webp") })
     }
 }

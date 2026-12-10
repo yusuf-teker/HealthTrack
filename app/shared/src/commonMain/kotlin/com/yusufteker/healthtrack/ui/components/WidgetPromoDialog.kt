@@ -624,6 +624,9 @@ fun WidgetLivePreviewMedium(
             }
 
             1 -> {
+                val previewFoods = snapshot.quickFoods.ifEmpty {
+                    WidgetTelemetrySnapshot.sample(snapshot.languageCode, snapshot.isDarkTheme, snapshot.themeAccentId).quickFoods
+                }.take(3)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         modifier = Modifier
@@ -631,35 +634,44 @@ fun WidgetLivePreviewMedium(
                             .clip(RoundedCornerShape(12.dp))
                             .background(inputBg)
                             .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.42f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
                         Text(
-                            text = str("Ne yedin? Örn: 2 yumurta, 1 dilim ekmek...", "What did you eat? e.g. 2 eggs, toast..."),
-                            color = secondaryText,
+                            text = previewFeedback ?: strFmt("✨ Ne yedin? Yaz (AI) • {0}/{1} kcal", "✨ What did you eat? (AI) • {0}/{1} kcal", snapshot.consumedCalories, snapshot.targetCalories),
+                            color = if (previewFeedback != null) Color(0xFF06D6A0) else secondaryText,
                             fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7))))
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = str("✨ AI ile Hesapla & Öğüne Ekle", "✨ AI Calculate & Add Meal"),
-                            color = Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        previewFoods.forEach { food ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF38BDF8).copy(alpha = 0.14f))
+                                    .border(0.75.dp, Color(0xFF38BDF8).copy(alpha = 0.38f), RoundedCornerShape(10.dp))
+                                    .clickable { previewFeedback = "✓ ${food.name} (+${food.calories} kcal)" }
+                                    .padding(vertical = 7.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("${food.emoji} ${food.name}", color = primaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("+${food.calories} kcal", color = Color(0xFF38BDF8), fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
                     }
                 }
             }
 
             2 -> {
+                val previewWorkouts = snapshot.quickWorkouts.ifEmpty {
+                    WidgetTelemetrySnapshot.sample(snapshot.languageCode, snapshot.isDarkTheme, snapshot.themeAccentId).quickWorkouts
+                }.take(3)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         modifier = Modifier
@@ -682,23 +694,33 @@ fun WidgetLivePreviewMedium(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(
-                            str("30dk Koşu", "30m Run") to "-310 kcal",
-                            str("45dk Fitness", "45m Gym") to "-260 kcal",
-                            str("30dk Yürüyüş", "30m Walk") to "-150 kcal"
-                        ).forEach { (title, kcal) ->
+                        previewWorkouts.forEach { workout ->
+                            val sport = workout.resolvedSportType()
+                            val sportAccent = sport.accentColor()
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFFFB923C).copy(alpha = 0.15f))
-                                    .border(0.75.dp, Color(0xFFFB923C).copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                                    .clickable { previewFeedback = "✓ $title ($kcal)" }
-                                    .padding(vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .background(sportAccent.copy(alpha = 0.14f))
+                                    .border(0.75.dp, sportAccent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                    .clickable { previewFeedback = "✓ ${workout.title} (-${workout.caloriesBurned} kcal)" }
+                                    .padding(vertical = 7.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(title, color = primaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text(kcal, color = Color(0xFFFB923C), fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = sport.iconVector(),
+                                        contentDescription = workout.title,
+                                        tint = sportAccent,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(workout.title, color = primaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text("-${workout.caloriesBurned} kcal", color = sportAccent, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }

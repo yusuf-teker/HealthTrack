@@ -412,7 +412,7 @@ object WorkoutProgramGenerator {
         biometrics: UserBiometrics? = null
     ): WorkoutLog {
         val now = currentTimeMillis()
-        val durationMin = day.estimatedDurationMinutes().coerceAtLeast(15)
+        val durationMin = day.estimatedDurationMinutes().coerceAtLeast(2)
         val calories = day.estimatedCalories(userWeightKg, biometrics = biometrics)
         val previewItems = day.exercises.take(4).mapNotNull { ex ->
             val def = ExerciseCatalog.byId(ex.exerciseId) ?: return@mapNotNull null

@@ -26,6 +26,7 @@ object IosWidgetSwiftBridge {
     const val KEY_PENDING_WATER_DATE = "ht_widget_pending_water_date"
     const val KEY_PENDING_WORKOUTS_JSON = "ht_widget_pending_workouts_json"
     const val KEY_PENDING_WEIGHTS_JSON = "ht_widget_pending_weights_json"
+    const val KEY_PENDING_FOODS_JSON = "ht_widget_pending_foods_json"
 
     internal var delegate: IosWidgetPlatformDelegate? = null
         private set
@@ -109,6 +110,17 @@ private class IosWidgetBridge : WidgetBridge {
         defaults.synchronize()
         return runCatching {
             json.decodeFromString<List<PendingWidgetWeight>>(raw)
+        }.getOrDefault(emptyList())
+    }
+
+    override fun consumePendingFoods(): List<PendingWidgetFood> {
+        val defaults = sharedDefaults()
+        val raw = defaults.stringForKey(IosWidgetSwiftBridge.KEY_PENDING_FOODS_JSON)
+        if (raw.isNullOrBlank()) return emptyList()
+        defaults.removeObjectForKey(IosWidgetSwiftBridge.KEY_PENDING_FOODS_JSON)
+        defaults.synchronize()
+        return runCatching {
+            json.decodeFromString<List<PendingWidgetFood>>(raw)
         }.getOrDefault(emptyList())
     }
 

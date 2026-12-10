@@ -196,6 +196,28 @@ enum WidgetL10n {
 
 // MARK: - Shared Telemetry Model & Pending Queues
 
+struct QuickWorkoutShortcut: Codable, Hashable {
+    var id: String = ""
+    var title: String = ""
+    var durationMinutes: Int = 30
+    var caloriesBurned: Int = 200
+    var emoji: String = "💪"
+    var isPinned: Bool = false
+}
+
+struct QuickFoodShortcut: Codable, Hashable {
+    var id: String = ""
+    var name: String = ""
+    var portion: String = "1 Porsiyon"
+    var calories: Int = 150
+    var proteinG: Double = 0.0
+    var carbsG: Double = 0.0
+    var fatG: Double = 0.0
+    var fiberG: Double = 0.0
+    var emoji: String = "🍽️"
+    var isPinned: Bool = false
+}
+
 struct WidgetTelemetrySnapshot: Codable {
     var userId: Int = 0
     var dateIso: String = ""
@@ -221,6 +243,8 @@ struct WidgetTelemetrySnapshot: Codable {
     var isDarkTheme: Bool = true
     var languageCode: String = "tr"
     var updatedAtMs: Int64 = 0
+    var quickWorkouts: [QuickWorkoutShortcut]? = nil
+    var quickFoods: [QuickFoodShortcut]? = nil
 
     var safeTargetCalories: Int { max(targetCalories, 1) }
     var remainingCalories: Int { max(safeTargetCalories - consumedCalories, 0) }
@@ -234,6 +258,28 @@ struct WidgetTelemetrySnapshot: Codable {
     }
     var isWaterGoalMet: Bool { waterTargetMl > 0 && waterMl >= waterTargetMl }
     var isTurkish: Bool { languageCode.lowercased().hasPrefix("tr") }
+
+    var resolvedQuickWorkouts: [QuickWorkoutShortcut] {
+        if let list = quickWorkouts, !list.isEmpty {
+            return Array(list.prefix(6))
+        }
+        return [
+            QuickWorkoutShortcut(id: "def_run", title: WidgetL10n.t("run_30_short", lang: languageCode), durationMinutes: 30, caloriesBurned: 310, emoji: "🏃"),
+            QuickWorkoutShortcut(id: "def_gym", title: WidgetL10n.t("gym_45_short", lang: languageCode), durationMinutes: 45, caloriesBurned: 260, emoji: "🏋️"),
+            QuickWorkoutShortcut(id: "def_walk", title: WidgetL10n.t("walk_30_short", lang: languageCode), durationMinutes: 30, caloriesBurned: 150, emoji: "🚶")
+        ]
+    }
+
+    var resolvedQuickFoods: [QuickFoodShortcut] {
+        if let list = quickFoods, !list.isEmpty {
+            return Array(list.prefix(6))
+        }
+        return [
+            QuickFoodShortcut(id: "def_egg", name: isTurkish ? "Yumurta" : "Boiled Eggs", portion: isTurkish ? "2 Adet" : "2 pcs", calories: 144, proteinG: 12.6, carbsG: 0.8, fatG: 9.6, fiberG: 0, emoji: "🥚"),
+            QuickFoodShortcut(id: "def_chicken", name: isTurkish ? "Tavuk Göğsü" : "Chicken Breast", portion: "150g", calories: 248, proteinG: 46.5, carbsG: 0, fatG: 5.4, fiberG: 0, emoji: "🍗"),
+            QuickFoodShortcut(id: "def_oats", name: isTurkish ? "Yulaf Ezmesi" : "Rolled Oats", portion: "50g", calories: 190, proteinG: 6.6, carbsG: 33.8, fatG: 3.3, fiberG: 5.0, emoji: "🥣")
+        ]
+    }
 
     static var sample: WidgetTelemetrySnapshot {
         WidgetTelemetrySnapshot(
@@ -276,6 +322,18 @@ struct PendingWidgetWorkoutPayload: Codable {
 struct PendingWidgetWeightPayload: Codable {
     var dateIso: String
     var weightKg: Double
+    var createdAtMs: Int64
+}
+
+struct PendingWidgetFoodPayload: Codable {
+    var dateIso: String
+    var name: String
+    var portion: String
+    var calories: Int
+    var proteinG: Double
+    var carbsG: Double
+    var fatG: Double
+    var fiberG: Double
     var createdAtMs: Int64
 }
 
@@ -322,7 +380,10 @@ enum WidgetSharedStore {
     static let pendingWaterDateKey = "ht_widget_pending_water_date"
     static let pendingWorkoutsKey = "ht_widget_pending_workouts_json"
     static let pendingWeightsKey = "ht_widget_pending_weights_json"
+    static let pendingFoodsKey = "ht_widget_pending_foods_json"
     static let activePageKey = "ht_widget_active_page"
+    static let workoutShortcutPageKey = "ht_widget_workout_shortcut_page"
+    static let foodShortcutPageKey = "ht_widget_food_shortcut_page"
     static let draftWeightKey = "ht_widget_draft_weight_kg"
     static let feedbackTextKey = "ht_widget_feedback_text"
     static let feedbackTimestampKey = "ht_widget_feedback_ts"
@@ -379,7 +440,9 @@ enum WidgetSharedStore {
                 themeAccentId: decoded.themeAccentId,
                 isDarkTheme: decoded.isDarkTheme,
                 languageCode: decoded.languageCode,
-                updatedAtMs: decoded.updatedAtMs
+                updatedAtMs: decoded.updatedAtMs,
+                quickWorkouts: decoded.quickWorkouts,
+                quickFoods: decoded.quickFoods
             )
         }
         return decoded
@@ -409,6 +472,30 @@ enum WidgetSharedStore {
         let current = loadActivePage().rawValue
         let next = ((current + delta) % count + count) % count
         setActivePage(WidgetPage(rawValue: next) ?? .summary)
+    }
+
+    static func loadWorkoutShortcutPage() -> Int {
+        let raw = defaults.integer(forKey: workoutShortcutPageKey)
+        return raw % 2 == 0 ? 0 : 1
+    }
+
+    static func cycleWorkoutShortcutPage(delta: Int) {
+        let current = loadWorkoutShortcutPage()
+        let next = ((current + delta) % 2 + 2) % 2
+        defaults.set(next, forKey: workoutShortcutPageKey)
+        defaults.synchronize()
+    }
+
+    static func loadFoodShortcutPage() -> Int {
+        let raw = defaults.integer(forKey: foodShortcutPageKey)
+        return raw % 2 == 0 ? 0 : 1
+    }
+
+    static func cycleFoodShortcutPage(delta: Int) {
+        let current = loadFoodShortcutPage()
+        let next = ((current + delta) % 2 + 2) % 2
+        defaults.set(next, forKey: foodShortcutPageKey)
+        defaults.synchronize()
     }
 
     static func loadDraftWeight(snapshot: WidgetTelemetrySnapshot) -> Double {
@@ -498,6 +585,56 @@ enum WidgetSharedStore {
             ? "✓ \(rawText) (-\(caloriesBurned) kcal)"
             : "✓ \(rawText) (-\(caloriesBurned) kcal)"
         setFeedback(feedback)
+    }
+
+    static func logQuickFood(
+        name: String,
+        portion: String,
+        calories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double
+    ) {
+        let now = Date()
+        let todayIso = isoDateString(for: now)
+        var snapshot = loadSnapshot(for: now)
+        let safeCal = max(calories, 0)
+        snapshot.dateIso = todayIso
+        snapshot.consumedCalories = max(snapshot.consumedCalories + safeCal, 0)
+        snapshot.proteinG = max(snapshot.proteinG + Int(proteinG.rounded()), 0)
+        snapshot.carbsG = max(snapshot.carbsG + Int(carbsG.rounded()), 0)
+        snapshot.fatG = max(snapshot.fatG + Int(fatG.rounded()), 0)
+        snapshot.isActiveToday = true
+        saveSnapshot(snapshot)
+
+        let entry = PendingWidgetFoodPayload(
+            dateIso: todayIso,
+            name: name,
+            portion: portion,
+            calories: safeCal,
+            proteinG: proteinG,
+            carbsG: carbsG,
+            fatG: fatG,
+            fiberG: fiberG,
+            createdAtMs: Int64(now.timeIntervalSince1970 * 1000.0)
+        )
+
+        let store = defaults
+        var queue: [PendingWidgetFoodPayload] = []
+        if let existing = store.string(forKey: pendingFoodsKey),
+           let data = existing.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([PendingWidgetFoodPayload].self, from: data) {
+            queue = decoded
+        }
+        queue.append(entry)
+        if let encoded = try? JSONEncoder().encode(queue),
+           let jsonString = String(data: encoded, encoding: .utf8) {
+            store.set(jsonString, forKey: pendingFoodsKey)
+            store.synchronize()
+        }
+
+        setFeedback("✓ \(name) (+\(safeCal) kcal)")
     }
 
     static func saveDraftWeight() {
@@ -660,6 +797,100 @@ struct SaveDraftWeightWidgetIntent: AppIntent {
     }
 }
 
+struct LogQuickFoodWidgetIntent: AppIntent {
+    static var title: LocalizedStringResource = "Hızlı Yemek Ekle"
+    static var description = IntentDescription("Uygulamayı açmadan doğrudan widget'tan favori yemeğini ekler.")
+
+    @Parameter(title: "Yemek Adı")
+    var name: String
+
+    @Parameter(title: "Porsiyon")
+    var portion: String
+
+    @Parameter(title: "Kalori")
+    var calories: Int
+
+    @Parameter(title: "Protein (g)")
+    var proteinG: Double
+
+    @Parameter(title: "Karb (g)")
+    var carbsG: Double
+
+    @Parameter(title: "Yağ (g)")
+    var fatG: Double
+
+    @Parameter(title: "Lif (g)")
+    var fiberG: Double
+
+    init() {
+        self.name = "Yumurta"
+        self.portion = "2 Adet"
+        self.calories = 144
+        self.proteinG = 12.6
+        self.carbsG = 0.8
+        self.fatG = 9.6
+        self.fiberG = 0.0
+    }
+
+    init(item: QuickFoodShortcut) {
+        self.name = item.name
+        self.portion = item.portion
+        self.calories = item.calories
+        self.proteinG = item.proteinG
+        self.carbsG = item.carbsG
+        self.fatG = item.fatG
+        self.fiberG = item.fiberG
+    }
+
+    func perform() async throws -> some IntentResult {
+        WidgetSharedStore.logQuickFood(
+            name: name,
+            portion: portion,
+            calories: calories,
+            proteinG: proteinG,
+            carbsG: carbsG,
+            fatG: fatG,
+            fiberG: fiberG
+        )
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+struct CycleWorkoutShortcutPageIntent: AppIntent {
+    static var title: LocalizedStringResource = "Spor Favori Sayfası"
+    static var description = IntentDescription("Widget üzerindeki hızlı spor sayfaları (2x3) arasında geçiş yapar.")
+
+    @Parameter(title: "Yön")
+    var delta: Int
+
+    init() { self.delta = 1 }
+    init(delta: Int) { self.delta = delta }
+
+    func perform() async throws -> some IntentResult {
+        WidgetSharedStore.cycleWorkoutShortcutPage(delta: delta)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+struct CycleFoodShortcutPageIntent: AppIntent {
+    static var title: LocalizedStringResource = "Yemek Favori Sayfası"
+    static var description = IntentDescription("Widget üzerindeki favori yemek sayfaları (2x3) arasında geçiş yapar.")
+
+    @Parameter(title: "Yön")
+    var delta: Int
+
+    init() { self.delta = 1 }
+    init(delta: Int) { self.delta = delta }
+
+    func perform() async throws -> some IntentResult {
+        WidgetSharedStore.cycleFoodShortcutPage(delta: delta)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
 // MARK: - Timeline Provider
 
 struct HealthTrackWidgetEntry: TimelineEntry {
@@ -668,6 +899,8 @@ struct HealthTrackWidgetEntry: TimelineEntry {
     let activePage: WidgetPage
     let draftWeightKg: Double
     let feedback: String?
+    let workoutShortcutPage: Int
+    let foodShortcutPage: Int
 }
 
 struct HealthTrackWidgetProvider: TimelineProvider {
@@ -677,7 +910,9 @@ struct HealthTrackWidgetProvider: TimelineProvider {
             snapshot: .sample,
             activePage: .summary,
             draftWeightKg: 74.2,
-            feedback: nil
+            feedback: nil,
+            workoutShortcutPage: 0,
+            foodShortcutPage: 0
         )
     }
 
@@ -687,7 +922,9 @@ struct HealthTrackWidgetProvider: TimelineProvider {
         let page = context.isPreview ? .summary : WidgetSharedStore.loadActivePage()
         let draft = context.isPreview ? (snap.latestWeightKg ?? 74.2) : WidgetSharedStore.loadDraftWeight(snapshot: snap)
         let feedback = context.isPreview ? nil : WidgetSharedStore.loadRecentFeedback(now: now)
-        completion(HealthTrackWidgetEntry(date: now, snapshot: snap, activePage: page, draftWeightKg: draft, feedback: feedback))
+        let wPage = context.isPreview ? 0 : WidgetSharedStore.loadWorkoutShortcutPage()
+        let fPage = context.isPreview ? 0 : WidgetSharedStore.loadFoodShortcutPage()
+        completion(HealthTrackWidgetEntry(date: now, snapshot: snap, activePage: page, draftWeightKg: draft, feedback: feedback, workoutShortcutPage: wPage, foodShortcutPage: fPage))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<HealthTrackWidgetEntry>) -> Void) {
@@ -702,22 +939,24 @@ struct HealthTrackWidgetProvider: TimelineProvider {
         let page = WidgetSharedStore.loadActivePage()
         let draft = WidgetSharedStore.loadDraftWeight(snapshot: snapNow)
         let feedback = WidgetSharedStore.loadRecentFeedback(now: now)
+        let wPage = WidgetSharedStore.loadWorkoutShortcutPage()
+        let fPage = WidgetSharedStore.loadFoodShortcutPage()
 
         var entries = [
-            HealthTrackWidgetEntry(date: now, snapshot: snapNow, activePage: page, draftWeightKg: draft, feedback: feedback)
+            HealthTrackWidgetEntry(date: now, snapshot: snapNow, activePage: page, draftWeightKg: draft, feedback: feedback, workoutShortcutPage: wPage, foodShortcutPage: fPage)
         ]
 
         // Clear transient feedback pill after 9 seconds automatically
         if feedback != nil {
             let clearDate = now.addingTimeInterval(9)
             entries.append(
-                HealthTrackWidgetEntry(date: clearDate, snapshot: snapNow, activePage: page, draftWeightKg: draft, feedback: nil)
+                HealthTrackWidgetEntry(date: clearDate, snapshot: snapNow, activePage: page, draftWeightKg: draft, feedback: nil, workoutShortcutPage: wPage, foodShortcutPage: fPage)
             )
         }
 
         let snapTomorrow = WidgetSharedStore.loadSnapshot(for: nextMidnight)
         entries.append(
-            HealthTrackWidgetEntry(date: nextMidnight, snapshot: snapTomorrow, activePage: page, draftWeightKg: draft, feedback: nil)
+            HealthTrackWidgetEntry(date: nextMidnight, snapshot: snapTomorrow, activePage: page, draftWeightKg: draft, feedback: nil, workoutShortcutPage: wPage, foodShortcutPage: fPage)
         )
 
         completion(Timeline(entries: entries, policy: .after(min(thirtyMins, nextMidnight))))
@@ -952,10 +1191,12 @@ struct BrandPagerHeaderView: View {
     }
 }
 
-// MARK: - Page 2: AI Food Input Page (Medium & Small)
+// MARK: - Page 2: AI Food Input & Quick Favorite Foods (Medium & Small)
 
 struct AiFoodPageView: View {
     let snapshot: WidgetTelemetrySnapshot
+    let feedback: String?
+    let shortcutPage: Int
     let compact: Bool
 
     var body: some View {
@@ -963,61 +1204,78 @@ struct AiFoodPageView: View {
         let lang = snapshot.languageCode
         let inputBg = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
         let borderCol = TelemetryPalette.primary.opacity(isDark ? 0.42 : 0.35)
+        let pillBg = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.06)
 
-        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-            // AI Input Field Trigger -> opens app directly with AI food keyboard focused
-            Link(destination: URL(string: "healthtrack://open?tab=food&action=ai_quick_add")!) {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: compact ? 11 : 13, weight: .bold))
-                        .foregroundStyle(TelemetryPalette.primary)
-                    Text(compact
-                         ? WidgetL10n.t("eat_short", lang: lang)
-                         : WidgetL10n.t("eat_long", lang: lang))
-                        .font(.system(size: compact ? 10 : 11.5, weight: .medium))
-                        .foregroundStyle(isDark ? Color.white.opacity(0.65) : Color.black.opacity(0.55))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
+        let foods = snapshot.resolvedQuickFoods
+        let pageSize = compact ? 2 : 3
+        let hasTwoPages = foods.count > pageSize
+        let activePageIdx = hasTwoPages ? (shortcutPage % 2) : 0
+        let pageSlice = Array(foods.dropFirst(activePageIdx * pageSize).prefix(pageSize))
+
+        VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+            if let feedback, !feedback.isEmpty {
+                Text(feedback)
+                    .font(.system(size: 10, weight: .heavy))
+                    .foregroundStyle(TelemetryPalette.waterGreen)
+                    .lineLimit(1)
+            } else {
+                // AI Input Field Trigger -> opens app directly with AI food keyboard focused
+                Link(destination: URL(string: "healthtrack://open?tab=food&action=ai_quick_add")!) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: compact ? 10 : 12, weight: .bold))
+                            .foregroundStyle(TelemetryPalette.primary)
+                        Text(compact
+                             ? WidgetL10n.t("eat_short", lang: lang)
+                             : "\(WidgetL10n.t("eat_short", lang: lang)) • \(snapshot.consumedCalories)/\(snapshot.targetCalories) kcal")
+                            .font(.system(size: compact ? 10 : 11, weight: .semibold))
+                            .foregroundStyle(isDark ? Color.white.opacity(0.75) : Color.black.opacity(0.65))
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, compact ? 6 : 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(inputBg)
+                            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(borderCol, lineWidth: 0.9))
+                    )
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, compact ? 8 : 10)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(inputBg)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(borderCol, lineWidth: 1))
-                )
             }
 
-            // Primary AI Calculate & Add Button
-            Link(destination: URL(string: "healthtrack://open?tab=food&action=ai_quick_add")!) {
+            // 1-Tap Direct In-Widget Favorite Foods (2x3 pages when > 3)
+            if compact {
+                VStack(spacing: 4) {
+                    ForEach(pageSlice, id: \.id) { item in
+                        FoodPresetButton(item: item, isDark: isDark)
+                    }
+                }
+            } else {
                 HStack(spacing: 5) {
-                    Image(systemName: "wand.and.stars")
-                        .font(.system(size: compact ? 10 : 12, weight: .bold))
-                    Text(compact
-                         ? WidgetL10n.t("ai_calc_short", lang: lang)
-                         : WidgetL10n.t("ai_calc_long", lang: lang))
-                        .font(.system(size: compact ? 10.5 : 12, weight: .heavy))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, compact ? 7 : 9)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(LinearGradient(colors: [TelemetryPalette.primary, TelemetryPalette.primaryDeep], startPoint: .leading, endPoint: .trailing))
-                )
-            }
+                    if hasTwoPages {
+                        Button(intent: CycleFoodShortcutPageIntent(delta: -1)) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 10, weight: .heavy))
+                                .foregroundStyle(TelemetryPalette.primary)
+                                .frame(width: 20, height: 42)
+                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(pillBg))
+                        }
+                        .buttonStyle(.plain)
+                    }
 
-            if !compact {
-                HStack(spacing: 8) {
-                    Text(WidgetL10n.fmt("today_kcal", lang: lang, snapshot.consumedCalories, snapshot.targetCalories))
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(isDark ? Color.white.opacity(0.72) : Color.black.opacity(0.65))
-                    Spacer()
-                    Link(destination: URL(string: "healthtrack://open?tab=food&action=add_food")!) {
-                        Text(WidgetL10n.t("manual_add", lang: lang))
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(TelemetryPalette.waterGreen)
+                    ForEach(pageSlice, id: \.id) { item in
+                        FoodPresetButton(item: item, isDark: isDark)
+                    }
+
+                    if hasTwoPages {
+                        Button(intent: CycleFoodShortcutPageIntent(delta: 1)) {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .heavy))
+                                .foregroundStyle(TelemetryPalette.primary)
+                                .frame(width: 20, height: 42)
+                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(pillBg))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -1025,17 +1283,53 @@ struct AiFoodPageView: View {
     }
 }
 
-// MARK: - Page 3: Workout Quick-Log Page (In-Widget 1-Tap + AI Input)
+struct FoodPresetButton: View {
+    let item: QuickFoodShortcut
+    let isDark: Bool
+
+    var body: some View {
+        Button(intent: LogQuickFoodWidgetIntent(item: item)) {
+            VStack(spacing: 2) {
+                Text("\(item.emoji) \(item.name)")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16))
+                    .lineLimit(1)
+                Text("+\(item.calories) kcal")
+                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    .foregroundStyle(TelemetryPalette.primary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .padding(.horizontal, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(TelemetryPalette.primary.opacity(isDark ? 0.15 : 0.12))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(TelemetryPalette.primary.opacity(0.35), lineWidth: 0.75))
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Page 3: Workout Quick-Log Page (In-Widget 1-Tap Dynamic Favorites 2x3 + AI Input)
 
 struct WorkoutPageView: View {
     let snapshot: WidgetTelemetrySnapshot
     let feedback: String?
+    let shortcutPage: Int
     let compact: Bool
 
     var body: some View {
         let isDark = snapshot.isDarkTheme
         let lang = snapshot.languageCode
         let cardBg = isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
+        let pillBg = isDark ? Color.white.opacity(0.09) : Color.black.opacity(0.06)
+
+        let workouts = snapshot.resolvedQuickWorkouts
+        let pageSize = compact ? 2 : 3
+        let hasTwoPages = workouts.count > pageSize
+        let activePageIdx = hasTwoPages ? (shortcutPage % 2) : 0
+        let pageSlice = Array(workouts.dropFirst(activePageIdx * pageSize).prefix(pageSize))
 
         VStack(alignment: .leading, spacing: compact ? 5 : 7) {
             if let feedback, !feedback.isEmpty {
@@ -1071,57 +1365,56 @@ struct WorkoutPageView: View {
                 }
             }
 
-            // 1-Tap Direct In-Widget Workout Presets (zero app launch!)
+            // 1-Tap Direct In-Widget Favorite Workout Presets (zero app launch, 2x3 pages when > 3)
             if compact {
                 VStack(spacing: 4) {
-                    WorkoutPresetButton(
-                        emoji: "🏃",
-                        label: WidgetL10n.t("run_30_short", lang: lang),
-                        kcal: 310,
-                        titleTr: "30 dk Koşu",
-                        titleEn: "30 min Run",
-                        durationMin: 30,
-                        isDark: isDark
-                    )
-                    WorkoutPresetButton(
-                        emoji: "🏋️",
-                        label: WidgetL10n.t("gym_45_short", lang: lang),
-                        kcal: 260,
-                        titleTr: "45 dk Fitness",
-                        titleEn: "45 min Fitness",
-                        durationMin: 45,
-                        isDark: isDark
-                    )
+                    ForEach(pageSlice, id: \.id) { item in
+                        WorkoutPresetButton(
+                            emoji: item.emoji,
+                            label: item.title,
+                            kcal: item.caloriesBurned,
+                            titleTr: item.title,
+                            titleEn: item.title,
+                            durationMin: item.durationMinutes,
+                            isDark: isDark
+                        )
+                    }
                 }
             } else {
-                HStack(spacing: 6) {
-                    WorkoutPresetButton(
-                        emoji: "🏃",
-                        label: WidgetL10n.t("run_30_short", lang: lang),
-                        kcal: 310,
-                        titleTr: "30 dk Koşu",
-                        titleEn: "30 min Run",
-                        durationMin: 30,
-                        isDark: isDark
-                    )
-                    WorkoutPresetButton(
-                        emoji: "🏋️",
-                        label: WidgetL10n.t("gym_45_short", lang: lang),
-                        kcal: 260,
-                        titleTr: "45 dk Fitness",
-                        titleEn: "45 min Fitness",
-                        durationMin: 45,
-                        isDark: isDark
-                    )
-                    WorkoutPresetButton(
-                        emoji: "🚶",
-                        label: WidgetL10n.t("walk_30_short", lang: lang),
-                        kcal: 150,
-                        titleTr: "30 dk Yürüyüş",
-                        titleEn: "30 min Walk",
-                        durationMin: 30,
-                        isDark: isDark
-                    )
+                HStack(spacing: 5) {
+                    if hasTwoPages {
+                        Button(intent: CycleWorkoutShortcutPageIntent(delta: -1)) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 10, weight: .heavy))
+                                .foregroundStyle(TelemetryPalette.carbs)
+                                .frame(width: 20, height: 42)
+                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(pillBg))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    ForEach(pageSlice, id: \.id) { item in
+                        WorkoutPresetButton(
+                            emoji: item.emoji,
+                            label: item.title,
+                            kcal: item.caloriesBurned,
+                            titleTr: item.title,
+                            titleEn: item.title,
+                            durationMin: item.durationMinutes,
+                            isDark: isDark
+                        )
+                    }
+
+                    if hasTwoPages {
+                        Button(intent: CycleWorkoutShortcutPageIntent(delta: 1)) {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .heavy))
+                                .foregroundStyle(TelemetryPalette.carbs)
+                                .frame(width: 20, height: 42)
+                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(pillBg))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -1295,9 +1588,9 @@ struct SmallWidgetView: View {
                     .buttonStyle(.plain)
                 }
             case .aiFood:
-                AiFoodPageView(snapshot: snapshot, compact: true)
+                AiFoodPageView(snapshot: snapshot, feedback: entry.feedback, shortcutPage: entry.foodShortcutPage, compact: true)
             case .workout:
-                WorkoutPageView(snapshot: snapshot, feedback: entry.feedback, compact: true)
+                WorkoutPageView(snapshot: snapshot, feedback: entry.feedback, shortcutPage: entry.workoutShortcutPage, compact: true)
             case .weight:
                 WeightPageView(snapshot: snapshot, draftWeightKg: entry.draftWeightKg, feedback: entry.feedback, compact: true)
             }
@@ -1433,9 +1726,9 @@ struct MediumWidgetView: View {
                     }
                 }
             case .aiFood:
-                AiFoodPageView(snapshot: snapshot, compact: false)
+                AiFoodPageView(snapshot: snapshot, feedback: entry.feedback, shortcutPage: entry.foodShortcutPage, compact: false)
             case .workout:
-                WorkoutPageView(snapshot: snapshot, feedback: entry.feedback, compact: false)
+                WorkoutPageView(snapshot: snapshot, feedback: entry.feedback, shortcutPage: entry.workoutShortcutPage, compact: false)
             case .weight:
                 WeightPageView(snapshot: snapshot, draftWeightKg: entry.draftWeightKg, feedback: entry.feedback, compact: false)
             }
@@ -1486,9 +1779,9 @@ struct LargeWidgetView: View {
                         }
                     }
                 case .aiFood:
-                    AiFoodPageView(snapshot: snapshot, compact: false)
+                    AiFoodPageView(snapshot: snapshot, feedback: entry.feedback, shortcutPage: entry.foodShortcutPage, compact: false)
                 case .workout:
-                    WorkoutPageView(snapshot: snapshot, feedback: entry.feedback, compact: false)
+                    WorkoutPageView(snapshot: snapshot, feedback: entry.feedback, shortcutPage: entry.workoutShortcutPage, compact: false)
                 case .weight:
                     WeightPageView(snapshot: snapshot, draftWeightKg: entry.draftWeightKg, feedback: entry.feedback, compact: false)
                 }
@@ -1697,7 +1990,7 @@ struct HealthTrackAiFoodStandaloneView: View {
                 customTitle: WidgetL10n.t("intent_ai_meal", lang: entry.snapshot.languageCode)
             )
             Spacer(minLength: 0)
-            AiFoodPageView(snapshot: entry.snapshot, compact: compact)
+            AiFoodPageView(snapshot: entry.snapshot, feedback: entry.feedback, shortcutPage: entry.foodShortcutPage, compact: compact)
             Spacer(minLength: 0)
         }
         .padding(compact ? 11 : 13)
@@ -1739,7 +2032,7 @@ struct HealthTrackWorkoutStandaloneView: View {
                 customTitle: WidgetL10n.t("intent_workout", lang: entry.snapshot.languageCode)
             )
             Spacer(minLength: 0)
-            WorkoutPageView(snapshot: entry.snapshot, feedback: entry.feedback, compact: compact)
+            WorkoutPageView(snapshot: entry.snapshot, feedback: entry.feedback, shortcutPage: entry.workoutShortcutPage, compact: compact)
             Spacer(minLength: 0)
         }
         .padding(compact ? 11 : 13)

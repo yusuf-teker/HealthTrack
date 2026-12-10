@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.Bundle
 import com.russhwolf.settings.SharedPreferencesSettings
 import com.yusufteker.healthtrack.core.database.HealthDatabase
+import com.yusufteker.healthtrack.core.model.FoodItem
+import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WeightEntry
 import com.yusufteker.healthtrack.core.model.WidgetTelemetrySnapshot
@@ -19,7 +21,9 @@ import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.sync.WidgetSnapshotBuilder
+import com.yusufteker.healthtrack.core.utils.MealSlotResolver
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
+import com.yusufteker.healthtrack.core.utils.getCurrentLocalHour
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +53,8 @@ internal object HealthTrackWidgetStore {
     private const val KEY_DRAFT_WEIGHT = "ht_widget_draft_weight_kg"
     private const val KEY_FEEDBACK_TEXT = "ht_widget_feedback_text"
     private const val KEY_FEEDBACK_TS = "ht_widget_feedback_ts"
+    private const val KEY_WORKOUT_SHORTCUT_PAGE = "ht_widget_workout_shortcut_page"
+    private const val KEY_FOOD_SHORTCUT_PAGE = "ht_widget_food_shortcut_page"
     const val ACTION_MIDNIGHT_REFRESH = "com.yusufteker.healthtrack.widget.ACTION_MIDNIGHT_REFRESH"
     private const val MIDNIGHT_ALARM_REQUEST_CODE = 4024
 
@@ -82,6 +88,22 @@ internal object HealthTrackWidgetStore {
         val count = HealthTrackWidgetRenderer.PAGE_COUNT
         val next = ((current + delta) % count + count) % count
         setActivePage(context, appWidgetId, next)
+    }
+
+    fun getWorkoutShortcutPage(context: Context): Int =
+        prefs(context).getInt(KEY_WORKOUT_SHORTCUT_PAGE, 0).coerceIn(0, 1)
+
+    fun cycleWorkoutShortcutPage(context: Context, delta: Int) {
+        val next = ((getWorkoutShortcutPage(context) + delta) % 2 + 2) % 2
+        prefs(context).edit().putInt(KEY_WORKOUT_SHORTCUT_PAGE, next).apply()
+    }
+
+    fun getFoodShortcutPage(context: Context): Int =
+        prefs(context).getInt(KEY_FOOD_SHORTCUT_PAGE, 0).coerceIn(0, 1)
+
+    fun cycleFoodShortcutPage(context: Context, delta: Int) {
+        val next = ((getFoodShortcutPage(context) + delta) % 2 + 2) % 2
+        prefs(context).edit().putInt(KEY_FOOD_SHORTCUT_PAGE, next).apply()
     }
 
     fun getDraftWeight(context: Context, snapshot: WidgetTelemetrySnapshot): Double {
@@ -332,6 +354,79 @@ internal object HealthTrackWidgetStore {
         updateAllWidgets(context)
     }
 
+    suspend fun handleQuickFoodFromWidget(
+        context: Context,
+        name: String,
+        portion: String,
+        calories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double
+    ) {
+        val koin = GlobalContext.getOrNull()
+        val settings = koin?.getOrNull<com.russhwolf.settings.Settings>()
+            ?: SharedPreferencesSettings(prefs(context))
+        val tokenStorage = koin?.getOrNull<TokenStorage>() ?: TokenStorage(settings)
+        val db = koin?.getOrNull<HealthDatabase>() ?: HealthDatabase(settings)
+        val builder = koin?.getOrNull<WidgetSnapshotBuilder>() ?: WidgetSnapshotBuilder(db, tokenStorage, settings)
+        val syncEngine = koin?.getOrNull<SyncEngine>()
+
+        val currentSnap = loadSnapshot(context)
+        val userId = tokenStorage.getUserId()
+        val safeCal = calories.coerceAtLeast(0)
+
+        if (tokenStorage.hasActiveSession() && userId != 0) {
+            val today = getTodayIso()
+            val now = currentTimeMillis()
+            val logId = "food_${userId}_$today"
+            val existingLog = db.getFoodById(logId)
+            val newItem = FoodItem(
+                id = "widget_food_${userId}_$now",
+                name = name.trim(),
+                formattedPortion = portion.ifBlank { "1 Porsiyon" },
+                calories = safeCal,
+                proteinG = proteinG.coerceAtLeast(0.0),
+                carbsG = carbsG.coerceAtLeast(0.0),
+                fatG = fatG.coerceAtLeast(0.0),
+                fiberG = fiberG.coerceAtLeast(0.0),
+                mealSlot = MealSlotResolver.inferMealSlotFromHour(getCurrentLocalHour()),
+                loggedAt = now
+            )
+            val combinedItems = listOf(newItem) + (existingLog?.items ?: emptyList())
+            val totalCals = combinedItems.sumOf { it.calories }
+            db.upsertFood(
+                FoodLog(
+                    id = logId,
+                    userId = userId,
+                    date = today,
+                    rawText = combinedItems.joinToString(", ") { "${it.name} (${it.formattedPortion})" },
+                    summary = existingLog?.summary,
+                    totalCalories = totalCals,
+                    items = combinedItems,
+                    createdAt = existingLog?.createdAt ?: now,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING
+                )
+            )
+            val updated = builder.buildTodaySnapshot(userId, today)
+            saveSnapshot(context, updated)
+            runCatching { syncEngine?.sync() }
+        } else {
+            saveSnapshot(
+                context,
+                currentSnap.copy(
+                    consumedCalories = (currentSnap.consumedCalories + safeCal).coerceAtLeast(0),
+                    proteinG = currentSnap.proteinG + proteinG.roundToInt(),
+                    carbsG = currentSnap.carbsG + carbsG.roundToInt(),
+                    fatG = currentSnap.fatG + fatG.roundToInt()
+                )
+            )
+        }
+        setFeedback(context, "✓ $name (+$safeCal kcal)")
+        updateAllWidgets(context)
+    }
+
     suspend fun handleSaveWeightFromWidget(context: Context) {
         val koin = GlobalContext.getOrNull()
         val settings = koin?.getOrNull<com.russhwolf.settings.Settings>()
@@ -439,6 +534,33 @@ class HealthTrackTelemetryWidgetProvider : AppWidgetProvider() {
                         pendingResult.finish()
                     }
                 }
+            }
+            HealthTrackWidgetRenderer.ACTION_QUICK_FOOD -> {
+                val name = intent.getStringExtra(HealthTrackWidgetRenderer.EXTRA_FOOD_NAME) ?: "Öğün"
+                val portion = intent.getStringExtra(HealthTrackWidgetRenderer.EXTRA_FOOD_PORTION) ?: "1 Porsiyon"
+                val calories = intent.getIntExtra(HealthTrackWidgetRenderer.EXTRA_FOOD_CALORIES, 150)
+                val protein = intent.getDoubleExtra(HealthTrackWidgetRenderer.EXTRA_FOOD_PROTEIN, 0.0)
+                val carbs = intent.getDoubleExtra(HealthTrackWidgetRenderer.EXTRA_FOOD_CARBS, 0.0)
+                val fat = intent.getDoubleExtra(HealthTrackWidgetRenderer.EXTRA_FOOD_FAT, 0.0)
+                val fiber = intent.getDoubleExtra(HealthTrackWidgetRenderer.EXTRA_FOOD_FIBER, 0.0)
+                val pendingResult = goAsync()
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        HealthTrackWidgetStore.handleQuickFoodFromWidget(appCtx, name, portion, calories, protein, carbs, fat, fiber)
+                    } finally {
+                        pendingResult.finish()
+                    }
+                }
+            }
+            HealthTrackWidgetRenderer.ACTION_CYCLE_WORKOUT_SHORTCUT_PAGE -> {
+                val delta = intent.getIntExtra(HealthTrackWidgetRenderer.EXTRA_PAGE_DELTA, 1)
+                HealthTrackWidgetStore.cycleWorkoutShortcutPage(appCtx, delta)
+                HealthTrackWidgetStore.updateAllWidgets(appCtx)
+            }
+            HealthTrackWidgetRenderer.ACTION_CYCLE_FOOD_SHORTCUT_PAGE -> {
+                val delta = intent.getIntExtra(HealthTrackWidgetRenderer.EXTRA_PAGE_DELTA, 1)
+                HealthTrackWidgetStore.cycleFoodShortcutPage(appCtx, delta)
+                HealthTrackWidgetStore.updateAllWidgets(appCtx)
             }
             HealthTrackWidgetRenderer.ACTION_ADJUST_WEIGHT -> {
                 val deltaTenths = intent.getIntExtra(HealthTrackWidgetRenderer.EXTRA_WEIGHT_DELTA_TENTHS, 1)

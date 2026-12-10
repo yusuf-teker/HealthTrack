@@ -1091,12 +1091,18 @@ data class PlannedWorkoutDay(
                     "jump_rope"
                 ) -> planned.reps.coerceAtLeast(3) * 60
                 def?.weightMode == ExerciseWeightMode.DURATION_ONLY -> planned.reps.coerceAtLeast(20)
-                else -> 38
+                else -> (planned.reps.coerceIn(4, 30) * 3.0).roundToInt().coerceIn(20, 60)
             }
             val sets = planned.sets.coerceAtLeast(1)
-            (sets * workSecPerSet) + ((sets - 1).coerceAtLeast(0) * planned.restSeconds.coerceIn(20, 180)) + 45
+            val setupSec = if (exercises.size == 1) 30 else 45
+            (sets * workSecPerSet) + ((sets - 1).coerceAtLeast(0) * planned.restSeconds.coerceIn(20, 180)) + setupSec
         }
-        return ((totalSeconds + 240) / 60.0).roundToInt().coerceIn(10, 150)
+        val warmupSeconds = when {
+            exercises.size <= 1 -> 0
+            exercises.size == 2 -> 60
+            else -> 180
+        }
+        return ((totalSeconds + warmupSeconds) / 60.0).roundToInt().coerceIn(2, 180)
     }
 
     fun estimatedCalories(
@@ -1177,7 +1183,8 @@ data class PlannedWorkoutDay(
             totalKcal += (baseMet * loadFactor * densityFactor * safeWeight * exerciseHours) + mechanicalWorkKcal
         }
 
-        return (totalKcal * compositionFactor * ageFactor).roundToInt().coerceAtLeast(45)
+        val minKcalFloor = if (exercises.size <= 1) 15 else 45
+        return (totalKcal * compositionFactor * ageFactor).roundToInt().coerceAtLeast(minKcalFloor)
     }
 }
 

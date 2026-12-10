@@ -31,9 +31,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.network.HealthAiQuotaDto
@@ -45,9 +48,11 @@ import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
+import com.yusufteker.healthtrack.ui.components.HealthBrandLoadingAnimation
 import com.yusufteker.healthtrack.ui.components.ImageCropDialog
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.ui.components.clearFocusOnTap
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -207,23 +212,23 @@ fun FoodPhotoScanBottomSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isAnalyzing) onDismiss() },
         sheetState = sheetState,
         scrimColor = Color.Black.copy(alpha = 0.65f),
         containerColor = if (isDark) HealthColors.SurfaceContainerHigh else MaterialTheme.colorScheme.surface,
         dragHandle = { BottomSheetDefaults.DragHandle() },
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isAnalyzing),
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()
             .clearFocusOnTap()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 18.dp),
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Scrollable upper section
@@ -345,7 +350,8 @@ fun FoodPhotoScanBottomSheet(
                         }
 
                         IconButton(
-                            onClick = onDismiss,
+                            onClick = { if (!isAnalyzing) onDismiss() },
+                            enabled = !isAnalyzing,
                             modifier = Modifier.size(32.dp).bounceClick()
                         ) {
                             Icon(
@@ -790,9 +796,10 @@ fun FoodPhotoScanBottomSheet(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .heightIn(min = 50.dp)
                         .bounceClick(),
                     shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HealthColors.Primary,
                         contentColor = Color.White
@@ -806,9 +813,12 @@ fun FoodPhotoScanBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        str("Fotoğraf Çek", "Take Photo"),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        text = str("Fotoğraf Çek", "Take Photo"),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -825,9 +835,10 @@ fun FoodPhotoScanBottomSheet(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .heightIn(min = 50.dp)
                         .bounceClick(),
                     shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.5f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = HealthColors.Primary
@@ -841,9 +852,12 @@ fun FoodPhotoScanBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        str("Galeriden Seç", "Gallery"),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        text = str("Galeriden Seç", "Gallery"),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -899,6 +913,146 @@ private fun TargetSegmentTab(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+/**
+ * Full-screen non-dismissible blocking overlay shown while AI is analyzing a captured food/label/menu image.
+ * Displays the signature [HealthBrandLoadingAnimation] and prevents navigating away until analysis completes.
+ */
+@Composable
+fun AiPhotoAnalysisLoadingDialog(
+    target: FoodScanTarget,
+    photoBitmap: ImageBitmap? = null
+) {
+    val isDark = LocalIsDarkTheme.current
+    var elapsedSec by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            elapsedSec++
+        }
+    }
+
+    val titleText = when (target) {
+        FoodScanTarget.MEAL_PHOTO -> str("Görsel AI ile Analiz Ediliyor", "Analyzing Photo with AI")
+        FoodScanTarget.DAILY_MEAL -> str("Besin Etiketi Hesaplanıyor", "Analyzing Nutrition Label")
+        FoodScanTarget.INVENTORY -> str("Envanter Ürünü Çıkarılıyor", "Extracting Pantry Product")
+        FoodScanTarget.MENU -> str("Menü Yemekleri Ayrıştırılıyor", "Parsing Menu Dishes")
+    }
+    val subtitleText = when {
+        elapsedSec >= 10 -> str(
+            "Detaylı besin değerleri hesaplanıyor, az kaldı...",
+            "Finalizing detailed nutrition breakdown, almost done..."
+        )
+        target == FoodScanTarget.MEAL_PHOTO -> str(
+            "İçindekiler gramaj ve kalorileriyle tek tek belirleniyor...",
+            "Identifying ingredients with estimated grams & calories..."
+        )
+        target == FoodScanTarget.MENU -> str(
+            "Menüdeki yemekler ve tahmini porsiyonlar hazırlanıyor...",
+            "Extracting menu dishes and estimated portions..."
+        )
+        else -> str(
+            "Kalori, makro ve mikro besin değerleri hesaplanıyor...",
+            "Calculating calories, macros, and micronutrients..."
+        )
+    }
+
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF070B14).copy(alpha = if (isDark) 0.84f else 0.72f))
+                .padding(horizontal = 28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = if (isDark) Color(0xFF111827).copy(alpha = 0.96f) else Color.White.copy(alpha = 0.97f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.14f) else HealthColors.Primary.copy(alpha = 0.22f)
+                ),
+                shadowElevation = 24.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    HealthBrandLoadingAnimation(
+                        size = 132.dp,
+                        loop = true
+                    )
+
+                    if (photoBitmap != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = HealthColors.Primary.copy(alpha = 0.10f),
+                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.28f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Image(
+                                    bitmap = photoBitmap,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                                Text(
+                                    text = str("Fotoğraf işleniyor", "Processing photo"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = HealthColors.Primary
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = str(
+                            "İşlem bitene kadar lütfen bekleyin",
+                            "Please wait until analysis finishes"
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HealthColors.Primary.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }

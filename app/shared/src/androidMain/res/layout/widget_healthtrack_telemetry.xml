@@ -203,7 +203,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- ==================== PAGE 1: AI FOOD QUICK-ADD ==================== -->
+    <!-- ==================== PAGE 1: AI FOOD QUICK-ADD & FAVORITES ==================== -->
     <LinearLayout
         android:id="@+id/widget_page_ai_food"
         android:layout_width="match_parent"
@@ -221,54 +221,102 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:paddingStart="12dp"
-            android:paddingTop="11dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="11dp"
-            android:text="Ne yedin? Örn: 2 yumurta, 1 dilim ekmek..."
-            android:textColor="#CBD5E1"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/widget_ai_food_cta_btn"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_widget_btn_primary"
-            android:gravity="center"
             android:paddingTop="10dp"
+            android:paddingEnd="12dp"
             android:paddingBottom="10dp"
-            android:text="✨ AI ile Hesapla &amp; Öğüne Ekle"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:text="✨ Ne yedin? Yaz (AI) • 1480/2150 kcal"
+            android:textColor="#CBD5E1"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/widget_ai_food_kcal_summary"
+                android:id="@+id/widget_food_prev_btn"
+                android:layout_width="22dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_widget_pill_action"
+                android:gravity="center"
+                android:text="‹"
+                android:textColor="#38BDF8"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/widget_food_slot_0"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:background="@drawable/bg_widget_pill_cyan"
                 android:ellipsize="end"
-                android:maxLines="1"
-                android:text="Bugün: 1480 / 2150 kcal"
-                android:textColor="#94A3B8"
+                android:gravity="center"
+                android:maxLines="2"
+                android:paddingStart="4dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="7dp"
+                android:text="🥚 Yumurta\n+144 kcal"
+                android:textColor="#38BDF8"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/widget_ai_food_manual_link"
-                android:layout_width="wrap_content"
+                android:id="@+id/widget_food_slot_1"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="+ Manuel Ekle"
-                android:textColor="#06D6A0"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_widget_pill_cyan"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="2"
+                android:paddingStart="4dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="7dp"
+                android:text="🍗 Tavuk\n+248 kcal"
+                android:textColor="#38BDF8"
                 android:textSize="10sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_food_slot_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_widget_pill_cyan"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="2"
+                android:paddingStart="4dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="7dp"
+                android:text="🥣 Yulaf\n+190 kcal"
+                android:textColor="#38BDF8"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_food_next_btn"
+                android:layout_width="22dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_widget_pill_action"
+                android:gravity="center"
+                android:text="›"
+                android:textColor="#38BDF8"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
@@ -290,19 +338,33 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:paddingStart="12dp"
-            android:paddingTop="11dp"
+            android:paddingTop="10dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="11dp"
+            android:paddingBottom="10dp"
             android:text="Spor yaz (AI hesaplar) • 🔥 360 kcal"
             android:textColor="#CBD5E1"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_workout_prev_btn"
+                android:layout_width="22dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_widget_pill_action"
+                android:gravity="center"
+                android:text="‹"
+                android:textColor="#FB923C"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/widget_workout_preset_run"
@@ -310,9 +372,13 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@drawable/bg_widget_pill_orange"
+                android:ellipsize="end"
                 android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:maxLines="2"
+                android:paddingStart="4dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="7dp"
                 android:text="30dk Koşu\n-310 kcal"
                 android:textColor="#FB923C"
                 android:textSize="10sp"
@@ -322,12 +388,16 @@
                 android:id="@+id/widget_workout_preset_gym"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_widget_pill_orange"
+                android:ellipsize="end"
                 android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:maxLines="2"
+                android:paddingStart="4dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="7dp"
                 android:text="45dk Fitness\n-260 kcal"
                 android:textColor="#FB923C"
                 android:textSize="10sp"
@@ -337,16 +407,33 @@
                 android:id="@+id/widget_workout_preset_walk"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_widget_pill_orange"
+                android:ellipsize="end"
                 android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:maxLines="2"
+                android:paddingStart="4dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="7dp"
                 android:text="30dk Yürüyüş\n-150 kcal"
                 android:textColor="#FB923C"
                 android:textSize="10sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_workout_next_btn"
+                android:layout_width="22dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_widget_pill_action"
+                android:gravity="center"
+                android:text="›"
+                android:textColor="#FB923C"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 

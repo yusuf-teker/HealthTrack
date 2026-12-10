@@ -66,6 +66,7 @@ import com.yusufteker.healthtrack.core.database.HealthDatabase
 import com.yusufteker.healthtrack.core.model.FoodLog
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.WeightEntry
+import com.yusufteker.healthtrack.core.model.WorkoutDurationEstimator
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.model.WorkoutTitleFormatter
 import com.yusufteker.healthtrack.core.network.AiQuotaExceededException
@@ -281,10 +282,16 @@ fun WidgetQuickLogSheetOverlay(
         result.fold(
             onSuccess = { aiResult ->
                 val now = currentTimeMillis()
+                val reconciled = WorkoutDurationEstimator.reconcileAiEstimate(
+                    rawText = rawText,
+                    aiDurationMinutes = aiResult.durationMinutes,
+                    aiCaloriesBurned = aiResult.caloriesBurned,
+                    userWeightKg = currentSnap.latestWeightKg
+                )
                 val cleanTitle = aiResult.title?.trim()?.takeIf { it.isNotBlank() }
                     ?: WorkoutTitleFormatter.formatDisplayTitle(
                         rawText = rawText,
-                        durationMinutes = aiResult.durationMinutes,
+                        durationMinutes = reconciled.durationMinutes,
                         aiAnalysis = aiResult.summary
                     )
                 val log = WorkoutLog(
@@ -292,8 +299,8 @@ fun WidgetQuickLogSheetOverlay(
                     userId = userId,
                     date = today,
                     rawText = cleanTitle,
-                    caloriesBurned = aiResult.caloriesBurned.coerceAtLeast(0),
-                    durationMinutes = aiResult.durationMinutes.coerceAtLeast(0),
+                    caloriesBurned = reconciled.caloriesBurned,
+                    durationMinutes = reconciled.durationMinutes,
                     aiAnalysis = aiResult.summary,
                     createdAt = now,
                     updatedAt = now,
@@ -303,8 +310,8 @@ fun WidgetQuickLogSheetOverlay(
                 refreshWidgetAndSync(userId, today)
 
                 Result.success(
-                    if (isTr) "✓ -${aiResult.caloriesBurned} kcal (${aiResult.durationMinutes} dk) eklendi!"
-                    else "✓ Logged -${aiResult.caloriesBurned} kcal (${aiResult.durationMinutes} min)!"
+                    if (isTr) "✓ -${reconciled.caloriesBurned} kcal (${reconciled.durationMinutes} dk) eklendi!"
+                    else "✓ Logged -${reconciled.caloriesBurned} kcal (${reconciled.durationMinutes} min)!"
                 )
             },
             onFailure = { err ->

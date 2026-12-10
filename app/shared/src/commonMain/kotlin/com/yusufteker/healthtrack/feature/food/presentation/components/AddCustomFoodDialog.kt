@@ -41,6 +41,7 @@ import com.yusufteker.healthtrack.core.network.FoodAiResultDto
 import com.yusufteker.healthtrack.core.utils.CapturedPhoto
 import com.yusufteker.healthtrack.core.utils.CropRect
 import com.yusufteker.healthtrack.core.utils.rememberCameraPhotoLauncher
+import com.yusufteker.healthtrack.core.utils.VoiceListeningBanner
 import com.yusufteker.healthtrack.core.utils.rememberSpeechToTextLauncher
 import com.yusufteker.healthtrack.core.utils.toLocaleDoubleOrNull
 import com.yusufteker.healthtrack.theme.HealthColors
@@ -717,6 +718,7 @@ fun AddCustomFoodDialog(
                                                 }
                                             }
                                             if (speechLauncher.isAvailable) {
+                                                val isVoiceListening = speechLauncher.isListening
                                                 IconButton(
                                                     onClick = {
                                                         speechLauncher.launch(
@@ -728,13 +730,20 @@ fun AddCustomFoodDialog(
                                                     modifier = Modifier
                                                         .size(30.dp)
                                                         .clip(CircleShape)
-                                                        .background(HealthColors.Primary.copy(alpha = 0.15f))
+                                                        .background(
+                                                            if (isVoiceListening) Color(0xFFEF4444)
+                                                            else HealthColors.Primary.copy(alpha = 0.15f)
+                                                        )
                                                         .bounceClick()
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Default.Mic,
-                                                        contentDescription = str("Sesle Söyle", "Voice Input"),
-                                                        tint = HealthColors.Primary,
+                                                        imageVector = if (isVoiceListening) Icons.Default.Stop else Icons.Default.Mic,
+                                                        contentDescription = if (isVoiceListening) {
+                                                            str("Dinlemeyi Durdur", "Stop Listening")
+                                                        } else {
+                                                            str("Sesle Söyle", "Voice Input")
+                                                        },
+                                                        tint = if (isVoiceListening) Color.White else HealthColors.Primary,
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
@@ -800,6 +809,8 @@ fun AddCustomFoodDialog(
                                     colors = calmFieldColors,
                                     maxLines = 3
                                 )
+
+                                VoiceListeningBanner(speechLauncher = speechLauncher)
 
                                 if (!ocrErrorMessage.isNullOrBlank()) {
                                     Text(

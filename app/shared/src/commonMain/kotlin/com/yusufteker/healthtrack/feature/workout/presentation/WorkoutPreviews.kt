@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
+import com.yusufteker.healthtrack.core.model.QuickWorkoutShortcut
+import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.sync.QuickShortcutsResolver
 import com.yusufteker.healthtrack.core.sync.WorkoutActivityRange
 import com.yusufteker.healthtrack.core.sync.WorkoutChartMetric
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
@@ -114,6 +117,13 @@ private val populatedWorkoutState = WorkoutState(
         stepTarget = 10_000
     ),
     allWorkouts = sampleWorkouts + pastWorkouts,
+    quickWorkouts = listOf(
+        QuickWorkoutShortcut("prev_tennis", "20 dk Tenis", 20, 142, SportType.TENNIS.emoji, isPinned = true, sportType = SportType.TENNIS.name),
+        QuickWorkoutShortcut("prev_fitness", "45 dk Fitness", 45, 260, SportType.FITNESS.emoji, sportType = SportType.FITNESS.name),
+        QuickWorkoutShortcut("prev_run", "30 dk Koşu", 30, 310, SportType.RUNNING.emoji, sportType = SportType.RUNNING.name),
+        QuickWorkoutShortcut("prev_row", "25 dk Kürek", 25, 240, SportType.ROWING.emoji, sportType = SportType.ROWING.name)
+    ),
+    quickWorkoutCandidates = QuickShortcutsResolver.allSportCategoryPresets(AppLanguage.TR),
     totalCaloriesBurned = 560,
     totalDurationMinutes = 75,
     targetCalories = 500,

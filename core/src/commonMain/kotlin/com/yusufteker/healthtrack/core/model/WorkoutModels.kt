@@ -240,7 +240,8 @@ enum class SportType(
                 lower.contains("dumbbell") || lower.contains("bodybuilding") || lower.contains("hipertrofi") ||
                 lower.contains("strength") || lower.contains("weight training") || lower.contains("weights") ||
                 gymRegex.containsMatchIn(lower) || lower.contains("bench") || lower.contains("squat") ||
-                lower.contains("deadlift")
+                lower.contains("deadlift") || lower.contains("leg press") || lower.contains("chest press") ||
+                lower.contains("pulldown") || lower.contains("makine") || lower.contains("machine")
 
         private fun matchesRunning(lower: String): Boolean =
             lower.contains("kosu") || lower.contains("running") || lower.contains("jogging") ||
@@ -646,5 +647,192 @@ object WorkoutTelemetryHelper {
         val explicitBurned = explicitWorkouts.sumOf { it.caloriesBurned.coerceAtLeast(0) }
         val netStepBurned = stepLog?.let { parseDailyStepTelemetry(it, explicitWorkouts).netCaloriesBurned } ?: 0
         return explicitBurned + netStepBurned
+    }
+}
+
+data class ReconciledWorkoutEstimate(
+    val durationMinutes: Int,
+    val caloriesBurned: Int,
+    val wasAdjusted: Boolean
+)
+
+/**
+ * Estimates realistic workout durations from free-form text (explicit minutes/hours OR strength set×rep notation
+ * such as "10x3", "3x12", "4 set 10 tekrar", "13 set") and reconciles inflated AI default durations (e.g. 30 min
+ * returned for a single 3×10 machine exercise).
+ */
+object WorkoutDurationEstimator {
+    private val hoursRegex = Regex(
+        """(\d+(?:[.,]\d+)?)\s*(?:saat|sa|hr|hrs|hour|hours)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val minutesRegex = Regex(
+        """(\d+)\s*(?:dk|dak|dakika|min|mins|minute|minutes)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val setsTimesRepsRegex = Regex(
+        """\b(\d{1,2})\s*[x×*]\s*(\d{1,2})\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val setsAndRepsWordsRegex = Regex(
+        """\b(\d{1,2})\s*set(?:s)?\s*(?:[x×*,/-]|\s)*(\d{1,2})\s*(?:tekrar|rep|reps)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val repsAndSetsWordsRegex = Regex(
+        """\b(\d{1,2})\s*(?:tekrar|rep|reps)\s*(?:[x×*,/-]|\s)*(\d{1,2})\s*set(?:s)?\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val standaloneSetsRegex = Regex(
+        """\b(\d{1,2})\s*set(?:s)?\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun extractExplicitDurationMinutes(rawText: String): Int? {
+        if (rawText.isBlank()) return null
+        var totalMinutes = 0.0
+        var matched = false
+        hoursRegex.findAll(rawText).forEach { match ->
+            val hours = match.groupValues[1].replace(',', '.').toDoubleOrNull()
+            if (hours != null && hours > 0.0 && hours <= 12.0) {
+                totalMinutes += hours * 60.0
+                matched = true
+            }
+        }
+        minutesRegex.findAll(rawText).forEach { match ->
+            val mins = match.groupValues[1].toIntOrNull()
+            if (mins != null && mins in 1..600) {
+                totalMinutes += mins
+                matched = true
+            }
+        }
+        return if (matched) totalMinutes.roundToInt().coerceIn(1, 600) else null
+    }
+
+    /**
+     * Estimates realistic duration in minutes for strength/machine workouts written with set/rep notation
+     * (e.g., "10x3 leg press" -> ~4 min, "4x12 bench press" -> ~6 min, "13 set" -> ~20 min).
+     * Returns null when the text does not specify sets/reps.
+     */
+    fun estimateSetRepDurationMinutes(rawText: String): Int? {
+        if (rawText.isBlank()) return null
+        val groups = mutableListOf<Pair<Int, Int>>() // (sets, reps)
+        var remaining = rawText
+
+        setsAndRepsWordsRegex.findAll(remaining).forEach { m ->
+            val sets = m.groupValues[1].toIntOrNull() ?: return@forEach
+            val reps = m.groupValues[2].toIntOrNull() ?: return@forEach
+            if (sets in 1..40 && reps in 1..100) {
+                groups.add(sets to reps)
+            }
+        }
+        remaining = setsAndRepsWordsRegex.replace(remaining, " ")
+
+        repsAndSetsWordsRegex.findAll(remaining).forEach { m ->
+            val reps = m.groupValues[1].toIntOrNull() ?: return@forEach
+            val sets = m.groupValues[2].toIntOrNull() ?: return@forEach
+            if (sets in 1..40 && reps in 1..100) {
+                groups.add(sets to reps)
+            }
+        }
+        remaining = repsAndSetsWordsRegex.replace(remaining, " ")
+
+        setsTimesRepsRegex.findAll(remaining).forEach { m ->
+            val first = m.groupValues[1].toIntOrNull() ?: return@forEach
+            val second = m.groupValues[2].toIntOrNull() ?: return@forEach
+            if (first !in 1..60 || second !in 1..60) return@forEach
+            // Disambiguate "10x3" vs "3x10": in gym notation, when one is <= 6 and the other is >= 6,
+            // the smaller value is sets and the larger is reps.
+            val (sets, reps) = when {
+                first <= 6 && second >= 6 -> first to second
+                second <= 6 && first >= 6 -> second to first
+                else -> first to second
+            }
+            groups.add(sets to reps)
+        }
+        remaining = setsTimesRepsRegex.replace(remaining, " ")
+
+        standaloneSetsRegex.findAll(remaining).forEach { m ->
+            val sets = m.groupValues[1].toIntOrNull() ?: return@forEach
+            if (sets in 1..50) {
+                // If user wrote something like "10x3 3 set", avoid double-counting an identical set count
+                val isDuplicateOfExisting = groups.size == 1 && groups.first().first == sets
+                if (!isDuplicateOfExisting) {
+                    groups.add(sets to 10)
+                }
+            }
+        }
+
+        if (groups.isEmpty()) return null
+
+        val totalSeconds = groups.sumOf { (sets, reps) ->
+            val workSecPerSet = (reps.coerceIn(4, 30) * 3.0).coerceIn(20.0, 60.0)
+            val restSecPerGap = if (sets >= 8) 55.0 else 60.0
+            val setupSec = 30.0
+            (sets * workSecPerSet) + ((sets - 1).coerceAtLeast(0) * restSecPerGap) + setupSec
+        }
+        return (totalSeconds / 60.0).roundToInt().coerceIn(2, 180)
+    }
+
+    /**
+     * Resolves duration for manual logging when the user did not fill the explicit manual duration field.
+     */
+    fun estimateForManualWorkout(rawText: String, detectedSport: SportType): Int {
+        extractExplicitDurationMinutes(rawText)?.let { return it }
+        estimateSetRepDurationMinutes(rawText)?.let { return it }
+        return detectedSport.defaultDurationMinutes
+    }
+
+    /**
+     * Sanity-checks an AI workout response against explicit minutes or set/rep math so a single machine
+     * exercise (e.g. "10x3 chest press") is not saved as an inflated 30-minute session.
+     */
+    fun reconcileAiEstimate(
+        rawText: String,
+        aiDurationMinutes: Int,
+        aiCaloriesBurned: Int,
+        userWeightKg: Double?
+    ): ReconciledWorkoutEstimate {
+        val safeWeight = (userWeightKg ?: 75.0).coerceIn(40.0, 180.0)
+        val explicitMin = extractExplicitDurationMinutes(rawText)
+        if (explicitMin != null) {
+            val resolvedDur = if (aiDurationMinutes <= 0) explicitMin else aiDurationMinutes
+            return ReconciledWorkoutEstimate(
+                durationMinutes = resolvedDur,
+                caloriesBurned = aiCaloriesBurned.coerceAtLeast(0),
+                wasAdjusted = resolvedDur != aiDurationMinutes
+            )
+        }
+
+        val setRepMin = estimateSetRepDurationMinutes(rawText)
+            ?: return ReconciledWorkoutEstimate(
+                durationMinutes = aiDurationMinutes.coerceAtLeast(0),
+                caloriesBurned = aiCaloriesBurned.coerceAtLeast(0),
+                wasAdjusted = false
+            )
+
+        val upperReasonable = (setRepMin * 1.65 + 4.0).roundToInt()
+        val isInflated = aiDurationMinutes <= 0 || aiDurationMinutes > upperReasonable
+        if (!isInflated) {
+            return ReconciledWorkoutEstimate(
+                durationMinutes = aiDurationMinutes,
+                caloriesBurned = aiCaloriesBurned.coerceAtLeast(0),
+                wasAdjusted = false
+            )
+        }
+
+        // Scale AI calories proportionally to the realistic duration, blended with MET 5.2 strength burn
+        val metBaselineKcal = (5.2 * safeWeight * (setRepMin / 60.0)).roundToInt().coerceAtLeast(15)
+        val scaledKcal = if (aiDurationMinutes > 0 && aiCaloriesBurned > 0) {
+            val ratioScaled = (aiCaloriesBurned.toDouble() * setRepMin / aiDurationMinutes.toDouble()).roundToInt()
+            ((ratioScaled * 0.65) + (metBaselineKcal * 0.35)).roundToInt().coerceAtLeast(15)
+        } else {
+            metBaselineKcal
+        }
+
+        return ReconciledWorkoutEstimate(
+            durationMinutes = setRepMin,
+            caloriesBurned = scaledKcal,
+            wasAdjusted = true
+        )
     }
 }

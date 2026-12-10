@@ -1,9 +1,11 @@
 package com.yusufteker.healthtrack.core.preferences
 
 import com.russhwolf.settings.Settings
+import com.yusufteker.healthtrack.core.model.FoodQuickShortcutsConfig
 import com.yusufteker.healthtrack.core.model.MealPlannerWeeklyQuota
 import com.yusufteker.healthtrack.core.model.RestModeConfig
 import com.yusufteker.healthtrack.core.model.UserSession
+import com.yusufteker.healthtrack.core.model.WorkoutQuickShortcutsConfig
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.getWeekBoundsIso
@@ -42,6 +44,12 @@ class NutritionPreferences(
 
     private val _favoriteFoodIngredientsFlow = MutableStateFlow(getFavoriteFoodIngredients())
     val favoriteFoodIngredientsFlow: StateFlow<Set<String>> = _favoriteFoodIngredientsFlow.asStateFlow()
+
+    private val _workoutQuickShortcutsFlow = MutableStateFlow(getWorkoutQuickShortcutsConfig())
+    val workoutQuickShortcutsFlow: StateFlow<WorkoutQuickShortcutsConfig> = _workoutQuickShortcutsFlow.asStateFlow()
+
+    private val _foodQuickShortcutsFlow = MutableStateFlow(getFoodQuickShortcutsConfig())
+    val foodQuickShortcutsFlow: StateFlow<FoodQuickShortcutsConfig> = _foodQuickShortcutsFlow.asStateFlow()
 
     // ── Hidden Frequent Foods ────────────────────────────────────────────
 
@@ -239,6 +247,48 @@ class NutritionPreferences(
         return disabled
     }
 
+    // ── Quick Workout & Food Shortcuts (App + Home Screen Widgets) ──────
+
+    fun getWorkoutQuickShortcutsConfig(userId: Int = currentUserIdProvider()): WorkoutQuickShortcutsConfig {
+        if (userId == 0) return WorkoutQuickShortcutsConfig()
+        val raw = settings.getStringOrNull("${KEY_WORKOUT_QUICK_SHORTCUTS}_$userId") ?: return WorkoutQuickShortcutsConfig()
+        return runCatching {
+            json.decodeFromString<WorkoutQuickShortcutsConfig>(raw)
+        }.getOrDefault(WorkoutQuickShortcutsConfig())
+    }
+
+    fun saveWorkoutQuickShortcutsConfig(
+        config: WorkoutQuickShortcutsConfig,
+        userId: Int = currentUserIdProvider()
+    ) {
+        if (userId == 0) return
+        val sanitized = config.copy(pinnedItems = config.pinnedItems.take(6))
+        settings.putString("${KEY_WORKOUT_QUICK_SHORTCUTS}_$userId", json.encodeToString(sanitized))
+        if (userId == currentUserIdProvider()) {
+            _workoutQuickShortcutsFlow.value = sanitized
+        }
+    }
+
+    fun getFoodQuickShortcutsConfig(userId: Int = currentUserIdProvider()): FoodQuickShortcutsConfig {
+        if (userId == 0) return FoodQuickShortcutsConfig()
+        val raw = settings.getStringOrNull("${KEY_FOOD_QUICK_SHORTCUTS}_$userId") ?: return FoodQuickShortcutsConfig()
+        return runCatching {
+            json.decodeFromString<FoodQuickShortcutsConfig>(raw)
+        }.getOrDefault(FoodQuickShortcutsConfig())
+    }
+
+    fun saveFoodQuickShortcutsConfig(
+        config: FoodQuickShortcutsConfig,
+        userId: Int = currentUserIdProvider()
+    ) {
+        if (userId == 0) return
+        val sanitized = config.copy(pinnedItems = config.pinnedItems.take(6))
+        settings.putString("${KEY_FOOD_QUICK_SHORTCUTS}_$userId", json.encodeToString(sanitized))
+        if (userId == currentUserIdProvider()) {
+            _foodQuickShortcutsFlow.value = sanitized
+        }
+    }
+
     // ── Guest Migration & Session Lifecycle ──────────────────────────────
 
     fun migrateFromGuest(targetUserId: Int, todayIso: String = getTodayIso()) {
@@ -262,6 +312,38 @@ class NutritionPreferences(
             val mergedFavorites = getFavoriteFoodIngredients(targetUserId) + guestFavorites
             setFavoriteFoodIngredients(mergedFavorites, targetUserId)
             settings.remove("${KEY_FAVORITE_FOOD_INGREDIENTS}_$guestUid")
+        }
+
+        val guestWorkoutShortcuts = getWorkoutQuickShortcutsConfig(guestUid)
+        if (guestWorkoutShortcuts.pinnedItems.isNotEmpty() || guestWorkoutShortcuts.hiddenKeys.isNotEmpty()) {
+            val targetConfig = getWorkoutQuickShortcutsConfig(targetUserId)
+            val mergedPinned = (targetConfig.pinnedItems + guestWorkoutShortcuts.pinnedItems)
+                .distinctBy { it.title.trim().lowercase() }
+                .take(6)
+            saveWorkoutQuickShortcutsConfig(
+                targetConfig.copy(
+                    pinnedItems = mergedPinned,
+                    hiddenKeys = targetConfig.hiddenKeys + guestWorkoutShortcuts.hiddenKeys
+                ),
+                targetUserId
+            )
+            settings.remove("${KEY_WORKOUT_QUICK_SHORTCUTS}_$guestUid")
+        }
+
+        val guestFoodShortcuts = getFoodQuickShortcutsConfig(guestUid)
+        if (guestFoodShortcuts.pinnedItems.isNotEmpty() || guestFoodShortcuts.hiddenKeys.isNotEmpty()) {
+            val targetConfig = getFoodQuickShortcutsConfig(targetUserId)
+            val mergedPinned = (targetConfig.pinnedItems + guestFoodShortcuts.pinnedItems)
+                .distinctBy { it.name.trim().lowercase() }
+                .take(6)
+            saveFoodQuickShortcutsConfig(
+                targetConfig.copy(
+                    pinnedItems = mergedPinned,
+                    hiddenKeys = targetConfig.hiddenKeys + guestFoodShortcuts.hiddenKeys
+                ),
+                targetUserId
+            )
+            settings.remove("${KEY_FOOD_QUICK_SHORTCUTS}_$guestUid")
         }
 
         migrateGuestMealPlannerQuota(targetUserId = targetUserId, todayIso = todayIso)
@@ -297,11 +379,15 @@ class NutritionPreferences(
     fun reloadForUser(userId: Int) {
         _excludedFoodIngredientsFlow.value = getExcludedFoodIngredients(userId)
         _favoriteFoodIngredientsFlow.value = getFavoriteFoodIngredients(userId)
+        _workoutQuickShortcutsFlow.value = getWorkoutQuickShortcutsConfig(userId)
+        _foodQuickShortcutsFlow.value = getFoodQuickShortcutsConfig(userId)
     }
 
     fun resetInMemoryState() {
         _excludedFoodIngredientsFlow.value = emptySet()
         _favoriteFoodIngredientsFlow.value = emptySet()
+        _workoutQuickShortcutsFlow.value = WorkoutQuickShortcutsConfig()
+        _foodQuickShortcutsFlow.value = FoodQuickShortcutsConfig()
     }
 
     companion object {
@@ -314,6 +400,8 @@ class NutritionPreferences(
         private const val KEY_HIDDEN_FREQUENT_FOODS = "ht_hidden_frequent_foods"
         private const val KEY_EXCLUDED_FOOD_INGREDIENTS = "ht_excluded_food_ingredients"
         private const val KEY_FAVORITE_FOOD_INGREDIENTS = "ht_favorite_food_ingredients"
+        private const val KEY_WORKOUT_QUICK_SHORTCUTS = "ht_workout_quick_shortcuts"
+        private const val KEY_FOOD_QUICK_SHORTCUTS = "ht_food_quick_shortcuts"
         private const val KEY_REST_MODE_CONFIG = "ht_rest_mode_config"
         private const val KEY_MEAL_PLANNER_QUOTA_WEEK = "ht_meal_planner_quota_week"
         private const val KEY_MEAL_PLANNER_PLANS_USED = "ht_meal_planner_plans_used"

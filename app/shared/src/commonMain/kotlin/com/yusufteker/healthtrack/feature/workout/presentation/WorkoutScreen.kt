@@ -68,10 +68,13 @@ import com.yusufteker.healthtrack.core.utils.formatDayMonthYear
 import com.yusufteker.healthtrack.core.utils.formatDisplayDateTr
 import com.yusufteker.healthtrack.core.utils.getTodayIso
 import com.yusufteker.healthtrack.core.utils.rememberDeviceHealthBridge
+import com.yusufteker.healthtrack.core.utils.VoiceListeningBanner
 import com.yusufteker.healthtrack.core.utils.rememberSpeechToTextLauncher
 import com.yusufteker.healthtrack.core.utils.shiftDateIso
+import com.yusufteker.healthtrack.feature.workout.presentation.components.CustomizeQuickWorkoutsBottomSheet
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutActivityHistorySection
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutAutocompleteDropdown
+import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutQuickShortcutsStrip
 import com.yusufteker.healthtrack.feature.workout.presentation.components.applyWorkoutAutocompleteSelection
 import com.yusufteker.healthtrack.feature.workout.presentation.components.buildWorkoutAutocompleteSuggestions
 import com.yusufteker.healthtrack.app.WorkoutDashboardSection
@@ -117,6 +120,7 @@ fun WorkoutScreen(
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     var showManualFields by remember { mutableStateOf(false) }
+    var showCustomizeQuickWorkouts by remember { mutableStateOf(false) }
     var showStrainSheet by remember { mutableStateOf(false) }
     var workoutPendingDelete by remember { mutableStateOf<WorkoutLog?>(null) }
     var rawTextInput by remember { mutableStateOf(state.rawText) }
@@ -406,8 +410,10 @@ fun WorkoutScreen(
                                     "Hangi antrenmanı yaptınız? Sesinizle söyleyin...",
                                     "What workout did you do? Speak now..."
                                 )
+                                val isVoiceListening = speechLauncher.isListening
                                 IconButton(
                                     onClick = {
+                                        dismissKeyboard()
                                         speechLauncher.launch(voicePrompt) { spokenText ->
                                             val current = rawTextInput.trim()
                                             val updated = if (current.isBlank()) spokenText else "$current, $spokenText"
@@ -418,13 +424,20 @@ fun WorkoutScreen(
                                     modifier = Modifier
                                         .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(HealthColors.Primary.copy(alpha = 0.15f))
+                                        .background(
+                                            if (isVoiceListening) Color(0xFFEF4444)
+                                            else HealthColors.Primary.copy(alpha = 0.15f)
+                                        )
                                         .bounceClick()
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Mic,
-                                        contentDescription = str("Sesle Söyle", "Voice Input"),
-                                        tint = HealthColors.Primary,
+                                        imageVector = if (isVoiceListening) Icons.Default.Stop else Icons.Default.Mic,
+                                        contentDescription = if (isVoiceListening) {
+                                            str("Dinlemeyi Durdur", "Stop Listening")
+                                        } else {
+                                            str("Sesle Söyle", "Voice Input")
+                                        },
+                                        tint = if (isVoiceListening) Color.White else HealthColors.Primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -457,6 +470,8 @@ fun WorkoutScreen(
                     minLines = 1,
                     maxLines = 3
                 )
+
+                VoiceListeningBanner(speechLauncher = speechLauncher)
 
                 // Instant Past-Workout & Preset Autocomplete Dropdown
                 val workoutAutocompleteSuggestions = remember(rawTextInput, state.allWorkouts, lang) {
@@ -546,6 +561,20 @@ fun WorkoutScreen(
                     }
                 }
                 }
+
+                // Customizable Frequent / Recent / Favorite Quick-Log Strip (synced 1:1 with Home Screen Widget)
+                WorkoutQuickShortcutsStrip(
+                    shortcuts = state.quickWorkouts,
+                    mode = state.workoutShortcutsConfig.mode,
+                    onQuickLog = { shortcut ->
+                        dismissKeyboard()
+                        onIntent(WorkoutIntent.OnQuickLogWorkoutShortcut(shortcut))
+                    },
+                    onCustomizeClick = {
+                        dismissKeyboard()
+                        showCustomizeQuickWorkouts = true
+                    }
+                )
 
                 if (state.isGuest) {
                     Surface(
@@ -746,6 +775,18 @@ fun WorkoutScreen(
             burnedCalories = state.totalCaloriesBurned,
             workoutDurationMinutes = state.totalDurationMinutes,
             onDismiss = { showStrainSheet = false }
+        )
+    }
+
+    if (showCustomizeQuickWorkouts) {
+        CustomizeQuickWorkoutsBottomSheet(
+            currentConfig = state.workoutShortcutsConfig,
+            candidates = state.quickWorkoutCandidates,
+            onSave = { updatedConfig ->
+                onIntent(WorkoutIntent.OnSaveWorkoutShortcutsConfig(updatedConfig))
+                showCustomizeQuickWorkouts = false
+            },
+            onDismiss = { showCustomizeQuickWorkouts = false }
         )
     }
 }

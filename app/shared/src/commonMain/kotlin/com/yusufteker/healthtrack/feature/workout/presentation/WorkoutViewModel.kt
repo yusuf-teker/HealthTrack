@@ -8,9 +8,12 @@ import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.i18n.trEnFmt
 import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
 import com.yusufteker.healthtrack.core.model.HealthReminderType
+import com.yusufteker.healthtrack.core.model.QuickWorkoutShortcut
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.SyncStatus
+import com.yusufteker.healthtrack.core.model.WorkoutDurationEstimator
 import com.yusufteker.healthtrack.core.model.WorkoutLog
+import com.yusufteker.healthtrack.core.model.WorkoutQuickShortcutsConfig
 import com.yusufteker.healthtrack.core.model.WorkoutTelemetryHelper
 import com.yusufteker.healthtrack.core.model.WorkoutTitleFormatter
 import com.yusufteker.healthtrack.core.model.toDeviceHealthSnapshot
@@ -19,6 +22,7 @@ import com.yusufteker.healthtrack.core.network.HealthApiClient
 import com.yusufteker.healthtrack.core.network.TokenStorage
 import com.yusufteker.healthtrack.core.network.formatActionableApiError
 import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
+import com.yusufteker.healthtrack.core.sync.QuickShortcutsResolver
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.sync.WorkoutProgramGenerator
 import kotlinx.datetime.LocalDate
@@ -45,6 +49,7 @@ class WorkoutViewModel(
     private val reminderPrefs = tokenStorage.reminders
     private val popupPrefs = tokenStorage.popups
     private val deviceSyncPrefs = tokenStorage.deviceSync
+    private val nutritionPrefs = tokenStorage.nutrition
 
     private val _state = MutableStateFlow(
         WorkoutState(
@@ -64,6 +69,27 @@ class WorkoutViewModel(
     private var programObservationJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            combine(
+                nutritionPrefs.workoutQuickShortcutsFlow,
+                LocalizationManager.languageFlow
+            ) { config, lang -> config to lang }.collect { (config, lang) ->
+                _state.update { current ->
+                    current.copy(
+                        workoutShortcutsConfig = config,
+                        quickWorkouts = QuickShortcutsResolver.resolveQuickWorkouts(
+                            allWorkouts = current.allWorkouts,
+                            config = config,
+                            language = lang
+                        ),
+                        quickWorkoutCandidates = QuickShortcutsResolver.collectWorkoutCandidates(
+                            allWorkouts = current.allWorkouts,
+                            language = lang
+                        )
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             combine(
                 deviceSyncPrefs.hasConnectedDeviceFlow,
@@ -232,6 +258,8 @@ class WorkoutViewModel(
                 val next = if (it.activitySportFilter == intent.sport) null else intent.sport
                 it.copy(activitySportFilter = next)
             }
+            is WorkoutIntent.OnQuickLogWorkoutShortcut -> quickLogWorkoutShortcut(intent.shortcut)
+            is WorkoutIntent.OnSaveWorkoutShortcutsConfig -> saveWorkoutShortcutsConfig(intent.config)
         }
     }
 
@@ -286,7 +314,23 @@ class WorkoutViewModel(
                     compareByDescending<WorkoutLog> { it.date }
                         .thenByDescending { it.updatedAt }
                 )
-                _state.update { it.copy(allWorkouts = sorted) }
+                val lang = LocalizationManager.currentLanguage
+                val config = nutritionPrefs.getWorkoutQuickShortcutsConfig(userId)
+                _state.update {
+                    it.copy(
+                        allWorkouts = sorted,
+                        workoutShortcutsConfig = config,
+                        quickWorkouts = QuickShortcutsResolver.resolveQuickWorkouts(
+                            allWorkouts = sorted,
+                            config = config,
+                            language = lang
+                        ),
+                        quickWorkoutCandidates = QuickShortcutsResolver.collectWorkoutCandidates(
+                            allWorkouts = sorted,
+                            language = lang
+                        )
+                    )
+                }
             }
         }
     }
@@ -362,10 +406,16 @@ class WorkoutViewModel(
             val result = apiClient.analyzeWorkout(rawText, weight, date)
             result.onSuccess { aiResult ->
                 val now = currentTime()
+                val reconciled = WorkoutDurationEstimator.reconcileAiEstimate(
+                    rawText = rawText,
+                    aiDurationMinutes = aiResult.durationMinutes,
+                    aiCaloriesBurned = aiResult.caloriesBurned,
+                    userWeightKg = weight
+                )
                 val cleanTitle = aiResult.title?.trim()?.takeIf { it.isNotBlank() }
                     ?: WorkoutTitleFormatter.formatDisplayTitle(
                         rawText = rawText,
-                        durationMinutes = aiResult.durationMinutes,
+                        durationMinutes = reconciled.durationMinutes,
                         aiAnalysis = aiResult.summary
                     )
                 val workout = WorkoutLog(
@@ -373,8 +423,8 @@ class WorkoutViewModel(
                     userId = userId,
                     date = date,
                     rawText = cleanTitle,
-                    caloriesBurned = aiResult.caloriesBurned,
-                    durationMinutes = aiResult.durationMinutes,
+                    caloriesBurned = reconciled.caloriesBurned,
+                    durationMinutes = reconciled.durationMinutes,
                     targetCalories = _state.value.targetCalories,
                     targetDurationMinutes = _state.value.targetDurationMinutes,
                     aiAnalysis = aiResult.summary,
@@ -396,7 +446,7 @@ class WorkoutViewModel(
                         manualCalories = "",
                         manualDuration = "",
                         selectedSport = null,
-                        infoMessage = trEnFmt("AI ile spor analizi tamamlandı: {0} kcal yakıldı.", "AI workout analysis complete: {0} kcal burned.", aiResult.caloriesBurned)
+                        infoMessage = trEnFmt("AI ile spor analizi tamamlandı: {0} kcal yakıldı.", "AI workout analysis complete: {0} kcal burned.", reconciled.caloriesBurned)
                     )
                 }
                 launch { syncEngine.sync() }
@@ -478,22 +528,16 @@ class WorkoutViewModel(
             return
         }
 
-        val parsedDurationFromText = Regex("""(\d+)\s*(?:dk|dakika|min)\b""", RegexOption.IGNORE_CASE)
-            .find(rawText)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.toIntOrNull()
-            ?.takeIf { it in 1..600 }
         val detectedSport = SportType.fromRawText(rawText)
         val dur = parsedDur ?: if (rawText.isNotBlank()) {
-            parsedDurationFromText ?: detectedSport.defaultDurationMinutes
+            WorkoutDurationEstimator.estimateForManualWorkout(rawText, detectedSport)
         } else {
             0
         }
         val weightScale = (snapshot.userWeightKg / 75.0).coerceIn(0.6, 1.8)
         val cal = parsedCal ?: if (rawText.isNotBlank()) {
             val baseDur = detectedSport.defaultDurationMinutes.coerceAtLeast(1).toDouble()
-            (detectedSport.defaultCalories * (dur / baseDur) * weightScale).roundToInt().coerceAtLeast(30)
+            (detectedSport.defaultCalories * (dur / baseDur) * weightScale).roundToInt().coerceAtLeast(15)
         } else {
             0
         }
@@ -537,6 +581,65 @@ class WorkoutViewModel(
                 )
             }
             launch { syncEngine.sync() }
+        }
+    }
+
+    private fun quickLogWorkoutShortcut(shortcut: QuickWorkoutShortcut) {
+        val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: return
+        val snapshot = _state.value
+        viewModelScope.launch {
+            val now = currentTime()
+            val workout = WorkoutLog(
+                id = Uuid.random().toString(),
+                userId = userId,
+                date = snapshot.selectedDate,
+                rawText = shortcut.title,
+                caloriesBurned = shortcut.caloriesBurned.coerceAtLeast(0),
+                durationMinutes = shortcut.durationMinutes.coerceAtLeast(0),
+                targetCalories = snapshot.targetCalories,
+                targetDurationMinutes = snapshot.targetDurationMinutes,
+                aiAnalysis = trEn("Hızlı spor kısayolu", "Quick workout shortcut"),
+                createdAt = now,
+                updatedAt = now,
+                syncStatus = SyncStatus.PENDING
+            )
+            database.upsertWorkout(workout)
+            com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy.markDomainEngaged(
+                tokenStorage = tokenStorage,
+                type = com.yusufteker.healthtrack.core.model.HealthReminderType.WORKOUT,
+                nowMs = now
+            )
+            _state.update {
+                it.copy(
+                    infoMessage = trEnFmt(
+                        "✓ {0} (-{1} kcal) eklendi.",
+                        "✓ Logged {0} (-{1} kcal).",
+                        shortcut.title,
+                        shortcut.caloriesBurned
+                    )
+                )
+            }
+            launch { syncEngine.sync() }
+        }
+    }
+
+    private fun saveWorkoutShortcutsConfig(config: WorkoutQuickShortcutsConfig) {
+        val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: return
+        nutritionPrefs.saveWorkoutQuickShortcutsConfig(config, userId)
+        val lang = LocalizationManager.currentLanguage
+        _state.update { current ->
+            current.copy(
+                workoutShortcutsConfig = config,
+                quickWorkouts = QuickShortcutsResolver.resolveQuickWorkouts(
+                    allWorkouts = current.allWorkouts,
+                    config = config,
+                    language = lang
+                ),
+                infoMessage = trEn(
+                    "Hızlı sporların güncellendi ve widget ile senkronize edildi.",
+                    "Quick workouts updated and synced to your widget."
+                )
+            )
         }
     }
 

@@ -2,9 +2,11 @@ package com.yusufteker.healthtrack.feature.workout.presentation
 
 import com.yusufteker.healthtrack.core.model.DailyStepTelemetry
 import com.yusufteker.healthtrack.core.model.DeviceHealthSnapshot
+import com.yusufteker.healthtrack.core.model.QuickWorkoutShortcut
 import com.yusufteker.healthtrack.core.model.SportType
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.model.WorkoutProgram
+import com.yusufteker.healthtrack.core.model.WorkoutQuickShortcutsConfig
 import com.yusufteker.healthtrack.core.network.HealthAiQuotaDto
 import com.yusufteker.healthtrack.core.sync.WorkoutActivityRange
 import com.yusufteker.healthtrack.core.sync.WorkoutChartMetric
@@ -41,7 +43,10 @@ data class WorkoutState(
     val activityRange: WorkoutActivityRange = WorkoutActivityRange.DAY,
     val activityMetric: WorkoutChartMetric = WorkoutChartMetric.CALORIES,
     val activityPeriodOffset: Int = 0,
-    val activitySportFilter: SportType? = null
+    val activitySportFilter: SportType? = null,
+    val quickWorkouts: List<QuickWorkoutShortcut> = emptyList(),
+    val quickWorkoutCandidates: List<QuickWorkoutShortcut> = emptyList(),
+    val workoutShortcutsConfig: WorkoutQuickShortcutsConfig = WorkoutQuickShortcutsConfig()
 ) {
     val calorieProgress: Float
         get() = if (targetCalories > 0) (totalCaloriesBurned.toFloat() / targetCalories).coerceIn(0f, 1f) else 0f
@@ -75,6 +80,8 @@ sealed interface WorkoutIntent {
     data class OnActivityMetricChanged(val metric: WorkoutChartMetric) : WorkoutIntent
     data class OnActivityPeriodShifted(val delta: Int) : WorkoutIntent
     data class OnActivitySportFilterToggled(val sport: SportType?) : WorkoutIntent
+    data class OnQuickLogWorkoutShortcut(val shortcut: QuickWorkoutShortcut) : WorkoutIntent
+    data class OnSaveWorkoutShortcutsConfig(val config: WorkoutQuickShortcutsConfig) : WorkoutIntent
 }
 
 sealed interface WorkoutEffect {

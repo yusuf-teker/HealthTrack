@@ -17,6 +17,7 @@ import com.yusufteker.healthtrack.core.sync.BioTelemetryScoreEngine
 import com.yusufteker.healthtrack.core.sync.DailyMealPlanEngine
 import com.yusufteker.healthtrack.core.sync.MealRoutineEngine
 import com.yusufteker.healthtrack.core.sync.MealRoutineSuggestion
+import com.yusufteker.healthtrack.core.sync.QuickShortcutsResolver
 import com.yusufteker.healthtrack.core.sync.SmartMealEngine
 import com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy
 import com.yusufteker.healthtrack.core.sync.SyncEngine
@@ -271,6 +272,29 @@ class FoodViewModel(
             deviceSyncPrefs.sleepRecordsFlow.collect { records ->
                 cachedSleepRecords = records
                 _state.update { recomputeBioTelemetry(it) }
+            }
+        }
+        viewModelScope.launch {
+            combine(
+                nutritionPrefs.foodQuickShortcutsFlow,
+                LocalizationManager.languageFlow
+            ) { config, lang -> config to lang }.collect { (config, lang) ->
+                _state.update { current ->
+                    current.copy(
+                        foodShortcutsConfig = config,
+                        quickFoodShortcuts = QuickShortcutsResolver.resolveQuickFoods(
+                            allFoods = cachedAllFoodLogs,
+                            customFoods = current.customFoods,
+                            config = config,
+                            language = lang
+                        ),
+                        quickFoodCandidates = QuickShortcutsResolver.collectFoodCandidates(
+                            allFoods = cachedAllFoodLogs,
+                            customFoods = current.customFoods,
+                            language = lang
+                        )
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -635,6 +659,41 @@ class FoodViewModel(
                     )
                 }
             }
+            is FoodIntent.OnQuickAddFoodShortcut -> {
+                val s = intent.shortcut
+                addItem(
+                    name = s.name,
+                    portion = s.portion,
+                    calories = s.calories,
+                    proteinG = s.proteinG,
+                    carbsG = s.carbsG,
+                    fatG = s.fatG,
+                    fiberG = s.fiberG,
+                    mealSlot = _state.value.selectedMealSlot
+                )
+            }
+            is FoodIntent.OnSaveFoodShortcutsConfig -> {
+                val userId = tokenStorage.getUserId()
+                if (userId != 0) {
+                    nutritionPrefs.saveFoodQuickShortcutsConfig(intent.config, userId)
+                    val lang = LocalizationManager.currentLanguage
+                    _state.update { current ->
+                        current.copy(
+                            foodShortcutsConfig = intent.config,
+                            quickFoodShortcuts = QuickShortcutsResolver.resolveQuickFoods(
+                                allFoods = cachedAllFoodLogs,
+                                customFoods = current.customFoods,
+                                config = intent.config,
+                                language = lang
+                            ),
+                            infoMessage = trEn(
+                                "Favori yemeklerin güncellendi ve widget ile senkronize edildi.",
+                                "Favorite foods updated and synced to your widget."
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -740,7 +799,25 @@ class FoodViewModel(
         customFoodsObservationJob?.cancel()
         customFoodsObservationJob = viewModelScope.launch {
             database.observeCustomFoods(userId).collect { list ->
-                _state.update { it.copy(customFoods = list) }
+                val lang = LocalizationManager.currentLanguage
+                val config = nutritionPrefs.getFoodQuickShortcutsConfig(userId)
+                _state.update {
+                    it.copy(
+                        customFoods = list,
+                        foodShortcutsConfig = config,
+                        quickFoodShortcuts = QuickShortcutsResolver.resolveQuickFoods(
+                            allFoods = cachedAllFoodLogs,
+                            customFoods = list,
+                            config = config,
+                            language = lang
+                        ),
+                        quickFoodCandidates = QuickShortcutsResolver.collectFoodCandidates(
+                            allFoods = cachedAllFoodLogs,
+                            customFoods = list,
+                            language = lang
+                        )
+                    )
+                }
             }
         }
     }
@@ -792,6 +869,8 @@ class FoodViewModel(
                 val yesterdayItems = resolveYesterdayItemsFor(selectedDate)
                 val yesterdayBySlot = computeYesterdayItemsBySlot(yesterdayItems)
 
+                val lang = LocalizationManager.currentLanguage
+                val shortcutsConfig = nutritionPrefs.getFoodQuickShortcutsConfig(userId)
                 _state.update { current ->
                     val routine = computeRoutineSuggestion(
                         selectedDate = selectedDate,
@@ -804,7 +883,19 @@ class FoodViewModel(
                         yesterdayItems = yesterdayItems,
                         yesterdayTotalCalories = yesterdayItems.sumOf { y -> y.calories },
                         yesterdayItemsBySlot = yesterdayBySlot,
-                        routineSuggestion = routine
+                        routineSuggestion = routine,
+                        foodShortcutsConfig = shortcutsConfig,
+                        quickFoodShortcuts = QuickShortcutsResolver.resolveQuickFoods(
+                            allFoods = sortedLogs,
+                            customFoods = current.customFoods,
+                            config = shortcutsConfig,
+                            language = lang
+                        ),
+                        quickFoodCandidates = QuickShortcutsResolver.collectFoodCandidates(
+                            allFoods = sortedLogs,
+                            customFoods = current.customFoods,
+                            language = lang
+                        )
                     )
                 }
                 updateSmartMealsAndSynergy()

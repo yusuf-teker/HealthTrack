@@ -48,29 +48,106 @@
         android:id="@+id/widget_standalone_ai_input"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="9dp"
         android:background="@drawable/bg_widget_input_dark"
         android:ellipsize="end"
         android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="10dp"
-        android:text="✨ Ne yedin? Örn: 2 yumurta, 1 dilim ekmek..."
+        android:paddingStart="11dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="11dp"
+        android:paddingBottom="9dp"
+        android:text="✨ Ne yedin? Yaz (AI hesaplar)..."
         android:textColor="#CBD5E1"
-        android:textSize="11sp" />
+        android:textSize="11sp"
+        android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/widget_standalone_ai_btn"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:background="@drawable/bg_widget_btn_primary"
-        android:gravity="center"
-        android:paddingTop="9dp"
-        android:paddingBottom="9dp"
-        android:text="✨ AI ile Hesapla &amp; Öğüne Ekle"
-        android:textColor="#FFFFFF"
-        android:textSize="12sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_standalone_food_prev"
+            android:layout_width="22dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_widget_pill_action"
+            android:gravity="center"
+            android:text="‹"
+            android:textColor="#38BDF8"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/widget_standalone_food_0"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_pill_cyan"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:paddingStart="4dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="7dp"
+            android:text="🥚 Yumurta\n+144 kcal"
+            android:textColor="#38BDF8"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_standalone_food_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_pill_cyan"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:paddingStart="4dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="7dp"
+            android:text="🍗 Tavuk\n+248 kcal"
+            android:textColor="#38BDF8"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_standalone_food_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_pill_cyan"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:paddingStart="4dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="7dp"
+            android:text="🥣 Yulaf\n+190 kcal"
+            android:textColor="#38BDF8"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_standalone_food_next"
+            android:layout_width="22dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_widget_pill_action"
+            android:gravity="center"
+            android:text="›"
+            android:textColor="#38BDF8"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
 </LinearLayout>

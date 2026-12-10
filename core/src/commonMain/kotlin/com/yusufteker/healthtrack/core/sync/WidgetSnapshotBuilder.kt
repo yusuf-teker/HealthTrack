@@ -53,6 +53,7 @@ class WidgetSnapshotBuilder(
 
         val foods = database.getFoods(userId, todayIso)
         val allFoods = database.getAllFoods(userId)
+        val customFoods = database.getCustomFoods(userId)
         val workoutsToday = database.getWorkouts(userId, todayIso)
         val allWorkouts = database.getAllWorkouts(userId)
         val weights = database.getWeights(userId)
@@ -108,6 +109,21 @@ class WidgetSnapshotBuilder(
             protectedRestDates = tokenStorage.nutrition.getRestModeConfig(todayIso).allProtectedDatesUpTo(todayIso)
         )
 
+        val activeLang = LocalizationManager.currentLanguage
+        val workoutShortcuts = QuickShortcutsResolver.resolveQuickWorkouts(
+            allWorkouts = allWorkouts,
+            config = tokenStorage.nutrition.getWorkoutQuickShortcutsConfig(userId),
+            language = activeLang,
+            limit = QuickShortcutsResolver.MAX_WIDGET_SHORTCUTS
+        )
+        val foodShortcuts = QuickShortcutsResolver.resolveQuickFoods(
+            allFoods = allFoods,
+            customFoods = customFoods,
+            config = tokenStorage.nutrition.getFoodQuickShortcutsConfig(userId),
+            language = activeLang,
+            limit = QuickShortcutsResolver.MAX_WIDGET_SHORTCUTS
+        )
+
         return WidgetTelemetrySnapshot(
             userId = userId,
             dateIso = todayIso,
@@ -132,7 +148,9 @@ class WidgetSnapshotBuilder(
             themeAccentId = accentId,
             isDarkTheme = isDark,
             languageCode = langCode,
-            updatedAtMs = currentTimeMillis()
+            updatedAtMs = currentTimeMillis(),
+            quickWorkouts = workoutShortcuts,
+            quickFoods = foodShortcuts
         )
     }
 
@@ -149,10 +167,17 @@ class WidgetSnapshotBuilder(
             database.observeNutritionGoal(userId)
         ) { _, _, _, _, _ -> Unit }
 
+        val shortcutsFlow = combine(
+            tokenStorage.nutrition.workoutQuickShortcutsFlow,
+            tokenStorage.nutrition.foodQuickShortcutsFlow,
+            database.observeCustomFoods(userId)
+        ) { _, _, _ -> Unit }
+
         return combine(
             dataFlow,
+            shortcutsFlow,
             LocalizationManager.languageFlow
-        ) { _, _ -> Unit }
+        ) { _, _, _ -> Unit }
             .debounce(250L)
             .combine(flowOf(Unit)) { _, _ ->
                 buildTodaySnapshot(userId = userId, todayIso = getTodayIso())

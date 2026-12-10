@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  */
 object MealPlannerMediaConfig {
     var r2BaseUrl: String = "https://pub-74d7aa2055a34f16adfe02e89cd2684a.r2.dev"
-    var mediaVersion: Int = 2
+    var mediaVersion: Int = 3
 
     fun resolveMediaUrl(relativePath: String): String? {
         val base = r2BaseUrl.trim().trimEnd('/')
