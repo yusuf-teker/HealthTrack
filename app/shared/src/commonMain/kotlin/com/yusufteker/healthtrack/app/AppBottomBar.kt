@@ -1,10 +1,12 @@
 package com.yusufteker.healthtrack.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.MilitaryTech
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -50,12 +53,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -280,16 +287,55 @@ private fun HealthTrackAiSparkleIcon(
     strokeWidth: Dp = 2.dp,
     gradientColors: List<Color>
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "healthtrack_ai_sparkle")
+    val totalCycleMs = 4600
+    val infiniteTransition = rememberInfiniteTransition(label = "healthtrack_ai_sparkle_camera")
 
-    val animProgress by infiniteTransition.animateFloat(
+    // Master loop: 0f..0.54f -> AI Sparkles, 0.54f..0.96f -> Camera (small -> big -> small)
+    val cycleProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            animation = tween(durationMillis = totalCycleMs, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "sparkle_progress"
+        label = "cycle_progress"
+    )
+
+    val cameraScale by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.2f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = totalCycleMs
+                0.2f at 0
+                0.2f at 2450 using FastOutSlowInEasing
+                1.08f at 2980 using FastOutSlowInEasing
+                1.0f at 3200 using FastOutSlowInEasing
+                1.0f at 4050 using FastOutSlowInEasing
+                0.2f at 4420 using FastOutSlowInEasing
+                0.2f at totalCycleMs
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "camera_scale"
+    )
+
+    val cameraAlpha by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = totalCycleMs
+                0f at 0
+                0f at 2450
+                1f at 2760
+                1f at 4080
+                0f at 4420
+                0f at totalCycleMs
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "camera_alpha"
     )
 
     val glowAlpha by infiniteTransition.animateFloat(
@@ -313,64 +359,94 @@ private fun HealthTrackAiSparkleIcon(
     )
 
     val sparklePath = remember { Path() }
+    val sparklePhaseEnd = 0.54f
 
-    Canvas(modifier = modifier) {
-        val canvasWidth = size.width
-        val canvasHeight = size.height
-        val strokePx = strokeWidth.toPx()
-        val radius = (canvasWidth / 2f) - (strokePx / 2f)
-        val centerOffset = Offset(canvasWidth / 2f, canvasHeight / 2f)
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            if (cycleProgress > sparklePhaseEnd) return@Canvas
+            val canvasWidth = size.width
+            val canvasHeight = size.height
+            val strokePx = strokeWidth.toPx()
+            val radius = (canvasWidth / 2f) - (strokePx / 2f)
+            val centerOffset = Offset(canvasWidth / 2f, canvasHeight / 2f)
 
-        val rad = (rotationAngle * (PI / 180f)).toFloat()
-        val brush = Brush.linearGradient(
-            colors = gradientColors,
-            start = Offset(centerOffset.x - radius * cos(rad), centerOffset.y - radius * sin(rad)),
-            end = Offset(centerOffset.x + radius * cos(rad), centerOffset.y + radius * sin(rad))
-        )
+            val rad = (rotationAngle * (PI / 180f)).toFloat()
+            val brush = Brush.linearGradient(
+                colors = gradientColors,
+                start = Offset(centerOffset.x - radius * cos(rad), centerOffset.y - radius * sin(rad)),
+                end = Offset(centerOffset.x + radius * cos(rad), centerOffset.y + radius * sin(rad))
+            )
 
-        val glowStroke = Stroke(width = 1.dp.toPx())
-        val p = animProgress
-        for (spec in AI_SPARKLE_SPECS) {
-            val alpha = when {
-                p < spec.appearStart -> 0f
-                p in spec.appearStart..spec.appearEnd -> (p - spec.appearStart) / (spec.appearEnd - spec.appearStart)
-                p in spec.appearEnd..spec.fadeStart -> 1f
-                p in spec.fadeStart..spec.fadeEnd -> 1f - (p - spec.fadeStart) / (spec.fadeEnd - spec.fadeStart)
-                else -> 0f
-            }
-
-            if (alpha > 0f) {
-                val scale = when {
-                    p < spec.appearStart -> 0.3f
-                    p in spec.appearStart..spec.appearEnd -> 0.3f + 0.7f * ((p - spec.appearStart) / (spec.appearEnd - spec.appearStart))
+            val glowStroke = Stroke(width = 1.dp.toPx())
+            val p = (cycleProgress / sparklePhaseEnd).coerceIn(0f, 1f)
+            for (spec in AI_SPARKLE_SPECS) {
+                val alpha = when {
+                    p < spec.appearStart -> 0f
+                    p in spec.appearStart..spec.appearEnd -> (p - spec.appearStart) / (spec.appearEnd - spec.appearStart)
                     p in spec.appearEnd..spec.fadeStart -> 1f
-                    p in spec.fadeStart..spec.fadeEnd -> 1f - 0.3f * ((p - spec.fadeStart) / (spec.fadeEnd - spec.fadeStart))
-                    else -> 0.3f
+                    p in spec.fadeStart..spec.fadeEnd -> 1f - (p - spec.fadeStart) / (spec.fadeEnd - spec.fadeStart)
+                    else -> 0f
                 }
 
-                val cx = canvasWidth * spec.cxFraction
-                val cy = canvasHeight * spec.cyFraction
-                val r = canvasWidth * spec.radiusFraction * scale
+                if (alpha > 0f) {
+                    val scale = when {
+                        p < spec.appearStart -> 0.3f
+                        p in spec.appearStart..spec.appearEnd -> 0.3f + 0.7f * ((p - spec.appearStart) / (spec.appearEnd - spec.appearStart))
+                        p in spec.appearEnd..spec.fadeStart -> 1f
+                        p in spec.fadeStart..spec.fadeEnd -> 1f - 0.3f * ((p - spec.fadeStart) / (spec.fadeEnd - spec.fadeStart))
+                        else -> 0.3f
+                    }
 
-                sparklePath.reset()
-                sparklePath.moveTo(cx, cy - r)
-                sparklePath.quadraticTo(cx, cy, cx + r, cy)
-                sparklePath.quadraticTo(cx, cy, cx, cy + r)
-                sparklePath.quadraticTo(cx, cy, cx - r, cy)
-                sparklePath.quadraticTo(cx, cy, cx, cy - r)
-                sparklePath.close()
+                    val cx = canvasWidth * spec.cxFraction
+                    val cy = canvasHeight * spec.cyFraction
+                    val r = canvasWidth * spec.radiusFraction * scale
 
-                drawPath(
-                    path = sparklePath,
-                    brush = brush,
-                    alpha = alpha
-                )
-                drawPath(
-                    path = sparklePath,
-                    color = Color.White.copy(alpha = alpha * glowAlpha),
-                    style = glowStroke
-                )
+                    sparklePath.reset()
+                    sparklePath.moveTo(cx, cy - r)
+                    sparklePath.quadraticTo(cx, cy, cx + r, cy)
+                    sparklePath.quadraticTo(cx, cy, cx, cy + r)
+                    sparklePath.quadraticTo(cx, cy, cx - r, cy)
+                    sparklePath.quadraticTo(cx, cy, cx, cy - r)
+                    sparklePath.close()
+
+                    drawPath(
+                        path = sparklePath,
+                        brush = brush,
+                        alpha = alpha
+                    )
+                    drawPath(
+                        path = sparklePath,
+                        color = Color.White.copy(alpha = alpha * glowAlpha),
+                        style = glowStroke
+                    )
+                }
             }
+        }
+
+        if (cameraAlpha > 0.01f) {
+            Icon(
+                imageVector = Icons.Rounded.PhotoCamera,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer {
+                        scaleX = cameraScale
+                        scaleY = cameraScale
+                        alpha = cameraAlpha
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+                    .drawWithCache {
+                        val iconBrush = Brush.linearGradient(colors = gradientColors)
+                        onDrawWithContent {
+                            drawContent()
+                            drawRect(brush = iconBrush, blendMode = BlendMode.SrcAtop)
+                        }
+                    }
+            )
         }
     }
 }
