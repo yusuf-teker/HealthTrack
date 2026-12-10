@@ -2097,7 +2097,7 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { uriHandler.openUri("https://pulse-7b4z.onrender.com/privacy") },
+                            onClick = { uriHandler.openUri("https://healthtrack-38ke.onrender.com/privacy") },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -2110,7 +2110,7 @@ fun ProfileScreen(
                             )
                         }
                         OutlinedButton(
-                            onClick = { uriHandler.openUri("https://pulse-7b4z.onrender.com/terms") },
+                            onClick = { uriHandler.openUri("https://healthtrack-38ke.onrender.com/terms") },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)

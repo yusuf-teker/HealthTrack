@@ -9,7 +9,7 @@ export default defineConfig({
     proxy: {
       // Local development proxy to avoid CORS issues with Render backend
       '/api': {
-        target: 'https://pulse-7b4z.onrender.com',
+        target: 'https://healthtrack-38ke.onrender.com',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

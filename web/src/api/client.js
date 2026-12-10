@@ -1,11 +1,11 @@
 /**
  * HealthTrack & Planora Unified API Client
- * Connects to Render Backend (https://pulse-7b4z.onrender.com) and Neon PostgreSQL
+ * Connects to Render Backend (https://healthtrack-38ke.onrender.com) and Neon PostgreSQL
  */
 
 import { getStoredWebLanguage, tWeb } from '../context/LanguageContext';
 
-const DEFAULT_REMOTE_URL = 'https://pulse-7b4z.onrender.com';
+const DEFAULT_REMOTE_URL = 'https://healthtrack-38ke.onrender.com';
 
 // Automatically clean up any corrupted custom URL from earlier sessions
 if (typeof window !== 'undefined' && window.localStorage) {
@@ -25,7 +25,7 @@ export function getBaseUrl() {
   }
 
   // In production: only use window.location.origin when served directly by the backend itself
-  if (typeof window !== 'undefined' && window.location && window.location.hostname === 'pulse-7b4z.onrender.com') {
+  if (typeof window !== 'undefined' && window.location && window.location.hostname === 'healthtrack-38ke.onrender.com') {
     return window.location.origin;
   }
 

@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
                     )
                 )
                 .setPositiveButton(trEn("Gizlilik Politikası", "Privacy Policy", lang)) { _, _ ->
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://pulse-7b4z.onrender.com/privacy")))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://healthtrack-38ke.onrender.com/privacy")))
                 }
                 .setNegativeButton(trEn("Kapat", "Close", lang), null)
                 .show()

@@ -37,7 +37,7 @@ object HealthTrackRuntimeConfig {
  */
 class HealthApiClient(
     private val tokenStorage: TokenStorage,
-    private val baseUrl: String = "https://pulse-7b4z.onrender.com" // Planora Render backend
+    private val baseUrl: String = "https://healthtrack-38ke.onrender.com" // HealthTrack Render backend
 ) {
     private val json = Json {
         ignoreUnknownKeys = true

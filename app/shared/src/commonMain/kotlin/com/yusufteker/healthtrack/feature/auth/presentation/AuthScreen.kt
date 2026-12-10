@@ -759,7 +759,7 @@ fun AuthScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(
-                            onClick = { uriHandler.openUri("https://pulse-7b4z.onrender.com/privacy") },
+                            onClick = { uriHandler.openUri("https://healthtrack-38ke.onrender.com/privacy") },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
@@ -774,7 +774,7 @@ fun AuthScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         TextButton(
-                            onClick = { uriHandler.openUri("https://pulse-7b4z.onrender.com/terms") },
+                            onClick = { uriHandler.openUri("https://healthtrack-38ke.onrender.com/terms") },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
