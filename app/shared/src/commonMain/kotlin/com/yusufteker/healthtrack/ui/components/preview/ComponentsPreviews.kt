@@ -1205,3 +1205,43 @@ fun SleepScoreDetailSheetDarkPreview() {
         SleepScoreDetailSheet(sleepScore = sampleBioSleep, onDismiss = {})
     }
 }
+
+@Preview
+@Composable
+fun HealthBrandLoadingAnimationDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            HealthBrandLoadingAnimation(
+                size = 112.dp,
+                message = "Besin değerleri analiz ediliyor...",
+                staticProgress = 0.82f
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun HealthBrandLoadingAnimationLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            HealthBrandLoadingAnimation(
+                size = 112.dp,
+                message = "Antrenman planı hazırlanıyor...",
+                staticProgress = 0.82f
+            )
+        }
+    }
+}

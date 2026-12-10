@@ -157,6 +157,12 @@ class ChallengeModelsTest {
 
         val customTitle = autoWorkout.copy(title = "Yaz Fitliği Düellosu")
         assertEquals("Yaz Fitliği Düellosu", customTitle.localizedTitle(AppLanguage.EN))
+        assertFalse(autoWorkout.hasCustomTitle)
+        assertTrue(customTitle.hasCustomTitle)
+        assertEquals("Haftada 3 gün • Min 20 dk spor", autoWorkout.localizedPrimaryHeading(AppLanguage.TR))
+        assertEquals(null, autoWorkout.localizedSecondaryRuleSubtitle(AppLanguage.TR))
+        assertEquals("Yaz Fitliği Düellosu", customTitle.localizedPrimaryHeading(AppLanguage.TR))
+        assertEquals("Haftada 3 gün • Min 20 dk spor", customTitle.localizedSecondaryRuleSubtitle(AppLanguage.TR))
     }
 
     @Test

@@ -561,56 +561,17 @@ fun FoodScreen(
                         )
                     }
 
-                    // Compact 3-chip quick actions row (Fotoğraftan Kalori · Envanter · Hazır/Manuel)
+                    // Compact 2-chip quick actions row (Envanter · Hazır/Manuel)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = HealthColors.Primary.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.35f)),
-                            modifier = Modifier
-                                .weight(1.1f)
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable {
-                                    dismissKeyboard()
-                                    onIntent(FoodIntent.OnOpenPhotoScanSheet(FoodScanTarget.MEAL_PHOTO))
-                                }
-                                .bounceClick()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 7.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = null,
-                                    tint = HealthColors.Primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = str("Fotoğraftan", "From Photo"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = HealthColors.Primary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             modifier = Modifier
-                                .weight(0.95f)
+                                .weight(1f)
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
                                     initialStudioItem = null
@@ -680,88 +641,7 @@ fun FoodScreen(
                         }
                     }
 
-                    // 1-Tap Learned Routine / Yesterday Slot Suggestion Pill
-                    val routine = state.routineSuggestion
-                    AnimatedVisibility(
-                        visible = !hasText && routine != null,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        if (routine != null) {
-                            val itemPreview = routine.items.joinToString(", ") { it.name }
-                            val headerLabel = if (routine.isFromYesterdayFallback) {
-                                strFmt("🕒 Dünkü {0}", "🕒 Yesterday's {0}", routine.slot.localizedLabel(lang))
-                            } else {
-                                strFmt("✨ {0} Rutinin", "✨ Your {0} Routine", routine.slot.localizedLabel(lang))
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = HealthColors.Primary.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, HealthColors.Primary.copy(alpha = 0.28f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable { onIntent(FoodIntent.OnApplyRoutineSuggestion) }
-                                    ) {
-                                        Text(
-                                            text = "$headerLabel (${routine.totalCalories} kcal)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = HealthColors.Primary
-                                        )
-                                        Text(
-                                            text = itemPreview,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = HealthColors.Primary,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .clickable { onIntent(FoodIntent.OnApplyRoutineSuggestion) }
-                                                .bounceClick()
-                                        ) {
-                                            Text(
-                                                text = str("Ekle", "Add"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { onIntent(FoodIntent.OnDismissRoutineSuggestion) },
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = str("Gizle", "Dismiss"),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // Learned Routine / Yesterday Slot Suggestion Pill temporarily disabled per user preference
 
                     if (state.isGuest) {
                         Surface(
@@ -926,7 +806,7 @@ fun FoodScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(104.dp))
         }
 
         // ── Floating Toast Notifications (Auto-dismissing) ──
@@ -1245,12 +1125,15 @@ fun FoodScreen(
             FoodPhotoScanBottomSheet(
                 isAnalyzing = state.isPhotoScanAnalyzing,
                 initialTarget = state.photoScanTarget,
+                aiQuota = state.aiQuota,
+                hasCustomGeminiKey = state.hasCustomGeminiKey,
                 onAnalyze = { prompt, base64, target, customName, bitmap ->
                     onIntent(FoodIntent.OnAnalyzePhotoOrLabel(prompt, base64, target, customName, bitmap))
                 },
                 onLookupBarcode = { barcode, target, customName ->
                     onIntent(FoodIntent.OnLookupBarcode(barcode, target, customName))
                 },
+                onOpenPro = onOpenPremiumOffer,
                 onDismiss = { onIntent(FoodIntent.OnClosePhotoScanSheet) }
             )
         }

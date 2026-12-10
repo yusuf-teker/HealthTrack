@@ -16,10 +16,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
@@ -299,7 +301,7 @@ private fun AppContent(
                     )
                 }
 
-                navState.isPremiumScreenOpen && storeBillingClient.isStoreConnected -> {
+                navState.isPremiumScreenOpen -> {
                     @Suppress("DEPRECATION")
                     @OptIn(ExperimentalComposeUiApi::class)
                     BackHandler(enabled = true) { navState.closePremium() }
@@ -549,46 +551,35 @@ private fun MainDashboardShell(
         }
     }
 
+    var pendingPhotoScanTrigger by remember { mutableIntStateOf(0) }
+
     CompositionLocalProvider(
         LocalBottomBarVisibility provides bottomBarVisibility,
         LocalSpotlightController provides (if (navState.isMealPlannerCoachmarkVisible) mealPlannerSpotlightController else null)
     ) {
-        Scaffold(
-            snackbarHost = { HealthSnackbarHost(snackbarHostState) },
-            topBar = {
-                HealthTrackTopBar(
-                    session = session,
-                    gamificationSummary = gamificationSummary,
-                    hasProfileNotificationBadge = hasProfileNotificationBadge,
-                    isEcoSwitcherOpen = navState.isEcoSwitcherOpen,
-                    currentLanguage = currentLanguage,
-                    appLauncher = appLauncher,
-                    onToggleEcoSwitcher = { navState.isEcoSwitcherOpen = !navState.isEcoSwitcherOpen },
-                    onShowToast = onShowToast,
-                    onOpenGamificationOverview = { navState.gamificationSectionOpen = GamificationSection.OVERVIEW },
-                    onOpenAnalytics = { navState.isAnalyticsScreenOpen = true },
-                    onOpenLeaderboard = { navState.gamificationSectionOpen = GamificationSection.LEADERBOARD },
-                    onOpenProfile = {
-                        friendActivityMonitor.markNotificationsAsRead()
-                        navState.openProfile(ProfileTab.PROFILE_GOALS)
-                    }
-                )
-            },
-            bottomBar = {
-                HealthTrackBottomBar(
-                    tabOrder = tabOrder,
-                    selectedTab = selectedTab,
-                    isBottomBarVisible = bottomBarVisibility.value,
-                    isGuest = session.isGuest,
-                    pendingChallengeInvitesCount = pendingChallengeInvitesCount,
-                    currentLanguage = currentLanguage,
-                    onTabSelected = { tab ->
-                        val targetIndex = tabOrder.indexOf(tab).coerceAtLeast(0)
-                        coroutineScope.launch { pagerState.animateScrollToPage(targetIndex) }
-                    }
-                )
-            }
-        ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                snackbarHost = { HealthSnackbarHost(snackbarHostState) },
+                topBar = {
+                    HealthTrackTopBar(
+                        session = session,
+                        gamificationSummary = gamificationSummary,
+                        hasProfileNotificationBadge = hasProfileNotificationBadge,
+                        isEcoSwitcherOpen = navState.isEcoSwitcherOpen,
+                        currentLanguage = currentLanguage,
+                        appLauncher = appLauncher,
+                        onToggleEcoSwitcher = { navState.isEcoSwitcherOpen = !navState.isEcoSwitcherOpen },
+                        onShowToast = onShowToast,
+                        onOpenGamificationOverview = { navState.gamificationSectionOpen = GamificationSection.OVERVIEW },
+                        onOpenAnalytics = { navState.isAnalyticsScreenOpen = true },
+                        onOpenLeaderboard = { navState.gamificationSectionOpen = GamificationSection.LEADERBOARD },
+                        onOpenProfile = {
+                            friendActivityMonitor.markNotificationsAsRead()
+                            navState.openProfile(ProfileTab.PROFILE_GOALS)
+                        }
+                    )
+                }
+            ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -614,17 +605,15 @@ private fun MainDashboardShell(
                                 navState.isMealPlannerCoachmarkVisible = false
                                 navState.isMealPlannerOpen = true
                             },
-                            onOpenPremiumOffer = if (storeBillingClient.isStoreConnected) {
-                                { navState.openPremium("quota_exceeded") }
-                            } else null,
+                            onOpenPremiumOffer = { navState.openPremium("quota_exceeded") },
                             onOpenGuestAuth = { navState.isGuestAuthOpen = true },
-                            onShowToast = onShowToast
+                            onShowToast = onShowToast,
+                            photoScanTrigger = pendingPhotoScanTrigger,
+                            onConsumePhotoScanTrigger = { pendingPhotoScanTrigger = 0 }
                         )
 
                         HealthTab.WORKOUT -> WorkoutScreenRoot(
-                            onOpenPremiumOffer = if (storeBillingClient.isStoreConnected) {
-                                { navState.openPremium("quota_exceeded") }
-                            } else null,
+                            onOpenPremiumOffer = { navState.openPremium("quota_exceeded") },
                             onOpenGuestAuth = { navState.isGuestAuthOpen = true },
                             onOpenDeviceSettings = { navState.openDeviceSettings() },
                             onOpenWorkoutPlanner = { navState.isWorkoutPlannerOpen = true },
@@ -682,6 +671,28 @@ private fun MainDashboardShell(
                     )
                 }
             }
+        }
+
+            HealthTrackBottomBar(
+                tabOrder = tabOrder,
+                selectedTab = selectedTab,
+                isBottomBarVisible = bottomBarVisibility.value && !navState.isMealPlannerCoachmarkVisible,
+                isGuest = session.isGuest,
+                pendingChallengeInvitesCount = pendingChallengeInvitesCount,
+                currentLanguage = currentLanguage,
+                onTabSelected = { tab ->
+                    val targetIndex = tabOrder.indexOf(tab).coerceAtLeast(0)
+                    coroutineScope.launch { pagerState.animateScrollToPage(targetIndex) }
+                },
+                onAiButtonClick = {
+                    val foodIndex = tabOrder.indexOf(HealthTab.FOOD).coerceAtLeast(0)
+                    if (pagerState.currentPage != foodIndex) {
+                        coroutineScope.launch { pagerState.animateScrollToPage(foodIndex) }
+                    }
+                    pendingPhotoScanTrigger++
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 }

@@ -3,9 +3,9 @@
   "counts": {
     "appliances": 12,
     "swipe": 12,
-    "ingredients": 67,
+    "ingredients": 78,
     "recipes": 115,
-    "total": 206
+    "total": 217
   },
   "appliances": [
     "appliances/app_stovetop.webp",
@@ -437,6 +437,72 @@
       "labelTr": "Protein Tozu",
       "labelEn": "Protein Powder",
       "imagePath": "ingredients/ing_protein_powder.webp"
+    },
+    {
+      "iconKey": "ing_burger_bun",
+      "labelTr": "Hamburger Ekmeği",
+      "labelEn": "Burger Bun",
+      "imagePath": "ingredients/ing_burger_bun.webp"
+    },
+    {
+      "iconKey": "ing_patty",
+      "labelTr": "Köfte / Burger Köftesi",
+      "labelEn": "Beef Patty",
+      "imagePath": "ingredients/ing_patty.webp"
+    },
+    {
+      "iconKey": "ing_bacon",
+      "labelTr": "Bacon / Pastırma",
+      "labelEn": "Bacon",
+      "imagePath": "ingredients/ing_bacon.webp"
+    },
+    {
+      "iconKey": "ing_fries",
+      "labelTr": "Patates Kızartması",
+      "labelEn": "French Fries",
+      "imagePath": "ingredients/ing_fries.webp"
+    },
+    {
+      "iconKey": "ing_pickle",
+      "labelTr": "Turşu",
+      "labelEn": "Pickles",
+      "imagePath": "ingredients/ing_pickle.webp"
+    },
+    {
+      "iconKey": "ing_cream",
+      "labelTr": "Krema",
+      "labelEn": "Heavy Cream",
+      "imagePath": "ingredients/ing_cream.webp"
+    },
+    {
+      "iconKey": "ing_coffee",
+      "labelTr": "Kahve",
+      "labelEn": "Coffee",
+      "imagePath": "ingredients/ing_coffee.webp"
+    },
+    {
+      "iconKey": "ing_tea",
+      "labelTr": "Çay",
+      "labelEn": "Tea",
+      "imagePath": "ingredients/ing_tea.webp"
+    },
+    {
+      "iconKey": "ing_soup",
+      "labelTr": "Çorba",
+      "labelEn": "Soup",
+      "imagePath": "ingredients/ing_soup.webp"
+    },
+    {
+      "iconKey": "ing_dessert",
+      "labelTr": "Tatlı / Pasta",
+      "labelEn": "Dessert / Cake",
+      "imagePath": "ingredients/ing_dessert.webp"
+    },
+    {
+      "iconKey": "ing_drink",
+      "labelTr": "İçecek",
+      "labelEn": "Drink",
+      "imagePath": "ingredients/ing_drink.webp"
     }
   ],
   "recipes": [

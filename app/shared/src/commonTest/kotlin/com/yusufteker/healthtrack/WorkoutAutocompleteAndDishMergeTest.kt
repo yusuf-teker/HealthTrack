@@ -2,6 +2,7 @@ package com.yusufteker.healthtrack
 
 import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.FoodItem
+import com.yusufteker.healthtrack.core.model.IngredientIconCatalog
 import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.model.WorkoutLog
@@ -171,5 +172,35 @@ class WorkoutAutocompleteAndDishMergeTest {
         assertEquals("Kremalı Mantarlı Tavuk", merged.name)
         assertEquals(299, merged.calories)
         assertTrue(merged.formattedPortion.startsWith("225g"))
+    }
+
+    @Test
+    fun ingredientCatalogResolvesPhotoIngredientsToExpectedVisuals() {
+        val bun = IngredientIconCatalog.resolveByName("Hamburger Ekmeği")
+        assertEquals("ing_burger_bun", bun.iconKey)
+        assertEquals("ingredients/ing_burger_bun.webp", bun.r2RelativePath)
+
+        val patty = IngredientIconCatalog.resolveByName("Dana Burger Köftesi")
+        assertEquals("ing_patty", patty.iconKey)
+        assertEquals("ingredients/ing_patty.webp", patty.r2RelativePath)
+
+        val bacon = IngredientIconCatalog.resolveByName("Çıtır Bacon")
+        assertEquals("ing_bacon", bacon.iconKey)
+        assertEquals("🥓", bacon.emoji)
+        assertEquals("ingredients/ing_bacon.webp", bacon.r2RelativePath)
+
+        val cheddar = IngredientIconCatalog.resolveByName("Cheddar Peyniri")
+        assertEquals("ing_cheese", cheddar.iconKey)
+
+        val fries = IngredientIconCatalog.resolveByName("Patates Kızartması")
+        assertEquals("ing_fries", fries.iconKey)
+        assertEquals("🍟", fries.emoji)
+        assertEquals("ingredients/ing_fries.webp", fries.r2RelativePath)
+
+        val oliveOil = IngredientIconCatalog.resolveByName("Zeytinyağı")
+        assertEquals("ing_olive_oil", oliveOil.iconKey)
+
+        val blackPepper = IngredientIconCatalog.resolveByName("Karabiber")
+        assertEquals("ing_spice", blackPepper.iconKey)
     }
 }

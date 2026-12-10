@@ -27,6 +27,7 @@ import com.yusufteker.healthtrack.core.model.RestModeReason
 import com.yusufteker.healthtrack.core.model.SmartMealSuggestion
 import com.yusufteker.healthtrack.core.model.WaterEntry
 import com.yusufteker.healthtrack.core.network.FoodAiResultDto
+import com.yusufteker.healthtrack.core.network.HealthAiQuotaDto
 import com.yusufteker.healthtrack.core.sync.BioTelemetryScoreEngine
 import com.yusufteker.healthtrack.core.sync.MealRoutineSuggestion
 import com.yusufteker.healthtrack.feature.food.presentation.components.AddCustomFoodDialog
@@ -547,7 +548,9 @@ fun FoodPhotoScanBottomSheetPreviewDark() {
         FoodPhotoScanBottomSheet(
             isAnalyzing = false,
             initialTarget = FoodScanTarget.MEAL_PHOTO,
+            aiQuota = HealthAiQuotaDto(isPremium = false, dailyRemaining = 1, dailyLimit = 3),
             onAnalyze = { _, _, _, _, _ -> },
+            onOpenPro = {},
             onDismiss = {}
         )
     }
@@ -560,7 +563,24 @@ fun FoodPhotoScanBottomSheetPreviewLight() {
         FoodPhotoScanBottomSheet(
             isAnalyzing = false,
             initialTarget = FoodScanTarget.MEAL_PHOTO,
+            aiQuota = HealthAiQuotaDto(isPremium = false, dailyRemaining = 3, dailyLimit = 3),
             onAnalyze = { _, _, _, _, _ -> },
+            onOpenPro = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun FoodPhotoScanBottomSheetExhaustedPreviewDark() {
+    HealthTrackTheme(darkTheme = true) {
+        FoodPhotoScanBottomSheet(
+            isAnalyzing = false,
+            initialTarget = FoodScanTarget.MEAL_PHOTO,
+            aiQuota = HealthAiQuotaDto(isPremium = false, dailyRemaining = 0, dailyLimit = 3),
+            onAnalyze = { _, _, _, _, _ -> },
+            onOpenPro = {},
             onDismiss = {}
         )
     }
@@ -601,6 +621,82 @@ private val sampleMealPhotoAiResult = FoodAiResultDto(
         )
     )
 )
+
+private val sampleBurgerPhotoAiResult = FoodAiResultDto(
+    dishName = "Bacon Cheeseburger",
+    summary = "Yemeğin tamamı: Hamburger ekmeği, dana burger köftesi, çıtır bacon ve cheddar peyniri.",
+    totalCalories = 675,
+    items = listOf(
+        FoodItem(
+            id = "b1",
+            name = "Hamburger Ekmeği",
+            formattedPortion = "60g",
+            calories = 165,
+            proteinG = 5.5,
+            carbsG = 30.0,
+            fatG = 2.4
+        ),
+        FoodItem(
+            id = "b2",
+            name = "Dana Burger Köftesi",
+            formattedPortion = "120g",
+            calories = 290,
+            proteinG = 26.0,
+            carbsG = 1.0,
+            fatG = 20.0
+        ),
+        FoodItem(
+            id = "b3",
+            name = "Bacon",
+            formattedPortion = "25g",
+            calories = 125,
+            proteinG = 9.0,
+            carbsG = 0.4,
+            fatG = 9.8
+        ),
+        FoodItem(
+            id = "b4",
+            name = "Cheddar Peyniri",
+            formattedPortion = "25g",
+            calories = 95,
+            proteinG = 6.0,
+            carbsG = 0.5,
+            fatG = 7.8
+        )
+    )
+)
+
+@Preview
+@Composable
+fun FoodAiReviewBurgerPhotoPreviewDark() {
+    HealthTrackTheme(darkTheme = true) {
+        FoodAiReviewBottomSheet(
+            aiResult = sampleBurgerPhotoAiResult,
+            target = FoodScanTarget.MEAL_PHOTO,
+            selectedMealSlot = MealSlotType.LUNCH,
+            onMealSlotChange = {},
+            onDismiss = {},
+            onConfirm = {},
+            onSaveToInventory = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun FoodAiReviewBurgerPhotoPreviewLight() {
+    HealthTrackTheme(darkTheme = false) {
+        FoodAiReviewBottomSheet(
+            aiResult = sampleBurgerPhotoAiResult,
+            target = FoodScanTarget.MEAL_PHOTO,
+            selectedMealSlot = MealSlotType.LUNCH,
+            onMealSlotChange = {},
+            onDismiss = {},
+            onConfirm = {},
+            onSaveToInventory = {}
+        )
+    }
+}
 
 @Preview
 @Composable

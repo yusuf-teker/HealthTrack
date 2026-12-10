@@ -721,7 +721,7 @@ fun WorkoutScreen(
                 }
             }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(104.dp))
     }
 
     // ── Floating Toast Notifications (Auto-dismissing) ──

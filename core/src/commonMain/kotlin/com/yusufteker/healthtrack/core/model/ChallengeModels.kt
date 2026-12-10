@@ -432,14 +432,18 @@ private val defaultTrChallengeTitleRegex =
 private val defaultEnChallengeTitleRegex =
     Regex("^\\d+ Days/Wk (Workout|Calorie)\\b.*", RegexOption.IGNORE_CASE)
 
+val ChallengeDto.hasCustomTitle: Boolean
+    get() {
+        val trimmed = title.trim()
+        return trimmed.isNotEmpty() &&
+            !defaultTrChallengeTitleRegex.matches(trimmed) &&
+            !defaultEnChallengeTitleRegex.matches(trimmed)
+    }
+
 fun ChallengeDto.localizedTitle(
     language: AppLanguage = LocalizationManager.currentLanguage
 ): String {
-    val trimmed = title.trim()
-    val isDefaultAutoTitle = trimmed.isEmpty() ||
-        defaultTrChallengeTitleRegex.matches(trimmed) ||
-        defaultEnChallengeTitleRegex.matches(trimmed)
-    if (!isDefaultAutoTitle) return title
+    if (hasCustomTitle) return title
 
     if (isCoop) {
         val g = coopGoalTypeEnum
@@ -451,6 +455,29 @@ fun ChallengeDto.localizedTitle(
         ChallengeType.WORKOUT_DAYS -> trEnFmt("Haftada {0} Gün Spor ({1} dk)", "{0} Days/Wk Workout ({1}m)", targetDaysPerWeek, minWorkoutMinutes, lang = language)
         ChallengeType.CALORIE_LIMIT -> trEnFmt("Haftada {0} Gün Kalori (%{1})", "{0} Days/Wk Calorie (+{1}%)", targetDaysPerWeek, calorieTolerancePercent, lang = language)
     }
+}
+
+/**
+ * Primary heading text for cards/headers: uses the user's custom title when present,
+ * otherwise promotes [localizedRuleSummary] (or [localizedTitle] for co-op) directly
+ * so UI surfaces don't display two near-identical stacked lines.
+ */
+fun ChallengeDto.localizedPrimaryHeading(
+    language: AppLanguage = LocalizationManager.currentLanguage
+): String {
+    if (isCoop) return localizedTitle(language)
+    return if (hasCustomTitle) localizedTitle(language) else localizedRuleSummary(language)
+}
+
+/**
+ * Optional secondary subtitle shown below [localizedPrimaryHeading]: only returned
+ * when [hasCustomTitle] is true for competitive challenges (otherwise null to avoid repetition).
+ */
+fun ChallengeDto.localizedSecondaryRuleSubtitle(
+    language: AppLanguage = LocalizationManager.currentLanguage
+): String? {
+    if (isCoop) return null
+    return if (hasCustomTitle) localizedRuleSummary(language) else null
 }
 
 fun ChallengeDto.localizedRuleSummary(

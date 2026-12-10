@@ -600,4 +600,32 @@ class WeeklyMealPlannerEngineTest {
         assertEquals(0, upgradedQuota.plansRemaining)
         assertEquals(0, upgradedQuota.swapsRemaining)
     }
+
+    @Test
+    fun ingredientIconCatalogResolvesPhotoScanIngredientsToDedicatedR2Visuals() {
+        val expectedMappings = listOf(
+            "Hamburger Ekmeği" to "ing_burger_bun",
+            "Brioche Burger Bun" to "ing_burger_bun",
+            "Dana Burger Köftesi" to "ing_patty",
+            "Izgara Köfte" to "ing_patty",
+            "Bacon" to "ing_bacon",
+            "Dana Pastırma" to "ing_bacon",
+            "Patates Kızartması" to "ing_fries",
+            "Kornişon Turşu" to "ing_pickle",
+            "Krema" to "ing_cream",
+            "Cheddar Peyniri" to "ing_cheese",
+            "Tam Buğday Ekmeği" to "ing_bread",
+            "Americano Kahve" to "ing_coffee",
+            "Türk Çayı" to "ing_tea",
+            "Mercimek Çorbası" to "ing_soup",
+            "Çikolatalı Kek" to "ing_dessert",
+            "Limonata" to "ing_drink"
+        )
+
+        expectedMappings.forEach { (name, expectedKey) ->
+            val resolved = IngredientIconCatalog.resolveByName(name)
+            assertEquals(expectedKey, resolved.iconKey, "Expected '$name' to resolve to $expectedKey")
+            assertEquals("ingredients/$expectedKey.webp", resolved.r2RelativePath)
+        }
+    }
 }

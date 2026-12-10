@@ -5,6 +5,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.yusufteker.healthtrack.core.model.*
+import com.yusufteker.healthtrack.feature.challenge.presentation.components.ChallengeDetailSheetContent
 import com.yusufteker.healthtrack.feature.challenge.presentation.components.CreateChallengeSheetContent
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
 
@@ -119,14 +120,81 @@ private val sampleGroupCalorie = ChallengeDto(
     calorieTolerancePercent = 5,
     durationWeeks = 4,
     status = "ACTIVE",
+    rewardEmoji = "🍽️",
+    rewardTitle = "Hafta Sonu Brunch Ziyafeti",
     currentRoundNumber = 2,
     daysRemainingInRound = 5,
     isGroup = true,
     myInviteStatus = "ACCEPTED",
     participants = listOf(
-        ChallengeParticipantDto(userId = 1, name = "Yusuf Teker", roundPoints = 1, currentRoundQualifiedDays = 3, isCurrentUser = true, inviteStatus = "ACCEPTED"),
-        ChallengeParticipantDto(userId = 3, name = "Elif Kaya", roundPoints = 1, currentRoundQualifiedDays = 4, isCurrentUser = false, inviteStatus = "ACCEPTED"),
-        ChallengeParticipantDto(userId = 4, name = "Mert Demir", roundPoints = 0, currentRoundQualifiedDays = 2, isCurrentUser = false, inviteStatus = "ACCEPTED")
+        ChallengeParticipantDto(
+            userId = 1,
+            name = "Yusuf Teker",
+            roundPoints = 1,
+            currentRoundQualifiedDays = 3,
+            isCurrentUser = true,
+            inviteStatus = "ACCEPTED",
+            currentRoundDays = listOf(
+                ChallengeDayProgressDto("2026-12-07", 1, isQualified = true, isFuture = false, 2100, 2200),
+                ChallengeDayProgressDto("2026-12-08", 2, isQualified = true, isFuture = false, 2150, 2200),
+                ChallengeDayProgressDto("2026-12-09", 3, isQualified = false, isFuture = false, 2600, 2200),
+                ChallengeDayProgressDto("2026-12-10", 4, isQualified = true, isFuture = false, 1980, 2200),
+                ChallengeDayProgressDto("2026-12-11", 5, isQualified = false, isFuture = true, 0, 2200),
+                ChallengeDayProgressDto("2026-12-12", 6, isQualified = false, isFuture = true, 0, 2200),
+                ChallengeDayProgressDto("2026-12-13", 7, isQualified = false, isFuture = true, 0, 2200)
+            )
+        ),
+        ChallengeParticipantDto(
+            userId = 3,
+            name = "Elif Kaya",
+            roundPoints = 1,
+            currentRoundQualifiedDays = 4,
+            isCurrentUser = false,
+            inviteStatus = "ACCEPTED",
+            currentRoundDays = listOf(
+                ChallengeDayProgressDto("2026-12-07", 1, isQualified = true, isFuture = false, 1750, 1800),
+                ChallengeDayProgressDto("2026-12-08", 2, isQualified = true, isFuture = false, 1780, 1800),
+                ChallengeDayProgressDto("2026-12-09", 3, isQualified = true, isFuture = false, 1820, 1800),
+                ChallengeDayProgressDto("2026-12-10", 4, isQualified = true, isFuture = false, 1700, 1800),
+                ChallengeDayProgressDto("2026-12-11", 5, isQualified = false, isFuture = true, 0, 1800),
+                ChallengeDayProgressDto("2026-12-12", 6, isQualified = false, isFuture = true, 0, 1800),
+                ChallengeDayProgressDto("2026-12-13", 7, isQualified = false, isFuture = true, 0, 1800)
+            )
+        ),
+        ChallengeParticipantDto(
+            userId = 4,
+            name = "Mert Demir",
+            roundPoints = 0,
+            currentRoundQualifiedDays = 2,
+            isCurrentUser = false,
+            inviteStatus = "ACCEPTED",
+            currentRoundDays = listOf(
+                ChallengeDayProgressDto("2026-12-07", 1, isQualified = true, isFuture = false, 2300, 2400),
+                ChallengeDayProgressDto("2026-12-08", 2, isQualified = false, isFuture = false, 2900, 2400),
+                ChallengeDayProgressDto("2026-12-09", 3, isQualified = true, isFuture = false, 2350, 2400),
+                ChallengeDayProgressDto("2026-12-10", 4, isQualified = false, isFuture = false, 0, 2400),
+                ChallengeDayProgressDto("2026-12-11", 5, isQualified = false, isFuture = true, 0, 2400),
+                ChallengeDayProgressDto("2026-12-12", 6, isQualified = false, isFuture = true, 0, 2400),
+                ChallengeDayProgressDto("2026-12-13", 7, isQualified = false, isFuture = true, 0, 2400)
+            )
+        ),
+        ChallengeParticipantDto(
+            userId = 5,
+            name = "Can Aydın",
+            roundPoints = 0,
+            currentRoundQualifiedDays = 2,
+            isCurrentUser = false,
+            inviteStatus = "ACCEPTED",
+            currentRoundDays = listOf(
+                ChallengeDayProgressDto("2026-12-07", 1, isQualified = false, isFuture = false, 2700, 2300),
+                ChallengeDayProgressDto("2026-12-08", 2, isQualified = true, isFuture = false, 2210, 2300),
+                ChallengeDayProgressDto("2026-12-09", 3, isQualified = true, isFuture = false, 2290, 2300),
+                ChallengeDayProgressDto("2026-12-10", 4, isQualified = false, isFuture = false, 0, 2300),
+                ChallengeDayProgressDto("2026-12-11", 5, isQualified = false, isFuture = true, 0, 2300),
+                ChallengeDayProgressDto("2026-12-12", 6, isQualified = false, isFuture = true, 0, 2300),
+                ChallengeDayProgressDto("2026-12-13", 7, isQualified = false, isFuture = true, 0, 2300)
+            )
+        )
     )
 )
 
@@ -312,6 +380,38 @@ fun CreateCoopChallengeSheetLightPreview() {
                 isLoadingFriends = false,
                 isSubmitting = false,
                 errorMessage = null,
+                onIntent = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun ChallengeDetailGroupDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            ChallengeDetailSheetContent(
+                detail = ChallengeDetailDto(challenge = sampleGroupCalorie),
+                isNudging = false,
+                isLeaving = false,
+                onIntent = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun ChallengeDetailGroupLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            ChallengeDetailSheetContent(
+                detail = ChallengeDetailDto(challenge = sampleGroupCalorie),
+                isNudging = false,
+                isLeaving = false,
                 onIntent = {},
                 onDismiss = {}
             )

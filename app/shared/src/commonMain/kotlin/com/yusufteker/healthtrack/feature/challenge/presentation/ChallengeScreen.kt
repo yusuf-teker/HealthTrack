@@ -21,9 +21,14 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +37,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.yusufteker.healthtrack.core.i18n.trEn
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.utils.getTodayIso
@@ -223,7 +230,7 @@ fun ChallengeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(104.dp))
         }
 
         if (state.isLoadingDetail) {
@@ -465,9 +472,9 @@ private fun IncomingInviteCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = challenge.localizedTitle(lang),
+                        text = challenge.localizedPrimaryHeading(lang),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -494,16 +501,23 @@ private fun IncomingInviteCard(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = accent.copy(alpha = 0.12f)
-            ) {
-                Text(
-                    text = challenge.localizedRuleSummary(lang),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = accent,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
+            val inviteRuleBadge = if (challenge.isCoop) {
+                challenge.localizedRuleSummary(lang)
+            } else {
+                challenge.localizedSecondaryRuleSubtitle(lang)
+            }
+            if (inviteRuleBadge != null) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = accent.copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        text = inviteRuleBadge,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
             }
 
             ChallengeStakesBanner(challenge = challenge)
@@ -557,6 +571,8 @@ private fun DuelChallengeCard(
     val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
     val me = challenge.myParticipant
     val opp = challenge.opponentParticipant
+    val hasDays = !me?.currentRoundDays.isNullOrEmpty() || !opp?.currentRoundDays.isNullOrEmpty()
+    var showVerticalDays by remember(challenge.id) { mutableStateOf(false) }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -597,35 +613,46 @@ private fun DuelChallengeCard(
                     }
                     Column {
                         Text(
-                            text = challenge.localizedTitle(lang),
+                            text = challenge.localizedPrimaryHeading(lang),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        challenge.localizedSecondaryRuleSubtitle(lang)?.let { subtitle ->
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (hasDays) {
+                        LayoutModeToggleButton(
+                            isVerticalMode = showVerticalDays,
+                            accent = accent,
+                            onToggle = { showVerticalDays = !showVerticalDays }
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accent.copy(alpha = 0.15f)
+                    ) {
                         Text(
-                            text = challenge.localizedRuleSummary(lang),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = strFmt("{0}/{1}.H • {2}g", "W{0}/{1} • {2}d", challenge.currentRoundNumber, challenge.durationWeeks, challenge.daysRemainingInRound),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = accent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = accent.copy(alpha = 0.15f)
-                ) {
-                    Text(
-                        text = strFmt("{0}/{1}.H • {2}g", "W{0}/{1} • {2}d", challenge.currentRoundNumber, challenge.durationWeeks, challenge.daysRemainingInRound),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accent,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
             }
-
-            // Stakes Showcase (Reward / Penalty)
-            ChallengeStakesBanner(challenge = challenge)
 
             // VS Row
             Row(
@@ -637,6 +664,7 @@ private fun DuelChallengeCard(
                     targetDays = challenge.targetDaysPerWeek,
                     accent = accent,
                     isDark = isDark,
+                    showInlineDays = !showVerticalDays,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -661,7 +689,17 @@ private fun DuelChallengeCard(
                     targetDays = challenge.targetDaysPerWeek,
                     accent = accent,
                     isDark = isDark,
+                    showInlineDays = !showVerticalDays,
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (showVerticalDays && hasDays) {
+                DuelVerticalDaysMatrix(
+                    me = me,
+                    opp = opp,
+                    accent = accent,
+                    isDark = isDark
                 )
             }
         }
@@ -674,6 +712,7 @@ private fun ParticipantDuelColumn(
     targetDays: Int,
     accent: Color,
     isDark: Boolean,
+    showInlineDays: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -704,12 +743,88 @@ private fun ParticipantDuelColumn(
         )
         // Mini day indicators (7 days: green ✓ / red ✕ / today ring / future dot)
         val days = participant?.currentRoundDays.orEmpty()
-        if (days.isNotEmpty()) {
+        if (showInlineDays && days.isNotEmpty()) {
             ChallengeMiniDayIndicatorsRow(
                 days = days,
                 accent = accent,
                 isDark = isDark
             )
+        }
+    }
+}
+
+@Composable
+private fun DuelVerticalDaysMatrix(
+    me: ChallengeParticipantDto?,
+    opp: ChallengeParticipantDto?,
+    accent: Color,
+    isDark: Boolean
+) {
+    val todayIso = remember { getTodayIso() }
+    val meDays = me?.currentRoundDays.orEmpty().take(7)
+    val oppDays = opp?.currentRoundDays.orEmpty().take(7)
+    val rowCount = maxOf(meDays.size, oppDays.size)
+    if (rowCount == 0) return
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            for (idx in 0 until rowCount) {
+                val meDay = meDays.getOrNull(idx)
+                val oppDay = oppDays.getOrNull(idx)
+                val dayNumber = meDay?.dayIndex ?: oppDay?.dayIndex ?: (idx + 1)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (meDay != null) {
+                            ChallengeDayStatusDot(
+                                day = meDay,
+                                todayIso = todayIso,
+                                accent = accent,
+                                isDark = isDark,
+                                dotSize = 18.dp
+                            )
+                        }
+                    }
+                    Text(
+                        text = strFmt("G{0}", "D{0}", dayNumber),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(42.dp)
+                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (oppDay != null) {
+                            ChallengeDayStatusDot(
+                                day = oppDay,
+                                todayIso = todayIso,
+                                accent = accent,
+                                isDark = isDark,
+                                dotSize = 18.dp
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -728,45 +843,87 @@ private fun ChallengeMiniDayIndicatorsRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         days.take(7).forEach { d ->
-            val isMissedPast = !d.isFuture && !d.isQualified && d.date < todayIso
-            val isTodayPending = !d.isFuture && !d.isQualified && d.date == todayIso
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            d.isQualified -> Color(0xFF10B981)
-                            isMissedPast -> Color(0xFFEF4444)
-                            d.isFuture -> if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
-                            else -> Color.Transparent
-                        }
-                    )
-                    .then(
-                        if (isTodayPending) {
-                            Modifier.border(1.2.dp, accent.copy(alpha = 0.7f), CircleShape)
-                        } else {
-                            Modifier
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                when {
-                    d.isQualified -> Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(9.dp)
-                    )
-                    isMissedPast -> Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(9.dp)
-                    )
-                }
-            }
+            ChallengeDayStatusDot(
+                day = d,
+                todayIso = todayIso,
+                accent = accent,
+                isDark = isDark,
+                dotSize = 14.dp
+            )
         }
+    }
+}
+
+@Composable
+private fun ChallengeDayStatusDot(
+    day: ChallengeDayProgressDto,
+    todayIso: String,
+    accent: Color,
+    isDark: Boolean,
+    dotSize: Dp = 14.dp
+) {
+    val isMissedPast = !day.isFuture && !day.isQualified && day.date < todayIso
+    val isTodayPending = !day.isFuture && !day.isQualified && day.date == todayIso
+    val iconSize = (dotSize.value * 0.64f).dp
+    Box(
+        modifier = Modifier
+            .size(dotSize)
+            .clip(CircleShape)
+            .background(
+                when {
+                    day.isQualified -> Color(0xFF10B981)
+                    isMissedPast -> Color(0xFFEF4444)
+                    day.isFuture -> if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+                    else -> Color.Transparent
+                }
+            )
+            .then(
+                if (isTodayPending) {
+                    Modifier.border(1.4.dp, accent.copy(alpha = 0.75f), CircleShape)
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            day.isQualified -> Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(iconSize)
+            )
+            isMissedPast -> Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LayoutModeToggleButton(
+    isVerticalMode: Boolean,
+    accent: Color,
+    onToggle: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = accent.copy(alpha = 0.12f),
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onToggle)
+    ) {
+        Icon(
+            imageVector = if (isVerticalMode) Icons.Rounded.ViewAgenda else Icons.Rounded.ViewColumn,
+            contentDescription = str("Görünümü değiştir", "Toggle layout"),
+            tint = accent,
+            modifier = Modifier
+                .padding(5.dp)
+                .size(15.dp)
+        )
     }
 }
 
@@ -780,6 +937,8 @@ private fun GroupChallengeCard(
     val isWorkout = challenge.typeEnum == ChallengeType.WORKOUT_DAYS
     val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
     val accepted = challenge.participants.filter { it.inviteStatus == "ACCEPTED" }
+    val canShowSideBySide = accepted.size in 2..4
+    var useVerticalColumns by remember(challenge.id, accepted.size) { mutableStateOf(canShowSideBySide) }
     val displayRows = accepted.take(5).let { top5 ->
         val me = accepted.firstOrNull { it.isCurrentUser }
         if (me != null && top5.none { it.userId == me.userId }) top5 + me else top5
@@ -823,97 +982,263 @@ private fun GroupChallengeCard(
                     }
                     Column {
                         Text(
-                            text = challenge.localizedTitle(lang),
+                            text = challenge.localizedPrimaryHeading(lang),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        challenge.localizedSecondaryRuleSubtitle(lang)?.let { subtitle ->
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (canShowSideBySide) {
+                        LayoutModeToggleButton(
+                            isVerticalMode = useVerticalColumns,
+                            accent = Color(0xFFA855F7),
+                            onToggle = { useVerticalColumns = !useVerticalColumns }
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFFA855F7).copy(alpha = 0.16f)
+                    ) {
                         Text(
-                            text = challenge.localizedRuleSummary(lang),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = if (canShowSideBySide && useVerticalColumns) {
+                                strFmt("{0}/{1}.H • {2}g", "W{0}/{1} • {2}d", challenge.currentRoundNumber, challenge.durationWeeks, challenge.daysRemainingInRound)
+                            } else {
+                                "${accepted.size} ${str("Kişi", "Players")} • ${challenge.currentRoundNumber}/${challenge.durationWeeks}.H"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFFA855F7),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFFA855F7).copy(alpha = 0.16f)
-                ) {
-                    Text(
-                        text = "${accepted.size} ${str("Kişi", "Players")} • ${challenge.currentRoundNumber}/${challenge.durationWeeks}.H",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color(0xFFA855F7),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
             }
 
-            ChallengeStakesBanner(challenge = challenge)
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                displayRows.forEach { p ->
-                    val rank = accepted.indexOfFirst { it.userId == p.userId } + 1
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (p.isCurrentUser) {
-                            accent.copy(alpha = if (isDark) 0.14f else 0.10f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            if (canShowSideBySide && useVerticalColumns) {
+                GroupSideBySideVerticalDaysGrid(
+                    participants = accepted,
+                    targetDays = challenge.targetDaysPerWeek,
+                    accent = accent,
+                    isDark = isDark
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    displayRows.forEach { p ->
+                        val rank = accepted.indexOfFirst { it.userId == p.userId } + 1
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (p.isCurrentUser) {
+                                accent.copy(alpha = if (isDark) 0.14f else 0.10f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "#$rank",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                                color = if (rank == 1) Color(0xFFFACC15) else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            AvatarImage(
-                                profileImageUrl = p.profileImageUrl,
-                                fallbackInitial = p.name,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = if (p.isCurrentUser) "${p.name} (${str("Sen", "You")})" else p.name,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "#$rank",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                    color = if (rank == 1) Color(0xFFFACC15) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                if (p.currentRoundDays.isNotEmpty()) {
-                                    ChallengeMiniDayIndicatorsRow(
-                                        days = p.currentRoundDays,
-                                        accent = accent,
-                                        isDark = isDark
+                                AvatarImage(
+                                    profileImageUrl = p.profileImageUrl,
+                                    fallbackInitial = p.name,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = if (p.isCurrentUser) "${p.name} (${str("Sen", "You")})" else p.name,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (p.currentRoundDays.isNotEmpty()) {
+                                        ChallengeMiniDayIndicatorsRow(
+                                            days = p.currentRoundDays,
+                                            accent = accent,
+                                            isDark = isDark
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${p.currentRoundQualifiedDays}/${challenge.targetDaysPerWeek} ${str("gün", "d")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (p.hasMetCurrentRoundTarget) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = accent.copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = "${p.roundPoints}p",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = accent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupSideBySideVerticalDaysGrid(
+    participants: List<ChallengeParticipantDto>,
+    targetDays: Int,
+    accent: Color,
+    isDark: Boolean
+) {
+    val todayIso = remember { getTodayIso() }
+    val maxDayRows = participants.maxOfOrNull { it.currentRoundDays.take(7).size } ?: 0
+    val hasDays = maxDayRows > 0
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Participant Header Columns (up to 4 side by side)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            if (hasDays) {
+                Spacer(modifier = Modifier.width(24.dp))
+            }
+            participants.forEachIndexed { index, p ->
+                val rank = index + 1
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (p.isCurrentUser) {
+                        accent.copy(alpha = if (isDark) 0.14f else 0.10f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
-                                text = "${p.currentRoundQualifiedDays}/${challenge.targetDaysPerWeek} ${str("gün", "d")}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (p.hasMetCurrentRoundTarget) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "#$rank",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp
+                                ),
+                                color = if (rank == 1) Color(0xFFFACC15) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = accent.copy(alpha = 0.18f)
-                            ) {
-                                Text(
-                                    text = "${p.roundPoints}p",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = accent,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                            Text(
+                                text = "${p.roundPoints}p",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.sp
+                                ),
+                                color = accent
+                            )
+                        }
+                        AvatarImage(
+                            profileImageUrl = p.profileImageUrl,
+                            fallbackInitial = p.name,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Text(
+                            text = if (p.isCurrentUser) str("Sen", "You") else p.name.substringBefore(" "),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "${p.currentRoundQualifiedDays}/$targetDays${str("g", "d")}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = if (p.hasMetCurrentRoundTarget) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Vertical Days Matrix (G1..G7 down the left, dots aligned under each participant)
+        if (hasDays) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.18f else 0.24f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    for (dayIdx in 0 until maxDayRows) {
+                        val dayNumber = participants.firstNotNullOfOrNull { it.currentRoundDays.getOrNull(dayIdx)?.dayIndex }
+                            ?: (dayIdx + 1)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strFmt("G{0}", "D{0}", dayNumber),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.width(24.dp)
+                            )
+                            participants.forEach { p ->
+                                val d = p.currentRoundDays.getOrNull(dayIdx)
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (d != null) {
+                                        ChallengeDayStatusDot(
+                                            day = d,
+                                            todayIso = todayIso,
+                                            accent = accent,
+                                            isDark = isDark,
+                                            dotSize = 17.dp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1390,7 +1715,7 @@ fun CoopChallengeCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -1406,10 +1731,9 @@ fun CoopChallengeCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                    Text(
-                        text = "${accepted.size} ${str("Kişi", "Players")}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    OverlappingAvatarsRow(
+                        participants = accepted,
+                        isDark = isDark
                     )
                 }
 
@@ -1422,19 +1746,13 @@ fun CoopChallengeCard(
                 }
             }
 
-            // Prominent Reward Showcase or Fallback Title
-            val rewardDisplay = challenge.localizedRewardDisplay(lang)
-            val penaltyDisplay = challenge.penaltyTitle?.trim()?.takeIf { it.isNotBlank() }
-            if (rewardDisplay != null || penaltyDisplay != null) {
-                ChallengeStakesBanner(challenge = challenge)
-            } else {
-                Text(
-                    text = challenge.localizedTitle(lang),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            // Goal Title (Reward & stakes are shown on the detail sheet)
+            Text(
+                text = challenge.localizedPrimaryHeading(lang),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
 
             // Progress Bar + Numbers
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1473,9 +1791,9 @@ fun CoopChallengeCard(
             ) {
                 Text(
                     text = if (challenge.coopRemainingValue > 0) {
-                        strFmt("🔥 Ödüle kalan: {0} {1}", "🔥 Left: {0} {1}", formatChallengeNumber(challenge.coopRemainingValue), unit)
+                        strFmt("🔥 Hedefe kalan: {0} {1}", "🔥 Left: {0} {1}", formatChallengeNumber(challenge.coopRemainingValue), unit)
                     } else {
-                        str("🎉 Ödül Kilidi Açıldı!", "🎉 Reward Unlocked!")
+                        str("🎉 Hedefe Ulaşıldı!", "🎉 Goal Reached!")
                     },
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = if (challenge.coopRemainingValue > 0) Color(0xFFF59E0B) else emerald
@@ -1494,6 +1812,72 @@ fun CoopChallengeCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverlappingAvatarsRow(
+    participants: List<ChallengeParticipantDto>,
+    isDark: Boolean,
+    avatarSize: Dp = 24.dp,
+    overlap: Dp = 8.dp,
+    maxVisible: Int = 4,
+    modifier: Modifier = Modifier
+) {
+    if (participants.isEmpty()) return
+    val visible = participants.take(maxVisible)
+    val overflowCount = (participants.size - maxVisible).coerceAtLeast(0)
+    val ringColor = if (isDark) HealthColors.SurfaceDark else MaterialTheme.colorScheme.surface
+    val fallbackBg = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(-overlap)
+    ) {
+        visible.forEachIndexed { idx, participant ->
+            Box(
+                modifier = Modifier
+                    .zIndex((visible.size - idx).toFloat())
+                    .size(avatarSize)
+                    .clip(CircleShape)
+                    .background(ringColor)
+                    .padding(1.5.dp)
+            ) {
+                AvatarImage(
+                    profileImageUrl = participant.profileImageUrl,
+                    fallbackInitial = participant.name,
+                    fallbackBackgroundColor = fallbackBg,
+                    textStyle = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.sp
+                    ),
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        if (overflowCount > 0) {
+            Box(
+                modifier = Modifier
+                    .zIndex(0f)
+                    .size(avatarSize)
+                    .clip(CircleShape)
+                    .background(ringColor)
+                    .padding(1.5.dp)
+                    .clip(CircleShape)
+                    .background(fallbackBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "+$overflowCount",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 9.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

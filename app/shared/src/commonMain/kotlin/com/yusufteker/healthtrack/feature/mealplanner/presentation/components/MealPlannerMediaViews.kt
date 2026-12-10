@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.yusufteker.healthtrack.core.model.GroceryAisle
 import com.yusufteker.healthtrack.core.model.IngredientIconCatalog
+import com.yusufteker.healthtrack.core.model.IngredientVisualMeta
 import com.yusufteker.healthtrack.core.model.KitchenAppliance
 import com.yusufteker.healthtrack.core.model.MealPlannerMediaConfig
 import com.yusufteker.healthtrack.core.model.MealRecipe
@@ -134,11 +135,21 @@ fun IngredientThumbIcon(
     size: Dp = 36.dp,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalIsDarkTheme.current
     val meta = remember(iconKey, aisle) { IngredientIconCatalog.resolve(iconKey, aisle) }
+    IngredientThumbIcon(meta = meta, size = size, modifier = modifier)
+}
+
+@Composable
+fun IngredientThumbIcon(
+    meta: IngredientVisualMeta,
+    size: Dp = 36.dp,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalIsDarkTheme.current
     val accent = Color(meta.accentHex)
     val remoteUrl = remember(meta.r2RelativePath, MealPlannerMediaConfig.r2BaseUrl) {
-        MealPlannerMediaConfig.resolveMediaUrl(meta.r2RelativePath)
+        if (meta.r2RelativePath.isBlank()) null
+        else MealPlannerMediaConfig.resolveMediaUrl(meta.r2RelativePath)
     }
     var imageLoaded by remember(remoteUrl) { mutableStateOf(false) }
 

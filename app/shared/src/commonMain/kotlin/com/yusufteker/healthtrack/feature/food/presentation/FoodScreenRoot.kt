@@ -21,12 +21,21 @@ fun FoodScreenRoot(
     onOpenPremiumOffer: (() -> Unit)? = null,
     onOpenGuestAuth: (() -> Unit)? = null,
     onShowToast: (String) -> Unit = {},
+    photoScanTrigger: Int = 0,
+    onConsumePhotoScanTrigger: () -> Unit = {},
     viewModel: FoodViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val sectionOrder by DashboardLayoutManager.foodSectionOrder.collectAsState()
     val hiddenSections by DashboardLayoutManager.hiddenFoodSections.collectAsState()
+
+    LaunchedEffect(photoScanTrigger) {
+        if (photoScanTrigger > 0) {
+            onConsumePhotoScanTrigger()
+            viewModel.onIntent(FoodIntent.OnOpenPhotoScanSheet(FoodScanTarget.MEAL_PHOTO))
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
