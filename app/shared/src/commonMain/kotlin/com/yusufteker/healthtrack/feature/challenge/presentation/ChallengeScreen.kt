@@ -938,7 +938,7 @@ private fun GroupChallengeCard(
     val accent = if (isWorkout) Color(0xFFF59E0B) else Color(0xFF10B981)
     val accepted = challenge.participants.filter { it.inviteStatus == "ACCEPTED" }
     val canShowSideBySide = accepted.size in 2..4
-    var useVerticalColumns by remember(challenge.id, accepted.size) { mutableStateOf(canShowSideBySide) }
+    var useVerticalColumns by remember(challenge.id, accepted.size) { mutableStateOf(false) }
     val displayRows = accepted.take(5).let { top5 ->
         val me = accepted.firstOrNull { it.isCurrentUser }
         if (me != null && top5.none { it.userId == me.userId }) top5 + me else top5
