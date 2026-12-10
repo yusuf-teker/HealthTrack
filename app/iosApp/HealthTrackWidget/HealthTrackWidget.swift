@@ -33,6 +33,7 @@ enum WidgetL10n {
             "ai_workout_short": "AI Spor Yaz...", "ai_workout_long": "Spor yaz (AI hesaplar) • 🔥 %d kcal",
             "run_30_short": "30dk Koşu", "run_30_full": "30 dk Koşu",
             "gym_45_short": "45dk Fitness", "gym_45_full": "45 dk Fitness",
+            "walk_30_short": "30dk Yürüyüş",
             "goal": "Hedef", "save": "✓ Kaydet", "saved_weight": "✓ %@ kg kaydedildi",
             "intent_ai_meal": "AI Öğün Ekle", "intent_workout": "Hızlı Spor", "intent_weight": "Hızlı Kilo"
         ],
@@ -46,6 +47,7 @@ enum WidgetL10n {
             "ai_workout_short": "AI Workout...", "ai_workout_long": "Describe workout (AI) • 🔥 %d kcal",
             "run_30_short": "30m Run", "run_30_full": "30 min Run",
             "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "walk_30_short": "30m Walk",
             "goal": "Goal", "save": "✓ Save", "saved_weight": "✓ Saved %@ kg",
             "intent_ai_meal": "AI Meal Log", "intent_workout": "Quick Workout", "intent_weight": "Quick Weight"
         ],
@@ -59,6 +61,7 @@ enum WidgetL10n {
             "ai_workout_short": "KI-Training...", "ai_workout_long": "Training beschreiben (KI) • 🔥 %d kcal",
             "run_30_short": "30m Lauf", "run_30_full": "30 Min. Laufen",
             "gym_45_short": "45m Gym", "gym_45_full": "45 Min. Fitness",
+            "walk_30_short": "30m Gehen",
             "goal": "Ziel", "save": "✓ Sichern", "saved_weight": "✓ %@ kg gespeichert",
             "intent_ai_meal": "KI-Mahlzeit", "intent_workout": "Schnell-Sport", "intent_weight": "Schnell-Gewicht"
         ],
@@ -72,6 +75,7 @@ enum WidgetL10n {
             "ai_workout_short": "Sport IA...", "ai_workout_long": "Décrire l'effort (IA) • 🔥 %d kcal",
             "run_30_short": "30m Course", "run_30_full": "30 min Course",
             "gym_45_short": "45m Salle", "gym_45_full": "45 min Fitness",
+            "walk_30_short": "30m Marche",
             "goal": "Objectif", "save": "✓ Enreg.", "saved_weight": "✓ %@ kg enregistré",
             "intent_ai_meal": "Repas IA", "intent_workout": "Sport rapide", "intent_weight": "Poids rapide"
         ],
@@ -85,6 +89,7 @@ enum WidgetL10n {
             "ai_workout_short": "Deporte IA...", "ai_workout_long": "Describe entreno (IA) • 🔥 %d kcal",
             "run_30_short": "30m Correr", "run_30_full": "30 min Correr",
             "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "walk_30_short": "30m Caminar",
             "goal": "Meta", "save": "✓ Guardar", "saved_weight": "✓ %@ kg guardado",
             "intent_ai_meal": "Comida IA", "intent_workout": "Deporte rápido", "intent_weight": "Peso rápido"
         ],
@@ -98,6 +103,7 @@ enum WidgetL10n {
             "ai_workout_short": "Sport IA...", "ai_workout_long": "Descrivi sport (IA) • 🔥 %d kcal",
             "run_30_short": "30m Corsa", "run_30_full": "30 min Corsa",
             "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "walk_30_short": "30m Cammino",
             "goal": "Obiettivo", "save": "✓ Salva", "saved_weight": "✓ %@ kg salvato",
             "intent_ai_meal": "Pasto IA", "intent_workout": "Sport rapido", "intent_weight": "Peso rapido"
         ],
@@ -111,6 +117,7 @@ enum WidgetL10n {
             "ai_workout_short": "Treino IA...", "ai_workout_long": "Descrever treino (IA) • 🔥 %d kcal",
             "run_30_short": "30m Corrida", "run_30_full": "30 min Corrida",
             "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "walk_30_short": "30m Caminh.",
             "goal": "Meta", "save": "✓ Salvar", "saved_weight": "✓ %@ kg salvo",
             "intent_ai_meal": "Refeição IA", "intent_workout": "Treino rápido", "intent_weight": "Peso rápido"
         ],
@@ -124,6 +131,7 @@ enum WidgetL10n {
             "ai_workout_short": "ИИ Спорт...", "ai_workout_long": "Опишите тренировку • 🔥 %d ккал",
             "run_30_short": "30м Бег", "run_30_full": "30 мин Бег",
             "gym_45_short": "45м Зал", "gym_45_full": "45 мин Фитнес",
+            "walk_30_short": "30м Ходьба",
             "goal": "Цель", "save": "✓ Сохр.", "saved_weight": "✓ %@ кг сохр.",
             "intent_ai_meal": "ИИ Приём пищи", "intent_workout": "Быстрый спорт", "intent_weight": "Быстрый вес"
         ],
@@ -137,6 +145,7 @@ enum WidgetL10n {
             "ai_workout_short": "AI運動...", "ai_workout_long": "運動を入力 (AI) • 🔥 %d kcal",
             "run_30_short": "30分ラン", "run_30_full": "30分 ランニング",
             "gym_45_short": "45分ジム", "gym_45_full": "45分 フィットネス",
+            "walk_30_short": "30分歩行",
             "goal": "目標", "save": "✓ 保存", "saved_weight": "✓ %@ kg 保存",
             "intent_ai_meal": "AI食事記録", "intent_workout": "クイック運動", "intent_weight": "クイック体重"
         ],
@@ -150,6 +159,7 @@ enum WidgetL10n {
             "ai_workout_short": "AI 운동...", "ai_workout_long": "운동 입력 (AI) • 🔥 %d kcal",
             "run_30_short": "30분 러닝", "run_30_full": "30분 러닝",
             "gym_45_short": "45분 헬스", "gym_45_full": "45분 피트니스",
+            "walk_30_short": "30분 걷기",
             "goal": "목표", "save": "✓ 저장", "saved_weight": "✓ %@ kg 저장됨",
             "intent_ai_meal": "AI 식단 기록", "intent_workout": "빠른 운동", "intent_weight": "빠른 체중"
         ],
@@ -163,6 +173,7 @@ enum WidgetL10n {
             "ai_workout_short": "AI运动...", "ai_workout_long": "输入运动 (AI) • 🔥 %d kcal",
             "run_30_short": "30分跑步", "run_30_full": "30分钟跑步",
             "gym_45_short": "45分健身", "gym_45_full": "45分钟健身",
+            "walk_30_short": "30分步行",
             "goal": "目标", "save": "✓ 保存", "saved_weight": "✓ 已保存 %@ kg",
             "intent_ai_meal": "AI 饮食记录", "intent_workout": "快速运动", "intent_weight": "快速体重"
         ],
@@ -176,6 +187,7 @@ enum WidgetL10n {
             "ai_workout_short": "AI Sport...", "ai_workout_long": "Beschrijf sport (AI) • 🔥 %d kcal",
             "run_30_short": "30m Rennen", "run_30_full": "30 min Hardlopen",
             "gym_45_short": "45m Gym", "gym_45_full": "45 min Fitness",
+            "walk_30_short": "30m Wandelen",
             "goal": "Doel", "save": "✓ Opslaan", "saved_weight": "✓ %@ kg opgeslagen",
             "intent_ai_meal": "AI Maaltijd", "intent_workout": "Snelle sport", "intent_weight": "Snel gewicht"
         ]
@@ -1103,7 +1115,7 @@ struct WorkoutPageView: View {
                     )
                     WorkoutPresetButton(
                         emoji: "🚶",
-                        label: isTr ? "30dk Yürüyüş" : "30m Walk",
+                        label: WidgetL10n.t("walk_30_short", lang: lang),
                         kcal: 150,
                         titleTr: "30 dk Yürüyüş",
                         titleEn: "30 min Walk",
