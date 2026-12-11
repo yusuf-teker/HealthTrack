@@ -169,8 +169,7 @@ fun WorkoutProgramDashboard(
             item(key = "program_overview_hero") {
                 ProgramOverviewHeroBanner(
                     program = program,
-                    state = state,
-                    onIntent = onIntent
+                    state = state
                 )
             }
 
@@ -403,7 +402,10 @@ fun WorkoutProgramDashboard(
                         completedSets = completedSetsInDay,
                         totalSets = totalSetsInDay,
                         liveEstimatedCalories = liveEstimatedCalories,
-                        onCancelSession = { onIntent(WorkoutPlannerIntent.OnCancelWorkoutSession) }
+                        onCancelSession = { onIntent(WorkoutPlannerIntent.OnCancelWorkoutSession) },
+                        onOpenFullScreenPlayer = {
+                            onIntent(WorkoutPlannerIntent.OnSetFullScreenWorkoutPlayerOpen(true))
+                        }
                     )
                 }
                 item(key = "live_rest_timer") {
@@ -460,12 +462,23 @@ fun WorkoutProgramDashboard(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "${currentDay.environment.emoji} ${currentDay.environment.localizedLabel(language)}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = HealthColors.Primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = currentDay.environment.icon(),
+                                                contentDescription = null,
+                                                tint = HealthColors.Primary,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = currentDay.environment.localizedLabel(language),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = HealthColors.Primary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                         if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
                                             Text(
                                                 text = "•",

@@ -90,6 +90,8 @@ data class WorkoutPlannerState(
 
     // Live Workout Session ("Antrenmana Başla") & Per-Set Tracking + Rest Timer
     val isWorkoutSessionActive: Boolean = false,
+    val isFullScreenWorkoutPlayerOpen: Boolean = false,
+    val activeWorkoutExerciseIndex: Int = 0,
     val sessionStartEpochMs: Long? = null,
     val completedSetsByExercise: Map<String, Set<Int>> = emptyMap(),
     val completedExerciseIds: Set<String> = emptySet(),
@@ -288,6 +290,9 @@ sealed interface WorkoutPlannerIntent {
     data object OnConfirmRegenerateSelectedDay : WorkoutPlannerIntent
     data object OnQuickLogSelectedDay : WorkoutPlannerIntent
     data object OnStartWorkoutSession : WorkoutPlannerIntent
+    data class OnSetFullScreenWorkoutPlayerOpen(val isOpen: Boolean) : WorkoutPlannerIntent
+    data class OnSelectWorkoutExerciseIndex(val index: Int) : WorkoutPlannerIntent
+    data class OnCompleteExerciseAndAdvance(val plannedExerciseId: String) : WorkoutPlannerIntent
     data object OnCancelWorkoutSession : WorkoutPlannerIntent
     data class OnToggleExerciseCompleted(val plannedExerciseId: String) : WorkoutPlannerIntent
     data class OnToggleSetCompleted(val plannedExerciseId: String, val setIndex: Int) : WorkoutPlannerIntent

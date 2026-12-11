@@ -531,3 +531,58 @@ fun WorkoutDashboardLiveSessionLightPreview() {
         )
     }
 }
+
+@Preview
+@Composable
+fun GuidedWorkoutPlayerDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 0,
+                isWorkoutSessionActive = true,
+                isFullScreenWorkoutPlayerOpen = true,
+                activeWorkoutExerciseIndex = 1,
+                sessionStartEpochMs = null,
+                completedSetsByExercise = mapOf(
+                    "pe1" to setOf(1, 2, 3, 4),
+                    "pe2" to setOf(1)
+                ),
+                completedExerciseIds = setOf("pe1"),
+                isRestTimerRunning = true,
+                restTimerRemainingSec = 48,
+                restTimerTotalSec = 75,
+                restTimerExerciseName = "Lat Pulldown"
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun GuidedWorkoutPlayerLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 0,
+                isWorkoutSessionActive = true,
+                isFullScreenWorkoutPlayerOpen = true,
+                activeWorkoutExerciseIndex = 0,
+                sessionStartEpochMs = null,
+                completedSetsByExercise = mapOf(
+                    "pe1" to setOf(1, 2)
+                ),
+                isRestTimerRunning = false
+            ),
+            onIntent = {}
+        )
+    }
+}

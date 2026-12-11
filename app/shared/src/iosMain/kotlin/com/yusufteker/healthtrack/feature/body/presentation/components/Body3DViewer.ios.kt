@@ -13,6 +13,7 @@ import androidx.compose.ui.interop.UIKitView
 import com.yusufteker.healthtrack.feature.body.presentation.BodyState
 import healthtrack.app.shared.generated.resources.Res
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import platform.CoreGraphics.CGRectZero
 import platform.UIKit.UIColor

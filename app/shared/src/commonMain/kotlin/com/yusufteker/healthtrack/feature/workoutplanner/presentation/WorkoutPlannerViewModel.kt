@@ -538,17 +538,39 @@ class WorkoutPlannerViewModel(
                 _state.update {
                     it.copy(
                         isWorkoutSessionActive = true,
+                        isFullScreenWorkoutPlayerOpen = true,
+                        activeWorkoutExerciseIndex = 0,
                         sessionStartEpochMs = currentTimeMillis(),
                         completedSetsByExercise = emptyMap(),
                         completedExerciseIds = emptySet()
                     )
                 }
             }
+            is WorkoutPlannerIntent.OnSetFullScreenWorkoutPlayerOpen -> {
+                _state.update { current ->
+                    val maxIdx = (current.currentDay?.exercises?.size ?: 1).coerceAtLeast(1) - 1
+                    current.copy(
+                        isFullScreenWorkoutPlayerOpen = intent.isOpen,
+                        activeWorkoutExerciseIndex = current.activeWorkoutExerciseIndex.coerceIn(0, maxIdx)
+                    )
+                }
+            }
+            is WorkoutPlannerIntent.OnSelectWorkoutExerciseIndex -> {
+                _state.update { current ->
+                    val maxIdx = (current.currentDay?.exercises?.size ?: 1).coerceAtLeast(1) - 1
+                    current.copy(
+                        activeWorkoutExerciseIndex = intent.index.coerceIn(0, maxIdx)
+                    )
+                }
+            }
+            is WorkoutPlannerIntent.OnCompleteExerciseAndAdvance -> completeExerciseAndAdvance(intent.plannedExerciseId)
             WorkoutPlannerIntent.OnCancelWorkoutSession -> {
                 stopRestTimer()
                 _state.update {
                     it.copy(
                         isWorkoutSessionActive = false,
+                        isFullScreenWorkoutPlayerOpen = false,
+                        activeWorkoutExerciseIndex = 0,
                         sessionStartEpochMs = null,
                         completedSetsByExercise = emptyMap(),
                         completedExerciseIds = emptySet()
@@ -1328,6 +1350,8 @@ class WorkoutPlannerViewModel(
                     lastWeightsKg = nextLastWeights,
                     equipmentWeightsKg = nextEquipWeights,
                     isWorkoutSessionActive = false,
+                    isFullScreenWorkoutPlayerOpen = false,
+                    activeWorkoutExerciseIndex = 0,
                     sessionStartEpochMs = null,
                     completedSetsByExercise = emptyMap(),
                     completedExerciseIds = emptySet(),
@@ -1976,6 +2000,8 @@ class WorkoutPlannerViewModel(
                     selectedWeekNumber = 1,
                     selectedDayIndex = firstTrainingDay,
                     isWorkoutSessionActive = false,
+                    isFullScreenWorkoutPlayerOpen = false,
+                    activeWorkoutExerciseIndex = 0,
                     sessionStartEpochMs = null,
                     completedSetsByExercise = emptyMap(),
                     completedExerciseIds = emptySet(),
@@ -1988,6 +2014,40 @@ class WorkoutPlannerViewModel(
                     trEn("Programın hazır! Şimdi hareketleri dokunarak ekle.", "Your plan is ready! Tap exercises to add them.")
                 )
             )
+        }
+    }
+
+    private fun completeExerciseAndAdvance(plannedExerciseId: String) {
+        val snapshot = _state.value
+        val day = snapshot.currentDay ?: return
+        val exercises = day.exercises
+        if (exercises.isEmpty()) return
+        val currentIdx = exercises.indexOfFirst { it.id == plannedExerciseId }.takeIf { it >= 0 }
+            ?: snapshot.activeWorkoutExerciseIndex.coerceIn(0, exercises.lastIndex)
+        val planned = exercises[currentIdx]
+
+        val nextDone = snapshot.completedExerciseIds + plannedExerciseId
+        val nextSetsMap = snapshot.completedSetsByExercise.toMutableMap().apply {
+            put(plannedExerciseId, (1..planned.sets).toSet())
+        }
+
+        // Find next incomplete exercise after currentIdx, or wrap to first incomplete, or stay at next/last
+        val nextIncompleteIdx = ((currentIdx + 1)..exercises.lastIndex)
+            .firstOrNull { exercises[it].id !in nextDone }
+            ?: (0 until currentIdx).firstOrNull { exercises[it].id !in nextDone }
+            ?: (currentIdx + 1).coerceAtMost(exercises.lastIndex)
+
+        _state.update { current ->
+            current.copy(
+                isWorkoutSessionActive = true,
+                sessionStartEpochMs = current.sessionStartEpochMs ?: currentTimeMillis(),
+                completedExerciseIds = nextDone,
+                completedSetsByExercise = nextSetsMap,
+                activeWorkoutExerciseIndex = nextIncompleteIdx
+            )
+        }
+        if (nextDone.size >= exercises.size) {
+            stopRestTimer()
         }
     }
 

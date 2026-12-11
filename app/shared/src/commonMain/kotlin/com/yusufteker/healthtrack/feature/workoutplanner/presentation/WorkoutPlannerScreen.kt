@@ -5,6 +5,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.GuidedWorkoutPlayer
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.ShareWorkoutProgramSheet
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.SharedProgramPreviewSheet
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.SharedProgramsInboxSheet
@@ -111,8 +114,9 @@ fun WorkoutPlannerScreen(
 ) {
     var isDashboardMenuExpanded by remember { mutableStateOf(false) }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -904,5 +908,26 @@ fun WorkoutPlannerScreen(
             },
             onDismiss = { onIntent(WorkoutPlannerIntent.OnPreviewSharedProgram(null)) }
         )
+    }
+
+    // Full-Screen Step-by-Step Guided Workout Player
+    val guidedDay = state.currentDay
+    AnimatedVisibility(
+        visible = state.isFullScreenWorkoutPlayerOpen &&
+            state.mode == WorkoutPlannerMode.DASHBOARD &&
+            guidedDay != null &&
+            !guidedDay.isRestDay &&
+            guidedDay.exercises.isNotEmpty(),
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut()
+    ) {
+        if (guidedDay != null && guidedDay.exercises.isNotEmpty()) {
+            GuidedWorkoutPlayer(
+                day = guidedDay,
+                state = state,
+                onIntent = onIntent
+            )
+        }
+    }
     }
 }

@@ -32,16 +32,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -80,6 +79,7 @@ import com.yusufteker.healthtrack.core.i18n.AppLanguage
 import com.yusufteker.healthtrack.core.model.ExerciseCatalog
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
+import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.WorkoutProgram
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.WorkoutPlannerIntent
@@ -93,15 +93,19 @@ import com.yusufteker.healthtrack.ui.components.GlassCard
 import com.yusufteker.healthtrack.ui.components.bounceClick
 import kotlinx.coroutines.delay
 
+internal fun TrainingEnvironment.icon(): ImageVector = when (this) {
+    TrainingEnvironment.GYM -> Icons.Default.FitnessCenter
+    TrainingEnvironment.HOME -> Icons.Default.Home
+    TrainingEnvironment.HYBRID -> Icons.Default.Bolt
+}
+
 /**
- * Luxury Obsidian Bio-Telemetry Program Header with animated weekly completion ring
- * and 1-tap studio/library/equipment/share shortcuts.
+ * Luxury Obsidian Bio-Telemetry Program Header with animated weekly completion ring.
  */
 @Composable
 fun ProgramOverviewHeroBanner(
     program: WorkoutProgram,
     state: WorkoutPlannerState,
-    onIntent: (WorkoutPlannerIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val language = appLang()
@@ -210,15 +214,26 @@ fun ProgramOverviewHeroBanner(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = HealthColors.Primary.copy(alpha = 0.14f)
+                                color = HealthColors.Primary.copy(alpha = 0.12f)
                             ) {
-                                Text(
-                                    text = "${program.inventory.environment.emoji} ${program.inventory.environment.localizedLabel(language)}",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = HealthColors.Primary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = program.inventory.environment.icon(),
+                                        contentDescription = null,
+                                        tint = HealthColors.Primary,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = program.inventory.environment.localizedLabel(language),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = HealthColors.Primary
+                                    )
+                                }
                             }
                             Text(
                                 text = "${program.level.localizedLabel(language)} • ${program.goal.localizedTitle(language)}",
@@ -230,90 +245,7 @@ fun ProgramOverviewHeroBanner(
                         }
                     }
                 }
-
-                // 1-Tap Quick Action Pill Strip
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    QuickHeroPill(
-                        icon = Icons.Default.Explore,
-                        label = str("Hazır Programlar", "Templates"),
-                        accent = HealthColors.Primary,
-                        highlighted = true,
-                        onClick = { onIntent(WorkoutPlannerIntent.OnOpenReadyTemplates) }
-                    )
-                    QuickHeroPill(
-                        icon = Icons.Default.Bookmarks,
-                        label = if (state.savedPrograms.isNotEmpty()) {
-                            strFmt("Kayıtlı ({0})", "Saved ({0})", state.savedPrograms.size)
-                        } else {
-                            str("Kayıtlılar", "Saved")
-                        },
-                        accent = Color(0xFF8B5CF6),
-                        onClick = { onIntent(WorkoutPlannerIntent.OnSetSavedProgramsSheetOpen(true)) }
-                    )
-                    QuickHeroPill(
-                        icon = Icons.Default.Tune,
-                        label = str("Ekipman", "Gear"),
-                        accent = Color(0xFF0EA5E9),
-                        onClick = { onIntent(WorkoutPlannerIntent.OnOpenEditEquipment) }
-                    )
-                    if (!state.isGuest) {
-                        QuickHeroPill(
-                            icon = Icons.Default.Share,
-                            label = str("Paylaş", "Share"),
-                            accent = Color(0xFF10B981),
-                            onClick = { onIntent(WorkoutPlannerIntent.OnOpenShareProgramSheet(program)) }
-                        )
-                    }
-                }
             }
-        }
-    }
-}
-
-@Composable
-private fun QuickHeroPill(
-    icon: ImageVector,
-    label: String,
-    accent: Color,
-    highlighted: Boolean = false,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(11.dp))
-            .bounceClick()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(11.dp),
-        color = if (highlighted) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(
-            width = 0.9.dp,
-            color = if (highlighted) accent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (highlighted) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (highlighted) accent else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false
-            )
         }
     }
 }
@@ -404,7 +336,8 @@ fun LiveWorkoutSessionBanner(
     totalSets: Int,
     liveEstimatedCalories: Int,
     onCancelSession: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenFullScreenPlayer: (() -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
     val emerald = Color(0xFF10B981)
@@ -498,6 +431,24 @@ fun LiveWorkoutSessionBanner(
                             color = emerald,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
+                    }
+                    if (onOpenFullScreenPlayer != null) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onOpenFullScreenPlayer),
+                            shape = RoundedCornerShape(8.dp),
+                            color = emerald.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, emerald.copy(alpha = 0.5f))
+                        ) {
+                            Text(
+                                text = str("Tam Ekran", "Full Screen"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = emerald,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                     Surface(
                         modifier = Modifier
