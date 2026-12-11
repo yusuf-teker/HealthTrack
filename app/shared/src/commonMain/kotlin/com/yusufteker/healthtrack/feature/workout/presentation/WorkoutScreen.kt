@@ -282,14 +282,13 @@ fun WorkoutScreen(
                     }
 
                     WorkoutDashboardSection.WORKOUT_PROGRAM -> {
-                        // ── Smart Weekly/Monthly Workout Program Card & One-Tap Logger ──
+                        // ── Smart Weekly/Monthly Workout Program Card ──
                         WorkoutProgramBannerCard(
                             program = state.activeWorkoutProgram,
                             selectedDate = state.selectedDate,
                             userWeightKg = state.userWeightKg,
                             pendingSharedProgramsCount = state.pendingSharedProgramsCount,
-                            onOpenPlanner = onOpenWorkoutPlanner,
-                            onQuickLogDay = { onIntent(WorkoutIntent.OnQuickLogProgramDayClicked) }
+                            onOpenPlanner = onOpenWorkoutPlanner
                         )
                     }
 
@@ -1694,28 +1693,45 @@ private fun WorkoutProgramBannerCard(
     selectedDate: String,
     userWeightKg: Double,
     pendingSharedProgramsCount: Int = 0,
-    onOpenPlanner: () -> Unit,
-    onQuickLogDay: () -> Unit
+    onOpenPlanner: () -> Unit
 ) {
     val language = appLang()
+    val isDark = LocalIsDarkTheme.current
     val dayIndex = remember(selectedDate) {
         runCatching { LocalDate.parse(selectedDate).dayOfWeek.ordinal }.getOrDefault(0)
     }
+    val currentWeek = program?.weekFor(program.activeWeekNumber)
     val scheduledDay = program?.dayFor(program.activeWeekNumber, dayIndex)
     val estCalories = scheduledDay?.estimatedCalories(userWeightKg) ?: 0
     val estMinutes = scheduledDay?.estimatedDurationMinutes() ?: 0
     val alreadyLogged = scheduledDay?.loggedDatesIso?.contains(selectedDate) == true
+    val completedDays = currentWeek?.days?.count { !it.isRestDay && it.loggedDatesIso.isNotEmpty() } ?: 0
+    val totalActiveDays = currentWeek?.days?.count { !it.isRestDay } ?: 0
+    val emerald = Color(0xFF10B981)
 
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpenPlanner),
         shape = RoundedCornerShape(22.dp),
+        borderGradient = listOf(
+            (if (alreadyLogged) emerald else HealthColors.Primary).copy(alpha = if (isDark) 0.45f else 0.35f),
+            Color.White.copy(alpha = if (isDark) 0.06f else 0.25f)
+        ),
+        borderWidth = 1.dp,
         elevation = 6.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            (if (alreadyLogged) emerald else HealthColors.Primary).copy(alpha = if (isDark) 0.14f else 0.07f),
+                            Color.Transparent
+                        )
+                    )
+                )
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -1727,70 +1743,117 @@ private fun WorkoutProgramBannerCard(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(HealthColors.Primary.copy(alpha = 0.16f)),
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    if (alreadyLogged) listOf(emerald, Color(0xFF34D399))
+                                    else HealthColors.currentAccent.gradient
+                                )
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.FitnessCenter,
+                            imageVector = if (alreadyLogged) Icons.Default.Check else Icons.Default.FitnessCenter,
                             contentDescription = null,
-                            tint = HealthColors.Primary,
-                            modifier = Modifier.size(20.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (program == null) {
-                                str("Akıllı Antrenman Programım", "Smart Workout Program")
-                            } else {
-                                scheduledDay?.displayTitle(
-                                    dayMuscleFocus = program.inventory.dayMuscleFocus[dayIndex],
-                                    language = language
-                                ) ?: program.name
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (program == null) {
+                                    str("Spor Programı Stüdyosu", "Workout Program Studio")
+                                } else {
+                                    scheduledDay?.displayTitle(
+                                        dayMuscleFocus = program.inventory.dayMuscleFocus[dayIndex],
+                                        language = language
+                                    ) ?: program.name
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (program == null) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = HealthColors.Primary.copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = str("10 Hazır", "10 Ready"),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = HealthColors.Primary,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                }
+                            } else if (totalActiveDays > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = (if (completedDays >= totalActiveDays) emerald else HealthColors.Primary).copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = "$completedDays/$totalActiveDays",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (completedDays >= totalActiveDays) emerald else HealthColors.Primary,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = when {
                                 program == null -> str(
-                                    "Ev, salon veya karışık haftalık/aylık plan oluştur • Animasyonlu rehber",
-                                    "Build weekly/monthly Gym, Home or Hybrid plan with animations"
+                                    "Hazır program seç (PPL, Evde, Dambıl) veya 1 tıkla kendi planını kur",
+                                    "Pick a ready-made plan (PPL, Home, Dumbbell) or build your own in 1 tap"
                                 )
                                 scheduledDay == null || scheduledDay.isRestDay -> str(
-                                    "Bugün dinlenme günü",
-                                    "Rest day today"
+                                    "Bugün aktif dinlenme günü • Programını incele",
+                                    "Active recovery day • View your weekly plan"
+                                )
+                                alreadyLogged -> str(
+                                    "Bugünkü antrenman tamamlandı ve kaydedildi ✓",
+                                    "Today's workout completed & logged ✓"
                                 )
                                 else -> strFmt("{0} hareket • ~{1} dk • ~{2} kcal", "{0} exercises • ~{1} min • ~{2} kcal", scheduledDay.exercises.size, estMinutes, estCalories)
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (alreadyLogged) emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (alreadyLogged) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Surface(
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onOpenPlanner),
-                    color = HealthColors.Primary.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(10.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Brush.horizontalGradient(HealthColors.currentAccent.gradient))
+                        .bounceClick()
+                        .clickable(onClick = onOpenPlanner)
+                        .padding(horizontal = 11.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (program == null) str("Oluştur", "Create") else str("Programı Aç", "Open Plan"),
+                        text = if (program == null) str("Keşfet", "Explore") else str("Programı Aç", "Open Plan"),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = HealthColors.Primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
                     )
                 }
             }
@@ -1798,8 +1861,8 @@ private fun WorkoutProgramBannerCard(
             if (pendingSharedProgramsCount > 0) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF10B981).copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
+                    color = emerald.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, emerald.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1813,7 +1876,7 @@ private fun WorkoutProgramBannerCard(
                             text = strFmt("📩 {0} arkadaşın sana haftalık program paylaştı!", "📩 {0} friend(s) shared a weekly program with you!", pendingSharedProgramsCount),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF10B981),
+                            color = emerald,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -1822,7 +1885,7 @@ private fun WorkoutProgramBannerCard(
                             text = str("İncele →", "View →"),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF10B981)
+                            color = emerald
                         )
                     }
                 }

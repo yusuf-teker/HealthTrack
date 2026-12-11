@@ -438,18 +438,78 @@ class HealthDatabase(
         val current = _workoutsFlow.value.toMutableList()
         val index = current.indexOfFirst { it.id == id }
         if (index >= 0) {
-            val tombstone = current[index].copy(
+            val targetLog = current[index]
+            val deletedUserId = targetLog.userId
+            val deletedDate = targetLog.date
+            val deletedAnalysis = targetLog.aiAnalysis
+            val now = currentTimeMillis()
+
+            val tombstone = targetLog.copy(
                 isDeleted = true,
                 rawText = "",
                 caloriesBurned = 0,
                 durationMinutes = 0,
                 aiAnalysis = null,
                 syncStatus = SyncStatus.PENDING,
-                updatedAt = currentTimeMillis()
+                updatedAt = now
             )
             current[index] = tombstone
             _workoutsFlow.value = current
             persistChanges(KEY_WORKOUTS, current, listOf(tombstone.toRow()))
+
+            // If a logged workout program day was deleted, clear its date checkmark from active program(s)
+            if (deletedDate.isNotBlank()) {
+                val remainingActiveOnDate = current.filter {
+                    !it.isDeleted && it.userId == deletedUserId && it.date == deletedDate
+                }
+                val programs = _workoutProgramsFlow.value.toMutableList()
+                val updatedRows = mutableListOf<HealthRecordRow>()
+                var anyProgramChanged = false
+
+                programs.forEachIndexed { pIdx, prog ->
+                    if (prog.userId == deletedUserId && !prog.isSavedTemplate) {
+                        val hasDateLogged = prog.weeks.any { w ->
+                            w.days.any { d -> deletedDate in d.loggedDatesIso }
+                        }
+                        if (hasDateLogged) {
+                            val deletedMatchesProgram = deletedAnalysis?.startsWith("${prog.name} •") == true ||
+                                deletedAnalysis?.contains("• Hafta ") == true ||
+                                deletedAnalysis?.contains("• Week ") == true
+                            val stillHasProgramLogOnDate = remainingActiveOnDate.any { log ->
+                                log.aiAnalysis?.startsWith("${prog.name} •") == true
+                            }
+                            if ((deletedMatchesProgram || remainingActiveOnDate.isEmpty()) && !stillHasProgramLogOnDate) {
+                                val cleanedProg = prog.copy(
+                                    weeks = prog.weeks.map { week ->
+                                        week.copy(
+                                            days = week.days.map { day ->
+                                                if (deletedDate in day.loggedDatesIso) {
+                                                    day.copy(loggedDatesIso = day.loggedDatesIso - deletedDate)
+                                                } else {
+                                                    day
+                                                }
+                                            }
+                                        )
+                                    },
+                                    updatedAt = now
+                                )
+                                programs[pIdx] = cleanedProg
+                                updatedRows.add(cleanedProg.toRow())
+                                anyProgramChanged = true
+                            }
+                        }
+                    }
+                }
+
+                if (anyProgramChanged) {
+                    _workoutProgramsFlow.value = programs
+                    persistChanges(
+                        legacyKey = KEY_WORKOUT_PROGRAMS,
+                        fullList = programs,
+                        rowsToUpsert = updatedRows
+                    )
+                }
+            }
         }
     }
 

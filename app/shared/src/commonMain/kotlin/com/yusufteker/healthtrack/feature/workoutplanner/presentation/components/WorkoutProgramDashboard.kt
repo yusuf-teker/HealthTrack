@@ -1,5 +1,11 @@
 package com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,16 +45,22 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.ui.graphics.Brush
+import com.yusufteker.healthtrack.theme.LocalIsDarkTheme
+import kotlinx.datetime.LocalDate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,252 +123,370 @@ fun WorkoutProgramDashboard(
     modifier: Modifier = Modifier
 ) {
     val language = appLang()
+    val isDark = LocalIsDarkTheme.current
     val shortDays = if (language == AppLanguage.TR) {
         listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
     } else {
         listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     }
+    val todayDayIndex = remember(state.todayIso) {
+        runCatching { LocalDate.parse(state.todayIso).dayOfWeek.ordinal }.getOrDefault(-1)
+    }
 
     val currentWeek = state.currentWeek ?: program.weeks.firstOrNull()
     val currentDay = state.currentDay ?: currentWeek?.days?.firstOrNull()
+    val totalSetsInDay = state.totalPlannedSetsInDay
+    val completedSetsInDay = state.totalCompletedSetsInDay
+    val hasActiveLiveSession = state.isWorkoutSessionActive || completedSetsInDay > 0
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .clearFocusOnTap(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Compact Pending Incoming Shared Program Banner (only shown when pending > 0)
-        if (state.pendingSharedCount > 0) {
-            item(key = "pending_shared_banner") {
-                val accent = Color(0xFF10B981)
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .bounceClick()
-                        .clickable { onIntent(WorkoutPlannerIntent.OnSetSharedInboxSheetOpen(true)) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = accent.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
-                ) {
-                    Row(
+    val liveCheckedExercises = remember(currentDay, state.completedExerciseIds, state.completedSetsByExercise) {
+        currentDay?.exercises?.filter { ex ->
+            ex.id in state.completedExerciseIds || state.completedSetsByExercise[ex.id].orEmpty().isNotEmpty()
+        }.orEmpty()
+    }
+    val liveEstimatedCalories = remember(currentDay, liveCheckedExercises, state.userWeightKg, state.userBiometrics) {
+        if (currentDay == null || liveCheckedExercises.isEmpty()) 0
+        else currentDay.copy(exercises = liveCheckedExercises).estimatedCalories(
+            userWeightKg = state.userWeightKg,
+            biometrics = state.userBiometrics
+        )
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .clearFocusOnTap(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = if (hasActiveLiveSession) 104.dp else 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Luxury Program Overview Header + Weekly Progress Ring + 1-Tap Shortcuts
+            item(key = "program_overview_hero") {
+                ProgramOverviewHeroBanner(
+                    program = program,
+                    state = state,
+                    onIntent = onIntent
+                )
+            }
+
+            // Compact Pending Incoming Shared Program Banner (only shown when pending > 0)
+            if (state.pendingSharedCount > 0) {
+                item(key = "pending_shared_banner") {
+                    val accent = Color(0xFF10B981)
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .clip(RoundedCornerShape(14.dp))
+                            .bounceClick()
+                            .clickable { onIntent(WorkoutPlannerIntent.OnSetSharedInboxSheetOpen(true)) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = accent.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Inbox,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = str(
+                                        "${state.pendingSharedCount} yeni paylaşılan program",
+                                        if (state.pendingSharedCount == 1) {
+                                            "1 new shared program"
+                                        } else {
+                                            "${state.pendingSharedCount} new shared programs"
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = str("İncele", "View"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Compact Monthly Week 1..4 Selector (only shown for 4-week plans)
+            if (program.duration == WorkoutProgramDuration.MONTHLY && program.weeks.size > 1) {
+                item(key = "monthly_weeks") {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Inbox,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = str(
-                                    "${state.pendingSharedCount} yeni paylaşılan program",
-                                    if (state.pendingSharedCount == 1) {
-                                        "1 new shared program"
-                                    } else {
-                                        "${state.pendingSharedCount} new shared programs"
-                                    }
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = accent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            program.weeks.forEach { w ->
+                                val selected = w.weekNumber == state.selectedWeekNumber
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .clickable { onIntent(WorkoutPlannerIntent.OnSelectWeek(w.weekNumber)) },
+                                    color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(11.dp)
+                                ) {
+                                    Text(
+                                        text = strFmt("H{0}", "W{0}", w.weekNumber),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    )
+                                }
+                            }
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
+                        currentWeek?.let {
                             Text(
-                                text = str("İncele", "View"),
+                                text = it.localizedFocusLabel(language),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = accent
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(16.dp)
+                                fontWeight = FontWeight.SemiBold,
+                                color = HealthColors.Primary
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Compact Monthly Week 1..4 Selector (only shown for 4-week plans)
-        if (program.duration == WorkoutProgramDuration.MONTHLY && program.weeks.size > 1) {
-            item(key = "monthly_weeks") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Elevated 7-Day Glassmorphic Timeline Strip with Muscle Dots & Today Indicator
+            if (currentWeek != null) {
+                item(key = "day_strip") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        program.weeks.forEach { w ->
-                            val selected = w.weekNumber == state.selectedWeekNumber
+                        currentWeek.days.forEach { day ->
+                            val selected = day.dayIndex == state.selectedDayIndex
+                            val isToday = day.dayIndex == todayDayIndex
+                            val loggedAny = day.loggedDatesIso.isNotEmpty()
+                            val dayMuscles = remember(day.exercises) {
+                                day.exercises
+                                    .mapNotNull { ExerciseCatalog.byId(it.exerciseId)?.primaryMuscle }
+                                    .distinct()
+                                    .take(2)
+                            }
+                            val borderColor by animateColorAsState(
+                                when {
+                                    selected -> HealthColors.Primary
+                                    loggedAny -> Color(0xFF10B981).copy(alpha = 0.55f)
+                                    isToday -> HealthColors.Primary.copy(alpha = 0.45f)
+                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+                                },
+                                label = "dayPillBorder"
+                            )
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onIntent(WorkoutPlannerIntent.OnSelectWeek(w.weekNumber)) },
-                                color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(10.dp)
+                                    .clip(RoundedCornerShape(15.dp))
+                                    .clickable { onIntent(WorkoutPlannerIntent.OnSelectDay(day.dayIndex)) },
+                                color = when {
+                                    selected -> HealthColors.Primary.copy(alpha = if (isDark) 0.24f else 0.16f)
+                                    loggedAny -> Color(0xFF10B981).copy(alpha = 0.10f)
+                                    day.isRestDay -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 1.8.dp else 0.9.dp,
+                                    color = borderColor
+                                ),
+                                shape = RoundedCornerShape(15.dp)
                             ) {
-                                Text(
-                                    text = strFmt("H{0}", "W{0}", w.weekNumber),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
-                    currentWeek?.let {
-                        Text(
-                            text = it.localizedFocusLabel(language),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = HealthColors.Primary
-                        )
-                    }
-                }
-            }
-        }
-
-        // 7-Day Strip
-        if (currentWeek != null) {
-            item(key = "day_strip") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    currentWeek.days.forEach { day ->
-                        val selected = day.dayIndex == state.selectedDayIndex
-                        val loggedToday = day.loggedDatesIso.contains(state.todayIso)
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { onIntent(WorkoutPlannerIntent.OnSelectDay(day.dayIndex)) },
-                            color = when {
-                                selected -> HealthColors.Primary.copy(alpha = 0.22f)
-                                day.isRestDay -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                            },
-                            border = BorderStroke(
-                                width = if (selected) 1.6.dp else 0.8.dp,
-                                color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = shortDays.getOrElse(day.dayIndex) { "D" },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = when {
-                                        loggedToday -> "✓"
-                                        day.isRestDay -> "—"
-                                        else -> "${day.exercises.size}"
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = when {
-                                        loggedToday -> Color(0xFF10B981)
-                                        selected -> HealthColors.Primary
-                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                Column(
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    // Subtle "Today" dot at very top
+                                    Box(
+                                        modifier = Modifier
+                                            .size(4.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isToday) HealthColors.Primary else Color.Transparent)
+                                    )
+                                    Text(
+                                        text = shortDays.getOrElse(day.dayIndex) { "D" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected || isToday) FontWeight.ExtraBold else FontWeight.Bold,
+                                        color = if (selected) HealthColors.Primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (loggedAny) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF10B981)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            text = if (day.isRestDay) "—" else "${day.exercises.size}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = when {
+                                                selected -> HealthColors.Primary
+                                                day.isRestDay -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
                                     }
-                                )
+                                    // Color-coded muscle group micro-dots
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        modifier = Modifier.height(5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        dayMuscles.forEach { m ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(4.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(m.accentHex))
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Selected Day Hero Card + One-Tap Log CTA
-        if (currentDay != null) {
-            item(key = "day_hero_${currentDay.dayIndex}") {
-                val estMinutes = currentDay.estimatedDurationMinutes()
-                val estCalories = currentDay.estimatedCalories(
-                    userWeightKg = state.userWeightKg,
-                    biometrics = state.userBiometrics
-                )
+            // Live Guided Session Banner + Automatic Rest Timer (when active)
+            if (hasActiveLiveSession && currentDay != null && !currentDay.isRestDay) {
+                item(key = "live_session_banner") {
+                    LiveWorkoutSessionBanner(
+                        sessionStartEpochMs = state.sessionStartEpochMs,
+                        completedSets = completedSetsInDay,
+                        totalSets = totalSetsInDay,
+                        liveEstimatedCalories = liveEstimatedCalories,
+                        onCancelSession = { onIntent(WorkoutPlannerIntent.OnCancelWorkoutSession) }
+                    )
+                }
+                item(key = "live_rest_timer") {
+                    RestTimerCountdownCard(
+                        isVisible = state.isRestTimerRunning,
+                        remainingSec = state.restTimerRemainingSec,
+                        totalSec = state.restTimerTotalSec,
+                        exerciseName = state.restTimerExerciseName,
+                        onAdjustSeconds = { onIntent(WorkoutPlannerIntent.OnAdjustRestTimer(it)) },
+                        onSkip = { onIntent(WorkoutPlannerIntent.OnSkipRestTimer) }
+                    )
+                }
+            }
 
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = 8.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+            // Selected Day Command Hero Card
+            if (currentDay != null) {
+                item(key = "day_hero_${currentDay.dayIndex}") {
+                    val estMinutes = currentDay.estimatedDurationMinutes()
+                    val estCalories = currentDay.estimatedCalories(
+                        userWeightKg = state.userWeightKg,
+                        biometrics = state.userBiometrics
+                    )
+                    val totalSets = currentDay.exercises.sumOf { it.sets }
+
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        elevation = 8.dp
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
                             ) {
-                                Text(
-                                    text = currentDay.displayTitle(
-                                        dayMuscleFocus = program.inventory.dayMuscleFocus[currentDay.dayIndex],
-                                        language = language
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = currentDay.displayTitle(
+                                            dayMuscleFocus = program.inventory.dayMuscleFocus[currentDay.dayIndex],
+                                            language = language
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Schedule,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(13.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Text(
+                                            text = "${currentDay.environment.emoji} ${currentDay.environment.localizedLabel(language)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = HealthColors.Primary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
+                                            Text(
+                                                text = "•",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = "~$estMinutes ${str("dk", "min")}",
+                                                text = strFmt("{0} set", "{0} sets", totalSets),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                softWrap = false
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                    }
+                                }
+
+                                if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -363,222 +494,358 @@ fun WorkoutProgramDashboard(
                                             Icon(
                                                 imageVector = Icons.Default.LocalFireDepartment,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(13.dp),
+                                                modifier = Modifier.size(14.dp),
                                                 tint = Color(0xFFF97316)
                                             )
                                             Text(
                                                 text = "~$estCalories kcal",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 color = Color(0xFFF97316),
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                softWrap = false
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Schedule,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = "~$estMinutes ${str("dk", "min")}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
                                 }
                             }
+
+                            // Proportional Muscle Group Breakdown Bar
+                            if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
+                                DayMuscleBreakdownBar(day = currentDay, language = language)
+                            }
+
+                            // Quick Day Management Chips (Focus / Copy Day / Rest)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Text(
-                                    text = currentDay.environment.localizedLabel(language),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = HealthColors.Primary,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onIntent(WorkoutPlannerIntent.OnSetDayFocusSheetOpen(true)) },
+                                    color = HealthColors.Primary.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, HealthColors.Primary.copy(alpha = 0.4f)),
+                                    shape = RoundedCornerShape(10.dp)
                                 ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = HealthColors.Primary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = str("Bölge Yenile", "Focus"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = HealthColors.Primary
+                                        )
+                                    }
+                                }
+                                if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
                                     Surface(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(10.dp))
-                                            .clickable { onIntent(WorkoutPlannerIntent.OnSetDayFocusSheetOpen(true)) },
-                                        color = HealthColors.Primary.copy(alpha = 0.14f),
-                                        border = BorderStroke(0.8.dp, HealthColors.Primary.copy(alpha = 0.4f)),
+                                            .clickable { onIntent(WorkoutPlannerIntent.OnSetCopyDaySheetOpen(true)) },
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.AutoAwesome,
+                                                imageVector = Icons.Default.ContentCopy,
                                                 contentDescription = null,
-                                                tint = HealthColors.Primary,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
-                                                text = str("Bölge Seç", "Focus"),
+                                                text = str("Günü Kopyala", "Copy Day"),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = HealthColors.Primary,
-                                                maxLines = 1,
-                                                softWrap = false
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { onIntent(WorkoutPlannerIntent.OnToggleDayRest(currentDay.dayIndex)) },
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(
-                                            text = if (currentDay.isRestDay) str("Aktif Yap", "Active") else str("Dinlen", "Rest"),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onIntent(WorkoutPlannerIntent.OnToggleDayRest(currentDay.dayIndex)) },
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = if (currentDay.isRestDay) str("Aktif Yap", "Make Active") else str("Dinlenme Yap", "Set Rest"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                    )
                                 }
                             }
-                        }
 
-                        if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty()) {
-                            val doneCount = currentDay.exercises.count { it.id in state.completedExerciseIds }
-                            val totalCount = currentDay.exercises.size
-                            val checkedExercises = currentDay.exercises.filter { it.id in state.completedExerciseIds }
-                            val checkedCalories = if (checkedExercises.isNotEmpty()) {
-                                currentDay.copy(exercises = checkedExercises).estimatedCalories(
-                                    userWeightKg = state.userWeightKg,
-                                    biometrics = state.userBiometrics
-                                )
-                            } else {
-                                0
-                            }
-
-                            if (doneCount > 0) {
+                            // Primary Action Deck: Start Live Guided Workout + 1-Tap Quick Log
+                            if (!currentDay.isRestDay && currentDay.exercises.isNotEmpty() && !hasActiveLiveSession) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    OutlinedButton(
-                                        onClick = { onIntent(WorkoutPlannerIntent.OnCancelWorkoutSession) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(0.65f)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1.45f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Brush.horizontalGradient(HealthColors.currentAccent.gradient))
+                                            .bounceClick()
+                                            .clickable { onIntent(WorkoutPlannerIntent.OnStartWorkoutSession) }
+                                            .padding(vertical = 12.dp, horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Text(str("Temizle", "Clear"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PlayArrow,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                            Text(
+                                                text = str("Antrenmana Başla", "Start Workout"),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                    Button(
-                                        onClick = { onIntent(WorkoutPlannerIntent.OnFinishAndLogWorkoutSession) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                                        modifier = Modifier.weight(1.55f).bounceClick()
+
+                                    OutlinedButton(
+                                        onClick = { onIntent(WorkoutPlannerIntent.OnQuickLogSelectedDay) },
+                                        modifier = Modifier.weight(0.95f).bounceClick(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.2.dp, HealthColors.Primary.copy(alpha = 0.5f)),
+                                        contentPadding = PaddingValues(vertical = 11.dp, horizontal = 8.dp)
                                     ) {
-                                        Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Default.Bolt,
+                                            contentDescription = null,
+                                            tint = HealthColors.Primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
                                         Text(
-                                            text = strFmt("Seçilenleri Kaydet ({0}/{1} • ~{2} kcal)", "Log Selected ({0}/{1} • ~{2} kcal)", doneCount, totalCount, checkedCalories),
-                                            fontWeight = FontWeight.Bold,
+                                            text = str("Hızlı Kayıt", "Quick Log"),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = HealthColors.Primary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
-                            } else {
-                                Button(
-                                    onClick = { onIntent(WorkoutPlannerIntent.OnQuickLogSelectedDay) },
-                                    modifier = Modifier.fillMaxWidth().bounceClick(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Bolt,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = strFmt("Tüm Günü Kaydet (~{0} kcal)", "Log Full Day (~{0} kcal)", estCalories),
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (currentDay.isRestDay) {
-                item(key = "rest_card") {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        elevation = 4.dp
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                if (currentDay.isRestDay) {
+                    item(key = "rest_card") {
+                        GlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            elevation = 4.dp
                         ) {
-                            Text("🛌", fontSize = 38.sp)
-                            Text(
-                                text = str("Aktif Dinlenme Günü", "Active Recovery Day"),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = str(
-                                    "Kasların büyümesi ve toparlanması için dinlenme şart. İstersen yine de hareket ekleyebilirsin.",
-                                    "Recovery fuels muscle growth. You can still add exercises manually below if you wish."
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("🛌", fontSize = 38.sp)
+                                Text(
+                                    text = str("Aktif Dinlenme Günü", "Active Recovery Day"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = str(
+                                        "Kasların büyümesi ve toparlanması için dinlenme şart. İstersen yine de hareket ekleyebilirsin.",
+                                        "Recovery fuels muscle growth. You can still add exercises manually below if you wish."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else if (currentDay.exercises.isEmpty()) {
+                    item(key = "empty_day_card") {
+                        GlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            elevation = 4.dp
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("🏋️", fontSize = 36.sp)
+                                Text(
+                                    text = str("Bu gün için henüz hareket yok", "No exercises planned yet"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = str(
+                                        "Aşağıdan tek dokunuşla art arda hareket ekleyebilir veya 'Bölge Yenile' ile otomatik doldurabilirsin.",
+                                        "Tap below to multi-add exercises, or tap 'Focus' to auto-fill this day."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(currentDay.exercises, key = { _, ex -> ex.id }) { index, planned ->
+                        val def = ExerciseCatalog.byId(planned.exerciseId)
+                        if (def != null) {
+                            val completedSets = state.completedSetsByExercise[planned.id].orEmpty()
+                            PlannedExerciseCard(
+                                planned = planned,
+                                definition = def,
+                                indexInDay = index,
+                                totalInDay = currentDay.exercises.size,
+                                completedSets = completedSets,
+                                isSessionChecked = planned.id in state.completedExerciseIds,
+                                isLoggedToday = planned.id in state.loggedExerciseIdsToday,
+                                onToggleSet = { setIdx ->
+                                    onIntent(WorkoutPlannerIntent.OnToggleSetCompleted(planned.id, setIdx))
+                                },
+                                onToggleSessionCheck = { onIntent(WorkoutPlannerIntent.OnToggleExerciseCompleted(planned.id)) },
+                                onQuickAdjustWeight = { delta ->
+                                    onIntent(WorkoutPlannerIntent.OnQuickAdjustExerciseWeight(planned.id, delta))
+                                },
+                                onMoveUp = { onIntent(WorkoutPlannerIntent.OnMoveExerciseOrder(planned.id, moveUp = true)) },
+                                onMoveDown = { onIntent(WorkoutPlannerIntent.OnMoveExerciseOrder(planned.id, moveUp = false)) },
+                                onOpenAnimation = { onIntent(WorkoutPlannerIntent.OnOpenExerciseDetail(def.id)) },
+                                onEdit = { onIntent(WorkoutPlannerIntent.OnOpenEditPlannedExercise(planned.id)) },
+                                onSwap = { onIntent(WorkoutPlannerIntent.OnOpenSwapExercise(planned.id)) },
+                                onRemove = { onIntent(WorkoutPlannerIntent.OnRemovePlannedExercise(planned.id)) }
                             )
                         }
                     }
                 }
-            } else {
-                items(currentDay.exercises, key = { it.id }) { planned ->
-                    val def = ExerciseCatalog.byId(planned.exerciseId)
-                    if (def != null) {
-                        PlannedExerciseCard(
-                            planned = planned,
-                            definition = def,
-                            isSessionActive = state.isWorkoutSessionActive,
-                            isSessionChecked = planned.id in state.completedExerciseIds,
-                            isLoggedToday = planned.id in state.loggedExerciseIdsToday,
-                            onToggleSessionCheck = { onIntent(WorkoutPlannerIntent.OnToggleExerciseCompleted(planned.id)) },
-                            onLogSingle = { onIntent(WorkoutPlannerIntent.OnLogSingleExercise(planned.id)) },
-                            onOpenAnimation = { onIntent(WorkoutPlannerIntent.OnOpenExerciseDetail(def.id)) },
-                            onEdit = { onIntent(WorkoutPlannerIntent.OnOpenEditPlannedExercise(planned.id)) },
-                            onSwap = { onIntent(WorkoutPlannerIntent.OnOpenSwapExercise(planned.id)) },
-                            onRemove = { onIntent(WorkoutPlannerIntent.OnRemovePlannedExercise(planned.id)) }
+
+                item(key = "add_exercise_btn") {
+                    OutlinedButton(
+                        onClick = { onIntent(WorkoutPlannerIntent.OnSetAddExerciseSheetOpen(true)) },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.2.dp, HealthColors.Primary.copy(alpha = 0.6f))
+                    ) {
+                        Icon(Icons.Default.Add, null, tint = HealthColors.Primary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = str("Güne Hareket Ekle", "Add Exercises to Day"),
+                            color = HealthColors.Primary,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
+        }
 
-            item(key = "add_exercise_btn") {
-                OutlinedButton(
-                    onClick = { onIntent(WorkoutPlannerIntent.OnSetAddExerciseSheetOpen(true)) },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.2.dp, HealthColors.Primary.copy(alpha = 0.6f))
+        // Sticky Floating Live Finish Bar when a workout session is active
+        AnimatedVisibility(
+            visible = hasActiveLiveSession && currentDay != null && !currentDay.isRestDay,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                tonalElevation = 10.dp,
+                shadowElevation = 14.dp,
+                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Default.Add, null, tint = HealthColors.Primary, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = str("Güne Hareket Ekle", "Add Exercise to Day"),
-                        color = HealthColors.Primary,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strFmt("{0}/{1} set tamam", "{0}/{1} sets done", completedSetsInDay, totalSetsInDay),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF10B981)
+                        )
+                        Text(
+                            text = if (liveEstimatedCalories > 0) {
+                                strFmt("~{0} kcal yakıldı", "~{0} kcal burned", liveEstimatedCalories)
+                            } else {
+                                str("Setlere dokunarak ilerle", "Tap sets to check off")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(
+                        onClick = { onIntent(WorkoutPlannerIntent.OnFinishAndLogWorkoutSession) },
+                        enabled = completedSetsInDay > 0,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF10B981),
+                            disabledContainerColor = Color(0xFF10B981).copy(alpha = 0.35f)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                        modifier = Modifier.bounceClick()
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = str("Bitir & Kaydet", "Finish & Log"),
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }
@@ -681,6 +948,22 @@ fun WorkoutProgramDashboard(
                 onClose = { onIntent(WorkoutPlannerIntent.OnSetDayFocusSheetOpen(false)) }
             )
         }
+    }
+
+    // 6) Copy Selected Day to Other Days Sheet
+    if (state.isCopyDaySheetOpen && currentDay != null) {
+        CopyDayBottomSheet(
+            sourceDayIndex = currentDay.dayIndex,
+            sourceDayTitle = currentDay.displayTitle(
+                dayMuscleFocus = program.inventory.dayMuscleFocus[currentDay.dayIndex],
+                language = language
+            ),
+            exerciseCount = currentDay.exercises.size,
+            onConfirmCopy = { targetIndices ->
+                onIntent(WorkoutPlannerIntent.OnCopySelectedDayTo(targetIndices))
+            },
+            onDismiss = { onIntent(WorkoutPlannerIntent.OnSetCopyDaySheetOpen(false)) }
+        )
     }
 }
 
@@ -826,204 +1109,370 @@ private fun DayFocusRegenerateSheetContent(
 private fun PlannedExerciseCard(
     planned: PlannedExercise,
     definition: ExerciseDefinition,
-    isSessionActive: Boolean,
+    indexInDay: Int,
+    totalInDay: Int,
+    completedSets: Set<Int>,
     isSessionChecked: Boolean,
     isLoggedToday: Boolean,
+    onToggleSet: (Int) -> Unit,
     onToggleSessionCheck: () -> Unit,
-    onLogSingle: () -> Unit,
+    onQuickAdjustWeight: (Double) -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onOpenAnimation: () -> Unit,
     onEdit: () -> Unit,
     onSwap: () -> Unit,
     onRemove: () -> Unit
 ) {
     val language = appLang()
+    val isDark = LocalIsDarkTheme.current
     val muscleAccent = Color(definition.primaryMuscle.accentHex)
+    val emerald = Color(0xFF10B981)
+    val allSetsCompleted = isSessionChecked || (planned.sets > 0 && completedSets.size >= planned.sets)
+    val supportsInlineWeight = definition.weightMode in setOf(
+        ExerciseWeightMode.MACHINE_STACK,
+        ExerciseWeightMode.DUMBBELL_EACH,
+        ExerciseWeightMode.BARBELL_TOTAL
+    ) && planned.weightKg != null
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
+        borderGradient = if (allSetsCompleted) {
+            listOf(emerald.copy(alpha = 0.7f), Color(0xFF34D399).copy(alpha = 0.35f))
+        } else if (completedSets.isNotEmpty()) {
+            listOf(HealthColors.Primary.copy(alpha = 0.55f), muscleAccent.copy(alpha = 0.25f))
+        } else {
+            null
+        },
+        borderWidth = if (allSetsCompleted || completedSets.isNotEmpty()) 1.3.dp else 0.85.dp,
         elevation = 4.dp
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 128.dp)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Animated 2-frame sprite thumbnail (tap to inspect large animation & form)
-            ExerciseAnimationBox(
-                exercise = definition,
-                modifier = Modifier.size(104.dp),
-                shape = RoundedCornerShape(16.dp),
-                showPhaseBadge = true,
-                showPlayPauseControl = false,
-                onClick = onOpenAnimation
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface(
-                        color = muscleAccent.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = definition.primaryMuscle.localizedLabel(language),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = muscleAccent,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                .background(
+                    if (allSetsCompleted) {
+                        emerald.copy(alpha = if (isDark) 0.10f else 0.06f)
+                    } else {
+                        Color.Transparent
                     }
-                    Text(
-                        text = definition.weightMode.localizedLabel(language),
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Text(
-                    text = definition.localizedName(language),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable(onClick = onOpenAnimation)
+                )
+                .padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Animated sprite thumbnail (tap to inspect large animation & breathing coach)
+                ExerciseAnimationBox(
+                    exercise = definition,
+                    modifier = Modifier.size(92.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    showPhaseBadge = true,
+                    showPlayPauseControl = false,
+                    onClick = onOpenAnimation
                 )
 
-                // Set × Rep × Weight pill (tap to edit)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable(onClick = onEdit)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val unitLabel = when {
-                        definition.id in setOf("plank", "side_plank", "wall_sit") -> str("sn", "s")
-                        definition.id in setOf(
-                            "incline_treadmill_walk",
-                            "elliptical_trainer",
-                            "rowing_machine",
-                            "stationary_bike",
-                            "jump_rope"
-                        ) -> str("dk", "m")
-                        else -> ""
-                    }
-                    Surface(
-                        color = HealthColors.Primary.copy(alpha = 0.14f),
-                        border = BorderStroke(0.8.dp, HealthColors.Primary.copy(alpha = 0.4f)),
-                        shape = RoundedCornerShape(8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "${planned.sets} × ${planned.reps}$unitLabel",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = HealthColors.Primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    planned.formattedWeight(language)?.let { wText ->
-                        Surface(
-                            color = Color(0xFFF59E0B).copy(alpha = 0.16f),
-                            border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
-                            shape = RoundedCornerShape(8.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text(
-                                text = wText,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFF59E0B),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Surface(
+                                color = muscleAccent.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = definition.primaryMuscle.localizedLabel(language),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = muscleAccent,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (isLoggedToday && !allSetsCompleted) {
+                                Surface(
+                                    color = emerald.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = str("Bugün ✓", "Logged ✓"),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = emerald,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Compact Reorder + Swap + Delete utility row
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            if (totalInDay > 1) {
+                                if (indexInDay > 0) {
+                                    IconButton(onClick = onMoveUp, modifier = Modifier.size(26.dp)) {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowUp,
+                                            contentDescription = str("Yukarı", "Move Up"),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                if (indexInDay < totalInDay - 1) {
+                                    IconButton(onClick = onMoveDown, modifier = Modifier.size(26.dp)) {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            contentDescription = str("Aşağı", "Move Down"),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            IconButton(onClick = onSwap, modifier = Modifier.size(28.dp)) {
+                                Icon(
+                                    imageVector = Icons.Default.SwapHoriz,
+                                    contentDescription = str("Değiştir", "Swap"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = str("Kaldır", "Remove"),
+                                    tint = Color(0xFFEF4444).copy(alpha = 0.8f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
 
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = str("Düzenle", "Edit"),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
+                    Text(
+                        text = definition.localizedName(language),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(onClick = onOpenAnimation)
                     )
+
+                    // Set × Rep Pill + Inline Weight Quick-Adjuster
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val unitLabel = when {
+                            definition.id in setOf("plank", "side_plank", "wall_sit") -> str("sn", "s")
+                            definition.id in setOf(
+                                "incline_treadmill_walk",
+                                "elliptical_trainer",
+                                "rowing_machine",
+                                "stationary_bike",
+                                "jump_rope"
+                            ) -> str("dk", "m")
+                            else -> ""
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onEdit),
+                            color = HealthColors.Primary.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, HealthColors.Primary.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${planned.sets}×${planned.reps}$unitLabel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = HealthColors.Primary
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = str("Düzenle", "Edit"),
+                                    tint = HealthColors.Primary.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
+                        }
+
+                        if (supportsInlineWeight) {
+                            val weightStep = definition.requiredEquipment
+                                .firstOrNull { it.supportsWeightKg && it.defaultWeightStepKg > 0.0 }
+                                ?.defaultWeightStepKg
+                                ?: 2.5
+                            val amber = Color(0xFFF59E0B)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = amber.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, amber.copy(alpha = 0.42f))
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onQuickAdjustWeight(-weightStep) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("−", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = amber)
+                                    }
+                                    Text(
+                                        text = planned.formattedWeight(language).orEmpty(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = amber,
+                                        modifier = Modifier
+                                            .clickable(onClick = onEdit)
+                                            .padding(horizontal = 3.dp)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onQuickAdjustWeight(weightStep) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("+", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = amber)
+                                    }
+                                }
+                            }
+                        } else {
+                            planned.formattedWeight(language)?.let { wText ->
+                                Surface(
+                                    modifier = Modifier.clickable(onClick = onEdit),
+                                    color = Color(0xFFF59E0B).copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = wText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFF59E0B),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalAlignment = Alignment.End
+            // Interactive Per-Set Tap Bar (Tap any set to check off & auto-start Rest Timer!)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    (1..planned.sets.coerceIn(1, 8)).forEach { setIdx ->
+                        val setDone = allSetsCompleted || setIdx in completedSets
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .bounceClick()
+                                .clickable { onToggleSet(setIdx) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (setDone) {
+                                emerald
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (setDone) emerald else MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                if (setDone) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "S$setIdx",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (setDone) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Quick All-Sets Toggle Pill
                 Surface(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
+                        .bounceClick()
                         .clickable(onClick = onToggleSessionCheck),
                     shape = RoundedCornerShape(10.dp),
-                    color = when {
-                        isSessionChecked -> Color(0xFF10B981)
-                        isLoggedToday -> Color(0xFF10B981).copy(alpha = 0.16f)
-                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                    color = if (allSetsCompleted) {
+                        emerald.copy(alpha = 0.20f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                     },
                     border = BorderStroke(
                         1.dp,
-                        when {
-                            isSessionChecked || isLoggedToday -> Color(0xFF10B981)
-                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                        }
+                        if (allSetsCompleted) emerald else MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)
                     )
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = if (isSessionChecked || isLoggedToday) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                            imageVector = if (allSetsCompleted) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                             contentDescription = null,
-                            tint = when {
-                                isSessionChecked -> Color.White
-                                isLoggedToday -> Color(0xFF10B981)
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(16.dp)
+                            tint = if (allSetsCompleted) emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = when {
-                                isSessionChecked -> str("Yapıldı", "Done")
-                                isLoggedToday -> str("Eklendi", "Logged")
-                                else -> str("Seç", "Select")
-                            },
+                            text = if (allSetsCompleted) str("Tamam", "Done") else str("Tümü", "All"),
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                isSessionChecked -> Color.White
-                                isLoggedToday -> Color(0xFF10B981)
-                                else -> MaterialTheme.colorScheme.onSurface
-                            }
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    IconButton(onClick = onSwap, modifier = Modifier.size(30.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.SwapHoriz,
-                            contentDescription = str("Değiştir", "Swap"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = str("Kaldır", "Remove"),
-                            tint = Color(0xFFEF4444).copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp)
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (allSetsCompleted) emerald else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -1565,29 +2014,36 @@ private fun CategorizedExercisePickerSheetContent(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().height(340.dp),
+            modifier = Modifier.fillMaxWidth().height(320.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(exercises, key = { it.id }) { def ->
                 val accent = Color(def.primaryMuscle.accentHex)
+                val wasJustAdded = def.id in state.addedInCurrentPickerIds
+                val alreadyInDayCount = state.currentDay?.exercises?.count { it.exerciseId == def.id } ?: 0
+                val emerald = Color(0xFF10B981)
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onIntent(WorkoutPlannerIntent.OnAddExerciseToSelectedDay(def.id)) },
                     shape = RoundedCornerShape(14.dp),
+                    borderGradient = if (wasJustAdded) {
+                        listOf(emerald.copy(alpha = 0.65f), emerald.copy(alpha = 0.25f))
+                    } else null,
+                    borderWidth = if (wasJustAdded) 1.2.dp else 0.85.dp,
                     elevation = 2.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 96.dp)
-                            .padding(12.dp),
+                            .heightIn(min = 88.dp)
+                            .padding(11.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ExerciseAnimationBox(
                             exercise = def,
-                            modifier = Modifier.size(78.dp),
+                            modifier = Modifier.size(72.dp),
                             shape = RoundedCornerShape(14.dp),
                             showPhaseBadge = false
                         )
@@ -1609,14 +2065,64 @@ private fun CategorizedExercisePickerSheetContent(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = str("Ekle", "Add"),
-                            tint = HealthColors.Primary
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (wasJustAdded) emerald.copy(alpha = 0.18f) else HealthColors.Primary.copy(alpha = 0.15f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (wasJustAdded) emerald.copy(alpha = 0.5f) else HealthColors.Primary.copy(alpha = 0.35f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (wasJustAdded) Icons.Default.Check else Icons.Default.Add,
+                                    contentDescription = str("Ekle", "Add"),
+                                    tint = if (wasJustAdded) emerald else HealthColors.Primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                if (alreadyInDayCount > 0) {
+                                    Text(
+                                        text = "$alreadyInDayCount",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (wasJustAdded) emerald else HealthColors.Primary
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        // Sticky Multi-Add Done CTA
+        val addedCount = state.addedInCurrentPickerIds.size
+        Button(
+            onClick = { onIntent(WorkoutPlannerIntent.OnSetAddExerciseSheetOpen(false)) },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (addedCount > 0) Color(0xFF10B981) else HealthColors.Primary
+            )
+        ) {
+            Icon(
+                imageVector = if (addedCount > 0) Icons.Default.Check else Icons.Default.Close,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (addedCount > 0) {
+                    strFmt("Tamam ({0} hareket eklendi)", "Done ({0} exercises added)", addedCount)
+                } else {
+                    str("Kapat", "Close")
+                },
+                fontWeight = FontWeight.ExtraBold
+            )
         }
     }
 }

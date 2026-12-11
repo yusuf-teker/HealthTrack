@@ -9,6 +9,7 @@ import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.ReadyWorkoutCatalog
 import com.yusufteker.healthtrack.core.model.SharedWorkoutProgramDto
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
@@ -19,6 +20,7 @@ import com.yusufteker.healthtrack.core.model.WorkoutProgramDuration
 import com.yusufteker.healthtrack.core.model.WorkoutProgramWeek
 import com.yusufteker.healthtrack.core.model.WorkoutSplitType
 import com.yusufteker.healthtrack.core.model.toShareRequest
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.ReadyProgramPreviewSheetContent
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.ShareWorkoutProgramSheetContent
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.SharedProgramsInboxSheetContent
 import com.yusufteker.healthtrack.theme.HealthTrackTheme
@@ -409,6 +411,123 @@ fun SharedProgramsInboxLightPreview() {
             respondingShareId = null,
             onIntent = {},
             onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutStudioReadyTemplatesDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                studioTab = WorkoutStudioTab.READY_PROGRAMS,
+                wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                savedPrograms = listOf(previewSampleProgram)
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutStudioReadyTemplatesLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                studioTab = WorkoutStudioTab.READY_PROGRAMS,
+                wizardStep = WorkoutWizardStep.MODE_AND_GOAL
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutStudioExpressSmartDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.WIZARD,
+                studioTab = WorkoutStudioTab.SMART_EXPRESS,
+                wizardStep = WorkoutWizardStep.MODE_AND_GOAL,
+                fitnessGoal = FitnessGoal.BUILD_MUSCLE
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun ReadyProgramPreviewSheetDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        ReadyProgramPreviewSheetContent(
+            template = ReadyWorkoutCatalog.all.first(),
+            selectedDuration = WorkoutProgramDuration.MONTHLY,
+            onDurationSelected = {},
+            onStart = {},
+            onSaveToLibrary = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutDashboardLiveSessionDarkPreview() {
+    HealthTrackTheme(darkTheme = true) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 0,
+                isWorkoutSessionActive = true,
+                sessionStartEpochMs = null,
+                completedSetsByExercise = mapOf(
+                    "pe1" to setOf(1, 2, 3, 4),
+                    "pe2" to setOf(1, 2)
+                ),
+                completedExerciseIds = setOf("pe1"),
+                isRestTimerRunning = true,
+                restTimerRemainingSec = 52,
+                restTimerTotalSec = 75,
+                restTimerExerciseName = "Lat Pulldown"
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun WorkoutDashboardLiveSessionLightPreview() {
+    HealthTrackTheme(darkTheme = false) {
+        WorkoutPlannerScreen(
+            state = WorkoutPlannerState(
+                isLoading = false,
+                mode = WorkoutPlannerMode.DASHBOARD,
+                activeProgram = previewSampleProgram,
+                selectedWeekNumber = 1,
+                selectedDayIndex = 0,
+                isWorkoutSessionActive = true,
+                sessionStartEpochMs = null,
+                completedSetsByExercise = mapOf("pe1" to setOf(1, 2)),
+                isRestTimerRunning = true,
+                restTimerRemainingSec = 45,
+                restTimerTotalSec = 90,
+                restTimerExerciseName = "Bench Press"
+            ),
+            onIntent = {}
         )
     }
 }

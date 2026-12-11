@@ -13,6 +13,7 @@ import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.ReadyWorkoutTemplate
 import com.yusufteker.healthtrack.core.model.SyncStatus
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
@@ -307,6 +308,143 @@ object WorkoutProgramGenerator {
             weeks = weeks,
             exerciseLastWeightsKg = lastWeightsKg,
             activeWeekNumber = 1,
+            createdAt = now,
+            updatedAt = now
+        )
+    }
+
+    /**
+     * Instantiates a curated [ReadyWorkoutTemplate] into a personalized [WorkoutProgram],
+     * scaling starting weights from [biometrics], [lastWeightsKg], and user home dumbbell sets,
+     * and applying progressive overload automatically if [duration] is [WorkoutProgramDuration.MONTHLY].
+     */
+    fun buildFromReadyTemplate(
+        userId: Int,
+        template: ReadyWorkoutTemplate,
+        duration: WorkoutProgramDuration = WorkoutProgramDuration.WEEKLY,
+        userInventory: EquipmentInventory = EquipmentInventory(),
+        lastWeightsKg: Map<String, Double> = emptyMap(),
+        biometrics: UserBiometrics = UserBiometrics(),
+        language: AppLanguage = LocalizationManager.currentLanguage,
+        asSavedTemplate: Boolean = false
+    ): WorkoutProgram {
+        val trainingDaysByIdx = template.trainingDays.associateBy { it.dayIndex }
+        val restDayIndices = (0..6).filter { it !in trainingDaysByIdx }.toSet()
+        val dayEnvironments = (0..6).associateWith { idx ->
+            trainingDaysByIdx[idx]?.environment ?: template.environment.let {
+                if (it == TrainingEnvironment.HYBRID) TrainingEnvironment.HOME else it
+            }
+        }
+        val dayMuscleFocus = trainingDaysByIdx.mapValues { (_, day) -> day.focusMuscles.toSet() }
+
+        val resolvedInventory = userInventory.copy(
+            environment = template.environment,
+            homeEquipment = if (template.environment == TrainingEnvironment.HOME || template.environment == TrainingEnvironment.HYBRID) {
+                template.homeEquipmentPreset
+            } else {
+                userInventory.homeEquipment
+            },
+            gymEquipment = if (template.environment == TrainingEnvironment.GYM || template.environment == TrainingEnvironment.HYBRID) {
+                template.equipmentPreset
+            } else {
+                userInventory.gymEquipment
+            },
+            dayEnvironments = dayEnvironments,
+            restDayIndices = restDayIndices,
+            dayMuscleFocus = dayMuscleFocus
+        )
+
+        val baseDays = (0..6).map { dayIdx ->
+            val dayTemplate = trainingDaysByIdx[dayIdx]
+            if (dayTemplate == null) {
+                PlannedWorkoutDay(
+                    dayIndex = dayIdx,
+                    titleTr = "Dinlenme & Toparlanma",
+                    titleEn = "Rest & Recovery",
+                    isRestDay = true,
+                    environment = dayEnvironments[dayIdx] ?: TrainingEnvironment.HOME,
+                    exercises = emptyList()
+                )
+            } else {
+                val plannedExercises = dayTemplate.exercises.mapNotNull { spec ->
+                    val def = ExerciseCatalog.byId(spec.exerciseId) ?: return@mapNotNull null
+                    val initial = buildInitialPlannedExercise(
+                        def = def,
+                        goal = template.goal,
+                        level = template.level,
+                        dayEnv = dayTemplate.environment,
+                        inventory = resolvedInventory,
+                        lastWeightsKg = lastWeightsKg,
+                        biometrics = biometrics
+                    )
+                    initial.copy(
+                        sets = spec.sets ?: initial.sets,
+                        reps = spec.reps ?: initial.reps,
+                        restSeconds = spec.restSeconds ?: initial.restSeconds
+                    )
+                }
+                PlannedWorkoutDay(
+                    dayIndex = dayIdx,
+                    titleTr = dayTemplate.titleTr,
+                    titleEn = dayTemplate.titleEn,
+                    isRestDay = false,
+                    environment = dayTemplate.environment,
+                    exercises = plannedExercises
+                )
+            }
+        }
+
+        val weekCount = duration.weekCount
+        val weeks = (1..weekCount).map { weekNum ->
+            val (focusTr, focusEn) = weekFocusLabels(weekNum, weekCount)
+            val weekDays = if (weekNum == 1) {
+                baseDays
+            } else {
+                baseDays.map { day ->
+                    if (day.isRestDay) {
+                        day
+                    } else {
+                        val (_, dayGear) = resolvedInventory.equipmentForDay(day.dayIndex)
+                        day.copy(
+                            exercises = day.exercises.map { ex ->
+                                applyProgressiveOverload(
+                                    planned = ex,
+                                    weekNumber = weekNum,
+                                    goal = template.goal,
+                                    dayEnv = day.environment,
+                                    dayGear = dayGear,
+                                    inventory = resolvedInventory
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+            WorkoutProgramWeek(
+                weekNumber = weekNum,
+                focusLabelTr = focusTr,
+                focusLabelEn = focusEn,
+                days = weekDays
+            )
+        }
+
+        val now = currentTimeMillis()
+        return WorkoutProgram(
+            id = Uuid.random().toString(),
+            userId = userId,
+            name = template.localizedTitle(language),
+            duration = duration,
+            creationMode = ProgramCreationMode.AI_SMART,
+            splitType = template.splitType,
+            goal = template.goal,
+            level = template.level,
+            daysPerWeek = template.daysPerWeek,
+            sessionMinutes = template.sessionMinutes,
+            inventory = resolvedInventory,
+            weeks = weeks,
+            exerciseLastWeightsKg = lastWeightsKg,
+            activeWeekNumber = 1,
+            isSavedTemplate = asSavedTemplate,
             createdAt = now,
             updatedAt = now
         )

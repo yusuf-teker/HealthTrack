@@ -7,6 +7,9 @@ import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.FriendUserDto
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.ProgramCreationMode
+import com.yusufteker.healthtrack.core.model.ReadyProgramCategory
+import com.yusufteker.healthtrack.core.model.ReadyWorkoutCatalog
+import com.yusufteker.healthtrack.core.model.ReadyWorkoutTemplate
 import com.yusufteker.healthtrack.core.model.SharedWorkoutProgramDto
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
@@ -24,6 +27,12 @@ enum class WorkoutPlannerMode {
     DASHBOARD
 }
 
+enum class WorkoutStudioTab {
+    READY_PROGRAMS,
+    SMART_EXPRESS,
+    MANUAL_CUSTOM
+}
+
 enum class WorkoutWizardStep(val stepNumber: Int) {
     MODE_AND_GOAL(1),
     ENVIRONMENT_AND_DAYS(2),
@@ -34,8 +43,15 @@ enum class WorkoutWizardStep(val stepNumber: Int) {
 data class WorkoutPlannerState(
     val isLoading: Boolean = true,
     val mode: WorkoutPlannerMode = WorkoutPlannerMode.WIZARD,
+    val studioTab: WorkoutStudioTab = WorkoutStudioTab.READY_PROGRAMS,
     val wizardStep: WorkoutWizardStep = WorkoutWizardStep.MODE_AND_GOAL,
     val isEditingEquipmentOnly: Boolean = false,
+
+    // Ready-Made Curated Templates
+    val readyProgramCategory: ReadyProgramCategory = ReadyProgramCategory.ALL,
+    val readyProgramSearchQuery: String = "",
+    val previewingReadyTemplateId: String? = null,
+    val previewReadyDuration: WorkoutProgramDuration = WorkoutProgramDuration.WEEKLY,
 
     // User telemetry from HealthDatabase
     val userWeightKg: Double = 75.0,
@@ -72,16 +88,24 @@ data class WorkoutPlannerState(
     val favoriteEquipment: Set<WorkoutEquipment> = emptySet(),
     val equipmentWeightsKg: Map<String, Double> = emptyMap(),
 
-    // Live Workout Session ("Antrenmana Başla") & Per-Row Logging
+    // Live Workout Session ("Antrenmana Başla") & Per-Set Tracking + Rest Timer
     val isWorkoutSessionActive: Boolean = false,
+    val sessionStartEpochMs: Long? = null,
+    val completedSetsByExercise: Map<String, Set<Int>> = emptyMap(),
     val completedExerciseIds: Set<String> = emptySet(),
     val loggedExerciseIdsToday: Set<String> = emptySet(),
+    val restTimerRemainingSec: Int = 0,
+    val restTimerTotalSec: Int = 0,
+    val restTimerExerciseName: String? = null,
+    val isRestTimerRunning: Boolean = false,
 
     // Interactive Sheets / Modals on Dashboard
     val detailExerciseId: String? = null,
     val editingPlannedExerciseId: String? = null,
     val swappingPlannedExerciseId: String? = null,
     val isAddExerciseSheetOpen: Boolean = false,
+    val addedInCurrentPickerIds: Set<String> = emptySet(),
+    val isCopyDaySheetOpen: Boolean = false,
     val isSaveProgramDialogOpen: Boolean = false,
     val saveProgramNameInput: String = "",
     val isSavedProgramsSheetOpen: Boolean = false,
@@ -120,6 +144,38 @@ data class WorkoutPlannerState(
     val isTodayLoggedInSelectedDay: Boolean
         get() = currentDay?.loggedDatesIso?.contains(todayIso) == true
 
+    val filteredReadyTemplates: List<ReadyWorkoutTemplate>
+        get() {
+            val base = ReadyWorkoutCatalog.filterBy(readyProgramCategory)
+            val q = readyProgramSearchQuery.trim().lowercase()
+            if (q.isEmpty()) return base
+            return base.filter { tpl ->
+                tpl.titleTr.lowercase().contains(q) ||
+                    tpl.titleEn.lowercase().contains(q) ||
+                    tpl.taglineTr.lowercase().contains(q) ||
+                    tpl.taglineEn.lowercase().contains(q) ||
+                    tpl.badgeTr.lowercase().contains(q) ||
+                    tpl.badgeEn.lowercase().contains(q)
+            }
+        }
+
+    val previewingReadyTemplate: ReadyWorkoutTemplate?
+        get() = previewingReadyTemplateId?.let { ReadyWorkoutCatalog.byId(it) }
+
+    val totalPlannedSetsInDay: Int
+        get() = currentDay?.exercises?.sumOf { it.sets } ?: 0
+
+    val totalCompletedSetsInDay: Int
+        get() = currentDay?.exercises?.sumOf { ex ->
+            completedSetsByExercise[ex.id]?.size ?: if (ex.id in completedExerciseIds) ex.sets else 0
+        } ?: 0
+
+    val weeklyCompletedDaysCount: Int
+        get() = currentWeek?.days?.count { !it.isRestDay && it.loggedDatesIso.isNotEmpty() } ?: 0
+
+    val weeklyTotalTrainingDaysCount: Int
+        get() = currentWeek?.days?.count { !it.isRestDay } ?: 0
+
     val filteredCatalogExercises: List<ExerciseDefinition>
         get() {
             val day = currentDay
@@ -157,6 +213,24 @@ data class WorkoutPlannerState(
 sealed interface WorkoutPlannerIntent {
     data object OnBackPressed : WorkoutPlannerIntent
     data object OnCloseClicked : WorkoutPlannerIntent
+
+    // Studio & Ready-Made Templates
+    data class OnSelectStudioTab(val tab: WorkoutStudioTab) : WorkoutPlannerIntent
+    data object OnOpenReadyTemplates : WorkoutPlannerIntent
+    data class OnReadyCategorySelected(val category: ReadyProgramCategory) : WorkoutPlannerIntent
+    data class OnReadySearchQueryChanged(val query: String) : WorkoutPlannerIntent
+    data class OnPreviewReadyTemplate(val templateId: String?) : WorkoutPlannerIntent
+    data class OnPreviewReadyDurationSelected(val duration: WorkoutProgramDuration) : WorkoutPlannerIntent
+    data class OnStartReadyTemplate(
+        val templateId: String,
+        val duration: WorkoutProgramDuration = WorkoutProgramDuration.WEEKLY
+    ) : WorkoutPlannerIntent
+    data class OnSaveReadyTemplateToLibrary(
+        val templateId: String,
+        val duration: WorkoutProgramDuration = WorkoutProgramDuration.WEEKLY
+    ) : WorkoutPlannerIntent
+    data object OnQuickGenerateNow : WorkoutPlannerIntent
+    data object OnQuickCreateManualNow : WorkoutPlannerIntent
 
     // Wizard Navigation & Step 1
     data class OnSelectWizardStep(val step: WorkoutWizardStep) : WorkoutPlannerIntent
@@ -216,8 +290,15 @@ sealed interface WorkoutPlannerIntent {
     data object OnStartWorkoutSession : WorkoutPlannerIntent
     data object OnCancelWorkoutSession : WorkoutPlannerIntent
     data class OnToggleExerciseCompleted(val plannedExerciseId: String) : WorkoutPlannerIntent
+    data class OnToggleSetCompleted(val plannedExerciseId: String, val setIndex: Int) : WorkoutPlannerIntent
+    data class OnAdjustRestTimer(val deltaSeconds: Int) : WorkoutPlannerIntent
+    data object OnSkipRestTimer : WorkoutPlannerIntent
     data object OnFinishAndLogWorkoutSession : WorkoutPlannerIntent
     data class OnLogSingleExercise(val plannedExerciseId: String) : WorkoutPlannerIntent
+    data class OnQuickAdjustExerciseWeight(val plannedExerciseId: String, val deltaKg: Double) : WorkoutPlannerIntent
+    data class OnMoveExerciseOrder(val plannedExerciseId: String, val moveUp: Boolean) : WorkoutPlannerIntent
+    data class OnSetCopyDaySheetOpen(val isOpen: Boolean) : WorkoutPlannerIntent
+    data class OnCopySelectedDayTo(val targetDayIndices: Set<Int>) : WorkoutPlannerIntent
 
     // Exercise Manipulation
     data class OnOpenExerciseDetail(val exerciseId: String?) : WorkoutPlannerIntent

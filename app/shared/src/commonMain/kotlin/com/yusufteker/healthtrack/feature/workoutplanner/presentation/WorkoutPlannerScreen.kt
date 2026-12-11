@@ -43,10 +43,13 @@ import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -86,10 +90,11 @@ import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.SharedProgramsInboxSheet
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutPlanGeneratingStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutProgramDashboard
+import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutProgramStudioHub
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardDayFocusStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardEnvironmentStep
 import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardEquipmentStep
-import com.yusufteker.healthtrack.feature.workoutplanner.presentation.components.WorkoutWizardModeAndGoalStep
+import com.yusufteker.healthtrack.ui.components.bounceClick
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.appLang
 import com.yusufteker.healthtrack.theme.str
@@ -132,10 +137,10 @@ fun WorkoutPlannerScreen(
                         }
                         Text(
                             text = if (state.mode == WorkoutPlannerMode.WIZARD) {
-                                if (state.isEditingEquipmentOnly) {
-                                    str("Ekipman Envanterim", "My Equipment Gear")
-                                } else {
-                                    str("Antrenman Planlayıcı", "Workout Planner")
+                                when {
+                                    state.isEditingEquipmentOnly -> str("Ekipman Envanterim", "My Equipment Gear")
+                                    state.wizardStep == WorkoutWizardStep.MODE_AND_GOAL -> str("Program Stüdyosu", "Program Studio")
+                                    else -> str("Programı Özelleştir", "Customize Program")
                                 }
                             } else {
                                 str("Antrenman Programım", "My Workout Program")
@@ -307,7 +312,7 @@ fun WorkoutPlannerScreen(
                                     DropdownMenuItem(
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.AutoAwesome,
+                                                imageVector = Icons.Default.Explore,
                                                 contentDescription = null,
                                                 tint = HealthColors.Primary,
                                                 modifier = Modifier.size(20.dp)
@@ -315,14 +320,35 @@ fun WorkoutPlannerScreen(
                                         },
                                         text = {
                                             Text(
-                                                text = str("Yeni Program Oluştur", "Create New Program"),
+                                                text = str("Hazır Programlar & Yeni Kur", "Ready Programs & Studio"),
                                                 fontWeight = FontWeight.Bold,
                                                 color = HealthColors.Primary
                                             )
                                         },
                                         onClick = {
                                             isDashboardMenuExpanded = false
-                                            onIntent(WorkoutPlannerIntent.OnOpenNewProgramWizard)
+                                            onIntent(WorkoutPlannerIntent.OnOpenReadyTemplates)
+                                        }
+                                    )
+
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Tune,
+                                                contentDescription = null,
+                                                tint = HealthColors.Primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Text(
+                                                text = str("Ekipman Envanterim", "My Equipment Gear"),
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        onClick = {
+                                            isDashboardMenuExpanded = false
+                                            onIntent(WorkoutPlannerIntent.OnOpenEditEquipment)
                                         }
                                     )
                                 }
@@ -376,7 +402,10 @@ fun WorkoutPlannerScreen(
                         }
                     }
 
-                    if (state.mode == WorkoutPlannerMode.WIZARD && !state.isEditingEquipmentOnly) {
+                    if (state.mode == WorkoutPlannerMode.WIZARD &&
+                        !state.isEditingEquipmentOnly &&
+                        state.wizardStep != WorkoutWizardStep.MODE_AND_GOAL
+                    ) {
                         val progress = state.wizardStep.stepNumber / 4f
                         Spacer(modifier = Modifier.height(4.dp))
                         LinearProgressIndicator(
@@ -393,7 +422,12 @@ fun WorkoutPlannerScreen(
             }
         },
         bottomBar = {
-            if (state.mode == WorkoutPlannerMode.WIZARD) {
+            val showWizardBottomBar = state.mode == WorkoutPlannerMode.WIZARD && (
+                state.isEditingEquipmentOnly ||
+                    state.wizardStep != WorkoutWizardStep.MODE_AND_GOAL ||
+                    state.studioTab != WorkoutStudioTab.READY_PROGRAMS
+                )
+            if (showWizardBottomBar) {
                 val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 AnimatedVisibility(
                     visible = !isImeVisible,
@@ -408,52 +442,133 @@ fun WorkoutPlannerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (state.wizardStep != WorkoutWizardStep.MODE_AND_GOAL && !state.isEditingEquipmentOnly) {
-                                OutlinedButton(
-                                    onClick = { onIntent(WorkoutPlannerIntent.OnBackPressed) },
-                                    modifier = Modifier.weight(0.9f),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Text(str("Geri", "Back"))
-                                }
-                            }
-
-                            val isFinalStep = state.wizardStep == WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS
-                            Button(
-                                onClick = {
-                                    if (isFinalStep) {
-                                        onIntent(WorkoutPlannerIntent.OnGenerateOrSaveWizard)
-                                    } else {
-                                        onIntent(WorkoutPlannerIntent.OnNextWizardStep)
+                            when {
+                                state.wizardStep == WorkoutWizardStep.MODE_AND_GOAL &&
+                                    !state.isEditingEquipmentOnly &&
+                                    state.studioTab == WorkoutStudioTab.SMART_EXPRESS -> {
+                                    OutlinedButton(
+                                        onClick = { onIntent(WorkoutPlannerIntent.OnNextWizardStep) },
+                                        modifier = Modifier.weight(0.95f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                                    ) {
+                                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(str("Özelleştir", "Customize"), fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
-                                },
-                                modifier = Modifier.weight(1.4f),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
-                            ) {
-                                Icon(
-                                    imageVector = when {
-                                        state.isEditingEquipmentOnly -> Icons.Default.Check
-                                        isFinalStep && state.creationMode == ProgramCreationMode.AI_SMART ->
-                                            Icons.Default.AutoAwesome
-                                        else -> Icons.AutoMirrored.Filled.ArrowForward
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = when {
-                                        state.isEditingEquipmentOnly -> str("Ekipmanları Kaydet", "Save Equipment")
-                                        isFinalStep && state.creationMode == ProgramCreationMode.AI_SMART ->
-                                            str("Programı Oluştur", "Generate Program")
-                                        else -> str("Devam Et", "Continue")
-                                    },
-                                    fontWeight = FontWeight.Bold
-                                )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1.35f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Brush.horizontalGradient(HealthColors.currentAccent.gradient))
+                                            .bounceClick()
+                                            .clickable { onIntent(WorkoutPlannerIntent.OnQuickGenerateNow) }
+                                            .padding(vertical = 13.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = str("Hemen Oluştur", "Generate Now"),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+
+                                state.wizardStep == WorkoutWizardStep.MODE_AND_GOAL &&
+                                    !state.isEditingEquipmentOnly &&
+                                    state.studioTab == WorkoutStudioTab.MANUAL_CUSTOM -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Brush.horizontalGradient(HealthColors.currentAccent.gradient))
+                                            .bounceClick()
+                                            .clickable { onIntent(WorkoutPlannerIntent.OnQuickCreateManualNow) }
+                                            .padding(vertical = 13.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.FitnessCenter,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = str("Programı Kur & Hareket Ekle", "Create & Add Exercises"),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+
+                                else -> {
+                                    if (state.wizardStep != WorkoutWizardStep.MODE_AND_GOAL && !state.isEditingEquipmentOnly) {
+                                        OutlinedButton(
+                                            onClick = { onIntent(WorkoutPlannerIntent.OnBackPressed) },
+                                            modifier = Modifier.weight(0.9f),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Text(str("Geri", "Back"))
+                                        }
+                                    }
+
+                                    val isFinalStep = state.wizardStep == WorkoutWizardStep.EQUIPMENT_AND_WEIGHTS
+                                    Button(
+                                        onClick = {
+                                            if (isFinalStep) {
+                                                onIntent(WorkoutPlannerIntent.OnGenerateOrSaveWizard)
+                                            } else {
+                                                onIntent(WorkoutPlannerIntent.OnNextWizardStep)
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1.4f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = HealthColors.Primary)
+                                    ) {
+                                        Icon(
+                                            imageVector = when {
+                                                state.isEditingEquipmentOnly -> Icons.Default.Check
+                                                isFinalStep && state.creationMode == ProgramCreationMode.AI_SMART ->
+                                                    Icons.Default.AutoAwesome
+                                                else -> Icons.AutoMirrored.Filled.ArrowForward
+                                            },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = when {
+                                                state.isEditingEquipmentOnly -> str("Ekipmanları Kaydet", "Save Equipment")
+                                                isFinalStep && state.creationMode == ProgramCreationMode.AI_SMART ->
+                                                    str("Programı Oluştur", "Generate Program")
+                                                else -> str("Devam Et", "Continue")
+                                            },
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -490,7 +605,7 @@ fun WorkoutPlannerScreen(
                 }
                 state.mode == WorkoutPlannerMode.WIZARD -> {
                     when (state.wizardStep) {
-                        WorkoutWizardStep.MODE_AND_GOAL -> WorkoutWizardModeAndGoalStep(
+                        WorkoutWizardStep.MODE_AND_GOAL -> WorkoutProgramStudioHub(
                             state = state,
                             onIntent = onIntent
                         )
@@ -516,7 +631,7 @@ fun WorkoutPlannerScreen(
                     )
                 }
                 else -> {
-                    WorkoutWizardModeAndGoalStep(state = state, onIntent = onIntent)
+                    WorkoutProgramStudioHub(state = state, onIntent = onIntent)
                 }
             }
         }

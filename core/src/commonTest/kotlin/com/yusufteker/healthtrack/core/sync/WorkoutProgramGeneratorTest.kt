@@ -10,6 +10,8 @@ import com.yusufteker.healthtrack.core.model.FitnessGoal
 import com.yusufteker.healthtrack.core.model.MuscleCategory
 import com.yusufteker.healthtrack.core.model.PlannedExercise
 import com.yusufteker.healthtrack.core.model.PlannedWorkoutDay
+import com.yusufteker.healthtrack.core.model.ReadyProgramCategory
+import com.yusufteker.healthtrack.core.model.ReadyWorkoutCatalog
 import com.yusufteker.healthtrack.core.model.TrainingEnvironment
 import com.yusufteker.healthtrack.core.model.UserBiometrics
 import com.yusufteker.healthtrack.core.model.WorkoutEquipment
@@ -688,6 +690,107 @@ class WorkoutProgramGeneratorTest {
                 dayMuscleFocus = setOf(MuscleCategory.BICEPS),
                 language = AppLanguage.TR
             )
+        )
+    }
+
+    @Test
+    fun readyWorkoutCatalogAllTemplatesHaveValidExercisesAndBuildBothWeeklyAndMonthly() {
+        assertEquals(10, ReadyWorkoutCatalog.all.size)
+        assertEquals(10, ReadyWorkoutCatalog.all.map { it.id }.distinct().size)
+
+        ReadyProgramCategory.entries.forEach { cat ->
+            assertTrue(
+                ReadyWorkoutCatalog.filterBy(cat).isNotEmpty(),
+                "ReadyProgramCategory $cat should match at least 1 template"
+            )
+        }
+
+        ReadyWorkoutCatalog.all.forEach { tpl ->
+            assertTrue(tpl.trainingDays.isNotEmpty(), "Template ${tpl.id} must have training days")
+            assertEquals(
+                tpl.trainingDays.size,
+                tpl.trainingDays.map { it.dayIndex }.distinct().size,
+                "Template ${tpl.id} has duplicate dayIndex"
+            )
+            tpl.trainingDays.forEach { day ->
+                assertTrue(day.dayIndex in 0..6, "Invalid dayIndex ${day.dayIndex} in ${tpl.id}")
+                assertTrue(day.exercises.isNotEmpty(), "Day ${day.titleEn} in ${tpl.id} has no exercises")
+                day.exercises.forEach { spec ->
+                    assertTrue(
+                        ExerciseCatalog.byId(spec.exerciseId) != null,
+                        "Unknown exerciseId '${spec.exerciseId}' in template ${tpl.id}"
+                    )
+                }
+            }
+
+            val weekly = WorkoutProgramGenerator.buildFromReadyTemplate(
+                userId = 42,
+                template = tpl,
+                duration = WorkoutProgramDuration.WEEKLY,
+                userInventory = EquipmentInventory(homeDumbbellWeightsKg = listOf(5.0, 10.0, 15.0)),
+                language = AppLanguage.TR
+            )
+            assertEquals(1, weekly.weeks.size)
+            assertEquals(tpl.daysPerWeek, weekly.weeks.first().days.count { !it.isRestDay })
+
+            val monthly = WorkoutProgramGenerator.buildFromReadyTemplate(
+                userId = 42,
+                template = tpl,
+                duration = WorkoutProgramDuration.MONTHLY,
+                userInventory = EquipmentInventory(homeDumbbellWeightsKg = listOf(5.0, 10.0, 15.0)),
+                language = AppLanguage.EN
+            )
+            assertEquals(4, monthly.weeks.size)
+            assertEquals(tpl.titleEn, monthly.name)
+            monthly.weeks.forEach { week ->
+                assertEquals(7, week.days.size)
+                assertEquals(tpl.daysPerWeek, week.days.count { !it.isRestDay })
+            }
+        }
+    }
+
+    @Test
+    fun deletingLoggedProgramWorkoutClearsLoggedDateFromActiveProgram() = runTest {
+        val db = HealthDatabase(MapSettings())
+        val userId = 99
+        val dateIso = "2026-12-11"
+        val template = ReadyWorkoutCatalog.all.first()
+        val program = WorkoutProgramGenerator.buildFromReadyTemplate(
+            userId = userId,
+            template = template,
+            duration = WorkoutProgramDuration.WEEKLY,
+            language = AppLanguage.TR
+        )
+        val firstDay = program.weeks.first().days.first { !it.isRestDay }
+        val log = WorkoutProgramGenerator.buildWorkoutLogForDay(
+            userId = userId,
+            dateIso = dateIso,
+            userWeightKg = 75.0,
+            day = firstDay,
+            programName = program.name,
+            weekNumber = 1,
+            language = AppLanguage.TR
+        )
+        val loggedProgram = program.copy(
+            weeks = program.weeks.map { week ->
+                week.copy(
+                    days = week.days.map { d ->
+                        if (d.dayIndex == firstDay.dayIndex) d.copy(loggedDatesIso = setOf(dateIso)) else d
+                    }
+                )
+            }
+        )
+        db.saveWorkoutProgram(loggedProgram)
+        db.upsertWorkout(log)
+
+        assertTrue(dateIso in db.getActiveWorkoutProgramSync(userId)!!.dayFor(1, firstDay.dayIndex)!!.loggedDatesIso)
+
+        db.deleteWorkout(log.id)
+
+        val updatedProgram = db.getActiveWorkoutProgramSync(userId)!!
+        assertFalse(
+            dateIso in updatedProgram.dayFor(1, firstDay.dayIndex)!!.loggedDatesIso,
+            "Deleting workout log should clear loggedDatesIso checkmark from active program"
         )
     }
 }
