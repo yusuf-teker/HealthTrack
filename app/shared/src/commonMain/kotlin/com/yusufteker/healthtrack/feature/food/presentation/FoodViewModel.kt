@@ -2500,6 +2500,7 @@ class FoodViewModel(
         viewModelScope.launch {
             _state.update {
                 it.copy(
+                    isPhotoScanSheetOpen = false,
                     isPhotoScanAnalyzing = true,
                     photoScanTarget = target,
                     lastScannedPhotoBitmap = photoBitmap
@@ -2563,6 +2564,7 @@ class FoodViewModel(
         viewModelScope.launch {
             _state.update {
                 it.copy(
+                    isPhotoScanSheetOpen = false,
                     isPhotoScanAnalyzing = true,
                     photoScanTarget = target
                 )

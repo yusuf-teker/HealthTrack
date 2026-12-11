@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import coil3.compose.setSingletonImageLoaderFactory
 import com.russhwolf.settings.Settings
 import com.yusufteker.healthtrack.app.AppGlobalOverlays
 import com.yusufteker.healthtrack.app.AppNavigationState
@@ -52,6 +53,7 @@ import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.sync.WeeklySummaryBuilder
 import com.yusufteker.healthtrack.core.sync.WidgetSnapshotBuilder
 import com.yusufteker.healthtrack.core.utils.ExternalAppLauncher
+import com.yusufteker.healthtrack.core.utils.createAppImageLoader
 import com.yusufteker.healthtrack.core.utils.rememberAppVersion
 import com.yusufteker.healthtrack.core.utils.rememberBleScaleBridge
 import com.yusufteker.healthtrack.core.utils.rememberDailyReminderNotifier
@@ -62,6 +64,7 @@ import com.yusufteker.healthtrack.core.utils.rememberWidgetBridge
 import com.yusufteker.healthtrack.di.appModules
 import com.yusufteker.healthtrack.feature.analytics.presentation.AnalyticsScreenRoot
 import com.yusufteker.healthtrack.feature.auth.presentation.AuthScreenRoot
+import com.yusufteker.healthtrack.feature.body.presentation.BodyScreenRoot
 import com.yusufteker.healthtrack.feature.challenge.presentation.ChallengeScreenRoot
 import com.yusufteker.healthtrack.feature.food.presentation.FoodScreenRoot
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationScreenRoot
@@ -113,6 +116,9 @@ fun App(
     initialTab: HealthTab? = null,
     initialOpenAnalytics: Boolean = false
 ) {
+    setSingletonImageLoaderFactory { context ->
+        createAppImageLoader(context)
+    }
     val isKoinStarted = remember { KoinPlatformTools.defaultContext().getOrNull() != null }
     if (isKoinStarted) {
         AppContent(initialTab = initialTab, initialOpenAnalytics = initialOpenAnalytics)
@@ -355,6 +361,13 @@ private fun AppContent(
                     WorkoutPlannerScreenRoot(
                         onClose = { navState.isWorkoutPlannerOpen = false },
                         onShowToast = showToast,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                navState.isBodyScreenOpen -> {
+                    BodyScreenRoot(
+                        onClose = { navState.isBodyScreenOpen = false },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -622,6 +635,7 @@ private fun MainDashboardShell(
 
                         HealthTab.WEIGHT -> WeightScreenRoot(
                             onOpenDeviceSettings = { navState.openDeviceSettings() },
+                            onOpenBody = { navState.isBodyScreenOpen = true },
                             onShowToast = onShowToast
                         )
 

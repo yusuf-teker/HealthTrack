@@ -101,6 +101,7 @@ fun WorkoutActivityHistorySection(
     isSelectedToday: Boolean,
     onIntent: (WorkoutIntent) -> Unit,
     onDeleteWorkout: (WorkoutLog) -> Unit,
+    onRepeatWorkout: (WorkoutLog) -> Unit,
     onSelectDate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -248,7 +249,8 @@ fun WorkoutActivityHistorySection(
                     state.workouts.forEach { w ->
                         LuxuryWorkoutItem(
                             workout = w,
-                            onDelete = { onDeleteWorkout(w) }
+                            onDelete = { onDeleteWorkout(w) },
+                            onRepeat = { onRepeatWorkout(w) }
                         )
                     }
                 }
@@ -315,7 +317,8 @@ fun WorkoutActivityHistorySection(
                         dayWorkouts.forEach { w ->
                             LuxuryWorkoutItem(
                                 workout = w,
-                                onDelete = { onDeleteWorkout(w) }
+                                onDelete = { onDeleteWorkout(w) },
+                                onRepeat = { onRepeatWorkout(w) }
                             )
                         }
                     }

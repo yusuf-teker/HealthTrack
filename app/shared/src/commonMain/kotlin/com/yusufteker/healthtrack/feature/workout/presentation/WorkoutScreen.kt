@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -742,6 +743,7 @@ fun WorkoutScreen(
                             isSelectedToday = isSelectedToday,
                             onIntent = onIntent,
                             onDeleteWorkout = { workoutPendingDelete = it },
+                            onRepeatWorkout = { onIntent(WorkoutIntent.OnRepeatWorkout(it)) },
                             onSelectDate = { dateIso ->
                                 onIntent(WorkoutIntent.OnDateChanged(dateIso))
                             }
@@ -1228,7 +1230,8 @@ private fun resolveWorkoutVisual(workout: WorkoutLog): WorkoutVisual {
 @Composable
 internal fun LuxuryWorkoutItem(
     workout: WorkoutLog,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRepeat: () -> Unit = {}
 ) {
     val visual = resolveWorkoutVisual(workout)
 
@@ -1311,16 +1314,36 @@ internal fun LuxuryWorkoutItem(
                     }
                 }
 
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.bounceClick()
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = str("Sil", "Delete"),
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
-                        modifier = Modifier.size(18.dp)
-                    )
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .bounceClick()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = str("Sil", "Delete"),
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.65f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onRepeat,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .bounceClick()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Replay,
+                            contentDescription = str("Tekrar Ekle", "Log Again"),
+                            tint = HealthColors.PrimaryGlow,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

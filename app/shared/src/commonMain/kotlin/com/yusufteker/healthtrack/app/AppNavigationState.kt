@@ -38,6 +38,7 @@ class AppNavigationState(
     var isAnalyticsScreenOpen by mutableStateOf(initialOpenAnalytics)
     var isMealPlannerOpen by mutableStateOf(false)
     var isWorkoutPlannerOpen by mutableStateOf(false)
+    var isBodyScreenOpen by mutableStateOf(false)
     var isPremiumScreenOpen by mutableStateOf(false)
     var premiumOfferType by mutableStateOf<String?>(null)
     var gamificationSectionOpen by mutableStateOf<GamificationSection?>(null)
@@ -74,6 +75,7 @@ class AppNavigationState(
             isAnalyticsScreenOpen ||
             isMealPlannerOpen ||
             isWorkoutPlannerOpen ||
+            isBodyScreenOpen ||
             isPremiumScreenOpen ||
             isGuestAuthOpen ||
             gamificationSectionOpen != null
@@ -104,6 +106,7 @@ class AppNavigationState(
             isAnalyticsScreenOpen ||
             isMealPlannerOpen ||
             isWorkoutPlannerOpen ||
+            isBodyScreenOpen ||
             gamificationSectionOpen != null
 
     // ── Navigation Actions ───────────────────────────────────────────────
@@ -138,6 +141,7 @@ class AppNavigationState(
         isAnalyticsScreenOpen = false
         isMealPlannerOpen = false
         isWorkoutPlannerOpen = false
+        isBodyScreenOpen = false
         isMealPlannerCoachmarkVisible = false
         isPremiumScreenOpen = false
         isGuestAuthOpen = false
@@ -148,6 +152,7 @@ class AppNavigationState(
         isAnalyticsScreenOpen = false
         isMealPlannerOpen = false
         isWorkoutPlannerOpen = false
+        isBodyScreenOpen = false
         isMealPlannerCoachmarkVisible = false
         isPremiumScreenOpen = false
         premiumOfferType = null
@@ -192,6 +197,7 @@ fun rememberAppNavigationState(
             navState.isAnalyticsScreenOpen = initialOpenAnalytics
             navState.isMealPlannerOpen = false
             navState.isWorkoutPlannerOpen = false
+            navState.isBodyScreenOpen = false
             navState.isMealPlannerCoachmarkVisible = false
         }
     }

@@ -971,7 +971,7 @@ fun AiPhotoAnalysisLoadingDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF070B14).copy(alpha = if (isDark) 0.84f else 0.72f))
+                .background(Color(0xFF070B14).copy(alpha = if (isDark) 0.38f else 0.24f))
                 .padding(horizontal = 28.dp),
             contentAlignment = Alignment.Center
         ) {

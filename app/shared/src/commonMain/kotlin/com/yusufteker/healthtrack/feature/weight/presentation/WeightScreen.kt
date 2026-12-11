@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
@@ -83,6 +84,7 @@ fun WeightScreen(
     state: WeightState,
     onIntent: (WeightIntent) -> Unit,
     onOpenDeviceSettings: () -> Unit = {},
+    onOpenBody: () -> Unit = {},
     sectionOrder: List<WeightDashboardSection> = WeightDashboardSection.entries,
     hiddenSections: Set<WeightDashboardSection> = emptySet(),
     modifier: Modifier = Modifier
@@ -194,6 +196,69 @@ fun WeightScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             var isHistoryExpanded by remember { mutableStateOf(false) }
+
+            // ── "Vücudum" Live Biometry Entry Card ──
+            GlassCard(
+                onClick = onOpenBody,
+                shape = RoundedCornerShape(18.dp),
+                borderGradient = listOf(
+                    HealthColors.PrimaryGlow.copy(alpha = 0.45f),
+                    HealthColors.Primary.copy(alpha = 0.12f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(HealthColors.Primary.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccessibilityNew,
+                                contentDescription = null,
+                                tint = HealthColors.PrimaryGlow,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = str("Vücudum • Canlı Simülasyon", "My Body • Live Simulation"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = str(
+                                    "Kilo, yağ & kas oranına göre vücut hatları ve su ihtiyacı",
+                                    "Body contours & hydration needs by weight, fat & muscle"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text(
+                        text = str("Aç", "Open"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = HealthColors.PrimaryGlow,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
 
             AnimatedVisibility(
                 visible = state.showScaleConnectTip,

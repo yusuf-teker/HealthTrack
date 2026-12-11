@@ -208,3 +208,70 @@ data class UpsertSubscriptionPlanRequest(
     val isActive: Boolean = true,
     val sortOrder: Int = 0
 )
+
+/**
+ * Admin panelinde kullanıcı HealthTrack seri (streak) özeti.
+ */
+@Serializable
+data class AdminUserStreakDto(
+    val userId: Int,
+    val name: String,
+    val username: String,
+    val email: String,
+    val currentStreakDays: Int,
+    val longestStreakDays: Int,
+    val lastActiveDate: String? = null,
+    val activeDatesLast14: List<String> = emptyList(),
+    val foodDaysCount: Int = 0,
+    val workoutDaysCount: Int = 0,
+    val weightDaysCount: Int = 0,
+    val adminBackfillCount: Int = 0
+)
+
+/**
+ * Admin panelinden kullanıcının serisini düzenleme / eksik gün ekleme isteği.
+ */
+@Serializable
+data class AdminAdjustStreakRequest(
+    val userId: Int,
+    val targetStreakDays: Int? = null,
+    val addDate: String? = null,
+    val clearAdminBackfills: Boolean = false
+)
+
+/**
+ * Admin paneli için hazır Neon/PostgreSQL komut tanımı.
+ */
+@Serializable
+data class AdminNeonPresetDto(
+    val id: String,
+    val title: String,
+    val description: String,
+    val category: String, // "READ" | "MAINTENANCE"
+    val sql: String,
+    val isWrite: Boolean = false
+)
+
+/**
+ * Admin panelinden Neon/PostgreSQL sorgusu çalıştırma isteği.
+ */
+@Serializable
+data class AdminNeonQueryRequest(
+    val presetId: String? = null,
+    val customSql: String? = null,
+    val allowWrite: Boolean = false
+)
+
+/**
+ * Admin paneli Neon/PostgreSQL sorgu sonucu.
+ */
+@Serializable
+data class AdminNeonQueryResponse(
+    val success: Boolean,
+    val columns: List<String> = emptyList(),
+    val rows: List<List<String>> = emptyList(),
+    val affectedRows: Int = 0,
+    val durationMs: Long = 0,
+    val executedSql: String = "",
+    val error: String? = null
+)

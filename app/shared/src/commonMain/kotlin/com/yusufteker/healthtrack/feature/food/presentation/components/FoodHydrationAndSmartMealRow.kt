@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.yusufteker.healthtrack.core.model.NutrientProgress
 import com.yusufteker.healthtrack.core.model.NutrientSynergyTip
 import com.yusufteker.healthtrack.core.model.WaterEntry
+import com.yusufteker.healthtrack.feature.body.presentation.components.BioNeedGaugeOrb
 import com.yusufteker.healthtrack.theme.HealthColors
 import com.yusufteker.healthtrack.theme.str
 import com.yusufteker.healthtrack.ui.components.GlassCard
@@ -133,46 +134,43 @@ fun FoodHydrationAndSmartMealRow(
                         }
                     }
 
-                    // Telemetry Values
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
+                    // Telemetry Values + Animated Liquid Water Orb
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BioNeedGaugeOrb(
+                            icon = Icons.Default.WaterDrop,
+                            contentDescription = str("Hidrasyon", "Hydration"),
+                            fillFraction = waterRatio,
+                            primaryColor = Color(0xFF38BDF8),
+                            secondaryColor = Color(0xFF0284C7),
+                            orbSize = 44.dp
+                        )
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "$currentMl",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (isTargetMet) Color(0xFF2EB082) else Color(0xFF38BDF8)
+                                )
+                                Text(
+                                    text = "/ ${targetMl}ml",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                            }
                             Text(
-                                text = "$currentMl",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black,
-                                color = if (isTargetMet) Color(0xFF2EB082) else Color(0xFF3498C8)
-                            )
-                            Text(
-                                text = "/ ${targetMl}ml",
+                                text = "%${(waterRatio * 100).toInt()}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.padding(bottom = 2.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        // Progress Bar
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(waterRatio)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0xFF2B8CC4), Color(0xFF56B4E9))
-                                        )
-                                    )
+                                fontWeight = FontWeight.Bold,
+                                color = if (isTargetMet) Color(0xFF2EB082) else Color(0xFF38BDF8)
                             )
                         }
                     }

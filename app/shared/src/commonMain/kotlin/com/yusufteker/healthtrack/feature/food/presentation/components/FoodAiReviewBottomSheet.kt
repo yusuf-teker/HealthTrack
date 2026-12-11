@@ -89,6 +89,35 @@ internal data class PortionSpec(
     val isWeightOrVolume: Boolean
 )
 
+internal data class PortionScalePreset(
+    val id: String,
+    val labelTr: String,
+    val labelEn: String,
+    val factor: Double
+)
+
+internal val DEFAULT_PORTION_SCALE_PRESETS = listOf(
+    PortionScalePreset(id = "half", labelTr = "Yarım", labelEn = "Half", factor = 0.5),
+    PortionScalePreset(id = "small", labelTr = "Küçük", labelEn = "Small", factor = 0.75),
+    PortionScalePreset(id = "normal", labelTr = "Normal", labelEn = "Normal", factor = 1.0),
+    PortionScalePreset(id = "large", labelTr = "Büyük", labelEn = "Large", factor = 1.35),
+    PortionScalePreset(id = "xl", labelTr = "XL", labelEn = "XL", factor = 1.75)
+)
+
+internal fun scalePortionAmountText(spec: PortionSpec, factor: Double): String? {
+    val base = spec.baseAmount ?: return null
+    if (base <= 0.0 || factor <= 0.0) return null
+    if (factor == 1.0) return formatEditableNumber(base)
+    val minValue = if (spec.isWeightOrVolume) 1.0 else 0.25
+    val raw = (base * factor).coerceIn(minValue, 5000.0)
+    val rounded = if (spec.isWeightOrVolume && raw >= 10.0) {
+        raw.roundToInt().toDouble()
+    } else {
+        (raw * 10.0).roundToInt() / 10.0
+    }
+    return formatEditableNumber(rounded)
+}
+
 private data class EditableReviewItemState(
     val keyId: String,
     val baseItem: FoodItem,
@@ -368,6 +397,8 @@ fun FoodAiReviewBottomSheet(
     var mergedDishName by remember(aiResult) {
         mutableStateOf(deriveDishTitle(aiResult, aiResult.items, lang))
     }
+    var activePortionScaleId by remember(aiResult) { mutableStateOf<String?>("normal") }
+    val hasScalableItems = editableEntries.any { it.spec.baseAmount != null && it.spec.baseAmount > 0.0 }
 
     val resolvedItems = editableEntries.map { entry ->
         val resolved = resolveEditableFoodItem(entry)
@@ -711,6 +742,24 @@ fun FoodAiReviewBottomSheet(
                     }
                 }
 
+                // Quick Whole-Meal Portion Scale Bar (scales all ingredients proportionally in 1 tap)
+                if (isDailyLoggingTarget && !isOnboardingGuide && hasScalableItems) {
+                    PortionScaleBar(
+                        activePresetId = activePortionScaleId,
+                        lang = lang,
+                        onSelectPreset = { preset ->
+                            activePortionScaleId = preset.id
+                            for (i in editableEntries.indices) {
+                                val entry = editableEntries[i]
+                                val scaledText = scalePortionAmountText(entry.spec, preset.factor)
+                                if (scaledText != null) {
+                                    editableEntries[i] = entry.copy(amountText = scaledText)
+                                }
+                            }
+                        }
+                    )
+                }
+
                 // Items Section Title (immediately below the detected dish hero card in photo mode)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -794,13 +843,16 @@ fun FoodAiReviewBottomSheet(
                                     editableEntries[index] = entry.copy(nameText = updatedName)
                                 },
                                 onAmountChange = { updatedAmount ->
+                                    activePortionScaleId = null
                                     editableEntries[index] = entry.copy(amountText = updatedAmount)
                                 },
                                 onStepAmount = { direction ->
+                                    activePortionScaleId = null
                                     val nextAmt = stepPortionAmount(entry.amountText, entry.spec, direction)
                                     editableEntries[index] = entry.copy(amountText = nextAmt)
                                 },
                                 onResetAmount = {
+                                    activePortionScaleId = null
                                     val orig = entry.spec.baseAmount?.let(::formatEditableNumber).orEmpty()
                                     editableEntries[index] = entry.copy(amountText = orig)
                                 },
@@ -824,13 +876,16 @@ fun FoodAiReviewBottomSheet(
                                     editableEntries[index] = entry.copy(nameText = updatedName)
                                 },
                                 onAmountChange = { updatedAmount ->
+                                    activePortionScaleId = null
                                     editableEntries[index] = entry.copy(amountText = updatedAmount)
                                 },
                                 onStepAmount = { direction ->
+                                    activePortionScaleId = null
                                     val nextAmt = stepPortionAmount(entry.amountText, entry.spec, direction)
                                     editableEntries[index] = entry.copy(amountText = nextAmt)
                                 },
                                 onResetAmount = {
+                                    activePortionScaleId = null
                                     val orig = entry.spec.baseAmount?.let(::formatEditableNumber).orEmpty()
                                     editableEntries[index] = entry.copy(amountText = orig)
                                 },
@@ -2426,4 +2481,108 @@ private fun SimplePhotoIngredientRow(
             }
         }
     }
+}
+
+@Composable
+private fun PortionScaleBar(
+    activePresetId: String?,
+    lang: AppLanguage,
+    onSelectPreset: (PortionScalePreset) -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    val activePreset = DEFAULT_PORTION_SCALE_PRESETS.firstOrNull { it.id == activePresetId }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = trEn("Porsiyon Boyutu", "Portion Size", lang),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = when {
+                    activePreset == null -> trEn("Özel gramaj", "Custom weights", lang)
+                    activePreset.factor == 1.0 -> trEn("AI tahmini (1x)", "AI estimate (1x)", lang)
+                    else -> "${trEn(activePreset.labelTr, activePreset.labelEn, lang)} (${formatFactorLabel(activePreset.factor)})"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (activePreset != null && activePreset.factor != 1.0) {
+                    HealthColors.Primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                }
+            )
+        }
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (isDark) HealthColors.SurfaceContainerLow else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                DEFAULT_PORTION_SCALE_PRESETS.forEach { preset ->
+                    val isSelected = preset.id == activePresetId
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) HealthColors.Primary else Color.Transparent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelectPreset(preset) }
+                            .bounceClick()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = trEn(preset.labelTr, preset.labelEn, lang),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = formatFactorLabel(preset.factor),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                fontWeight = FontWeight.Medium,
+                                color = if (isSelected) {
+                                    Color.White.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                                },
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatFactorLabel(factor: Double): String {
+    val text = if (factor % 1.0 == 0.0) {
+        factor.toInt().toString()
+    } else {
+        factor.toString().trimEnd('0').trimEnd('.')
+    }
+    return "${text}x"
 }

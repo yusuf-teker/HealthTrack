@@ -15,6 +15,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun WeightScreenRoot(
     onOpenDeviceSettings: () -> Unit = {},
+    onOpenBody: () -> Unit = {},
     onShowToast: (String) -> Unit = {},
     viewModel: WeightViewModel = koinViewModel(),
     modifier: Modifier = Modifier
@@ -50,6 +51,7 @@ fun WeightScreenRoot(
         state = state,
         onIntent = viewModel::onIntent,
         onOpenDeviceSettings = onOpenDeviceSettings,
+        onOpenBody = onOpenBody,
         sectionOrder = sectionOrder,
         hiddenSections = hiddenSections,
         modifier = modifier

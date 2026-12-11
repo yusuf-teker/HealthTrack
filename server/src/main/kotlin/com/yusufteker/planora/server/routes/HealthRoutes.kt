@@ -1140,7 +1140,28 @@ fun Route.healthRoutes() {
                         }
 
                     val weeklyWorkouts = explicitWorkouts.filter { it.date >= sevenDaysAgoStr && it.date <= todayStr }
-                    val activeDates = explicitWorkouts.map { it.date }.toHashSet()
+                    val foodDates = HealthFoodLogsTable
+                        .select(HealthFoodLogsTable.date)
+                        .where {
+                            (HealthFoodLogsTable.userId eq targetUserId) and
+                                (HealthFoodLogsTable.isDeleted eq false) and
+                                (HealthFoodLogsTable.totalCalories greater 0)
+                        }
+                        .map { it[HealthFoodLogsTable.date] }
+                    val weightDates = HealthWeightsTable
+                        .select(HealthWeightsTable.date)
+                        .where {
+                            (HealthWeightsTable.userId eq targetUserId) and
+                                (HealthWeightsTable.isDeleted eq false) and
+                                (HealthWeightsTable.weightKg greater 0.0)
+                        }
+                        .map { it[HealthWeightsTable.date] }
+
+                    val activeDates = buildSet {
+                        explicitWorkouts.forEach { add(it.date) }
+                        addAll(foodDates)
+                        addAll(weightDates)
+                    }
                     var streakDays = 0
                     var cursorDate = if (activeDates.contains(todayStr)) {
                         today

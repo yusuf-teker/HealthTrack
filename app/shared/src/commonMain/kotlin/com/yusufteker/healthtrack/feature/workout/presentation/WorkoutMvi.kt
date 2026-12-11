@@ -70,6 +70,7 @@ sealed interface WorkoutIntent {
         val isSilent: Boolean = false
     ) : WorkoutIntent
     data class OnDeleteWorkout(val id: String) : WorkoutIntent
+    data class OnRepeatWorkout(val workout: WorkoutLog) : WorkoutIntent
     data class OnReminderFrequencyChanged(val frequency: com.yusufteker.healthtrack.core.model.WorkoutReminderFrequency) : WorkoutIntent
     data class OnSetReminderDialogOpen(val isOpen: Boolean) : WorkoutIntent
     data object OnDismissWatchConnectTip : WorkoutIntent

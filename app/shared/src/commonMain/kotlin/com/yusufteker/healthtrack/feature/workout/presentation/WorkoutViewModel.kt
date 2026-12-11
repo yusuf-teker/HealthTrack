@@ -25,6 +25,8 @@ import com.yusufteker.healthtrack.core.sync.DeviceHealthSyncManager
 import com.yusufteker.healthtrack.core.sync.QuickShortcutsResolver
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.core.sync.WorkoutProgramGenerator
+import com.yusufteker.healthtrack.core.utils.getTodayIso
+import com.yusufteker.healthtrack.core.sync.WorkoutActivityRange
 import kotlinx.datetime.LocalDate
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.Job
@@ -222,6 +224,7 @@ class WorkoutViewModel(
                 }
             }
             is WorkoutIntent.OnDeleteWorkout -> deleteWorkout(intent.id)
+            is WorkoutIntent.OnRepeatWorkout -> repeatWorkout(intent.workout)
             is WorkoutIntent.OnReminderFrequencyChanged -> {
                 reminderPrefs.setWorkoutReminderFrequency(intent.frequency)
                 _state.update { it.copy(reminderFrequency = intent.frequency, isReminderDialogOpen = false) }
@@ -711,6 +714,47 @@ class WorkoutViewModel(
                 it.copy(
                     activeWorkoutProgram = updatedProgram,
                     infoMessage = trEnFmt("Program günü kaydedildi: {0} kcal yakıldı.", "Program day logged: {0} kcal burned.", log.caloriesBurned)
+                )
+            }
+            launch { syncEngine.sync() }
+        }
+    }
+
+    private fun repeatWorkout(source: WorkoutLog) {
+        val userId = tokenStorage.getUserId().takeIf { it != 0 } ?: return
+        val now = currentTime()
+        val targetDate = if (_state.value.activityRange == WorkoutActivityRange.DAY) {
+            _state.value.selectedDate
+        } else {
+            getTodayIso()
+        }
+        val repeated = source.copy(
+            id = "w_${now}_${kotlin.random.Random.nextInt(1000, 9999)}",
+            userId = userId,
+            date = targetDate,
+            createdAt = now,
+            updatedAt = now,
+            isDeleted = false,
+            syncStatus = SyncStatus.PENDING
+        )
+        viewModelScope.launch {
+            database.upsertWorkout(repeated)
+            com.yusufteker.healthtrack.core.sync.SmartNotificationAntiSpamPolicy.markDomainEngaged(
+                tokenStorage = tokenStorage,
+                type = com.yusufteker.healthtrack.core.model.HealthReminderType.WORKOUT,
+                nowMs = now
+            )
+            val lang = LocalizationManager.currentLanguage
+            val title = repeated.rawText.ifBlank { trEn("Antrenman", "Workout", lang) }
+            _state.update {
+                it.copy(
+                    infoMessage = trEnFmt(
+                        "Tekrar eklendi: {0} (-{1} kcal)",
+                        "Logged again: {0} (-{1} kcal)",
+                        title,
+                        repeated.caloriesBurned,
+                        lang = lang
+                    )
                 )
             }
             launch { syncEngine.sync() }

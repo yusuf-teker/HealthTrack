@@ -360,6 +360,57 @@ export async function updateAdminAppConfig(token, appId, configPayload, secret) 
   });
 }
 
+export async function getAdminSubscriptionPlans(token, appId = '', secret) {
+  const q = appId ? `?appId=${encodeURIComponent(appId)}` : '';
+  return request(`/admin/subscription-plans${q}`, {
+    headers: getAdminHeaders(token, secret),
+  });
+}
+
+export async function upsertAdminSubscriptionPlan(token, planId, planPayload, secret) {
+  return request(`/admin/subscription-plans/${encodeURIComponent(planId)}`, {
+    method: 'PUT',
+    headers: getAdminHeaders(token, secret),
+    body: JSON.stringify(planPayload),
+  });
+}
+
+export async function deleteAdminSubscriptionPlan(token, planId, secret) {
+  return request(`/admin/subscription-plans/${encodeURIComponent(planId)}`, {
+    method: 'DELETE',
+    headers: getAdminHeaders(token, secret),
+  });
+}
+
+export async function getAdminHealthStreaks(token, query = '', secret) {
+  const q = query ? `?q=${encodeURIComponent(query)}` : '';
+  return request(`/admin/health/streaks${q}`, {
+    headers: getAdminHeaders(token, secret),
+  });
+}
+
+export async function adjustAdminHealthStreak(token, payload, secret) {
+  return request('/admin/health/streaks/adjust', {
+    method: 'POST',
+    headers: getAdminHeaders(token, secret),
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getAdminNeonPresets(token, secret) {
+  return request('/admin/neon/presets', {
+    headers: getAdminHeaders(token, secret),
+  });
+}
+
+export async function runAdminNeonQuery(token, payload, secret) {
+  return request('/admin/neon/run', {
+    method: 'POST',
+    headers: getAdminHeaders(token, secret),
+    body: JSON.stringify(payload),
+  });
+}
+
 // ─────────────────────────────────────────────────────────────
 // SYSTEM TELEMETRY & HEALTH
 // ─────────────────────────────────────────────────────────────

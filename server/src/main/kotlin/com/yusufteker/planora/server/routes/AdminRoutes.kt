@@ -15,7 +15,10 @@ import io.ktor.server.routing.*
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.transactions.TransactionManager
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 private fun isHealthTrackPlatform(platform: String): Boolean =
@@ -888,6 +891,458 @@ fun Route.adminRoutes() {
             }
 
             call.respond(HttpStatusCode.OK, mapOf("deleted" to true, "planId" to planId))
+        }
+
+        // ════════════════════════════════════════════════════════════════════
+        // HealthTrack Streak Inspector & Editor
+        // ════════════════════════════════════════════════════════════════════
+
+        fun computeUserStreakDto(userRow: ResultRow, today: LocalDate): AdminUserStreakDto {
+            val uid = userRow[UsersTable.id].value
+            val lookbackIso = today.minusDays(180).toString()
+            val todayIso = today.toString()
+
+            val foodRows = HealthFoodLogsTable.selectAll()
+                .where {
+                    (HealthFoodLogsTable.userId eq uid) and
+                        (HealthFoodLogsTable.isDeleted eq false) and
+                        (HealthFoodLogsTable.totalCalories greater 0) and
+                        (HealthFoodLogsTable.date greaterEq lookbackIso) and
+                        (HealthFoodLogsTable.date lessEq todayIso)
+                }
+                .toList()
+            val foodDates = foodRows.map { it[HealthFoodLogsTable.date] }.toSet()
+            val adminBackfillCount = foodRows.count { it[HealthFoodLogsTable.id].value.startsWith("astk_") }
+
+            val workoutDates = HealthWorkoutsTable.selectAll()
+                .where {
+                    (HealthWorkoutsTable.userId eq uid) and
+                        (HealthWorkoutsTable.isDeleted eq false) and
+                        (HealthWorkoutsTable.date greaterEq lookbackIso) and
+                        (HealthWorkoutsTable.date lessEq todayIso)
+                }
+                .mapNotNull { row ->
+                    val id = row[HealthWorkoutsTable.id].value
+                    val raw = row[HealthWorkoutsTable.rawText]
+                    val isStep = id.endsWith("_steps") ||
+                        id.contains("daily_steps", ignoreCase = true) ||
+                        raw.contains("Adım • Günlük Hareket", ignoreCase = true) ||
+                        raw.contains("Steps • Daily", ignoreCase = true)
+                    if (!isStep && (row[HealthWorkoutsTable.caloriesBurned] > 0 || row[HealthWorkoutsTable.durationMinutes] > 0)) {
+                        row[HealthWorkoutsTable.date]
+                    } else null
+                }
+                .toSet()
+
+            val weightDates = HealthWeightsTable.selectAll()
+                .where {
+                    (HealthWeightsTable.userId eq uid) and
+                        (HealthWeightsTable.isDeleted eq false) and
+                        (HealthWeightsTable.weightKg greater 0.0) and
+                        (HealthWeightsTable.date greaterEq lookbackIso) and
+                        (HealthWeightsTable.date lessEq todayIso)
+                }
+                .map { it[HealthWeightsTable.date] }
+                .toSet()
+
+            val activeDates = (foodDates + workoutDates + weightDates).sorted()
+            val activeSet = activeDates.toHashSet()
+
+            var currentStreak = 0
+            var cursor: LocalDate? = when {
+                activeSet.contains(todayIso) -> today
+                activeSet.contains(today.minusDays(1).toString()) -> today.minusDays(1)
+                else -> null
+            }
+            while (cursor != null && activeSet.contains(cursor.toString())) {
+                currentStreak++
+                cursor = cursor.minusDays(1)
+            }
+
+            var longestStreak = 0
+            var run = 0
+            var prevDate: LocalDate? = null
+            for (dStr in activeDates) {
+                val parsed = runCatching { LocalDate.parse(dStr) }.getOrNull() ?: continue
+                if (prevDate != null && prevDate.plusDays(1) == parsed) {
+                    run++
+                } else {
+                    run = 1
+                }
+                if (run > longestStreak) longestStreak = run
+                prevDate = parsed
+            }
+
+            val cutoff14 = today.minusDays(13).toString()
+            return AdminUserStreakDto(
+                userId = uid,
+                name = userRow[UsersTable.name],
+                username = userRow[UsersTable.username],
+                email = userRow[UsersTable.email],
+                currentStreakDays = currentStreak,
+                longestStreakDays = maxOf(longestStreak, currentStreak),
+                lastActiveDate = activeDates.lastOrNull(),
+                activeDatesLast14 = activeDates.filter { it >= cutoff14 },
+                foodDaysCount = foodDates.size,
+                workoutDaysCount = workoutDates.size,
+                weightDaysCount = weightDates.size,
+                adminBackfillCount = adminBackfillCount
+            )
+        }
+
+        /**
+         * GET /admin/health/streaks?q=...
+         * Kullanıcıların güncel HealthTrack serilerini ve son 14 günlük aktif günlerini listeler.
+         */
+        get("/health/streaks") {
+            if (!call.ensureAdminAuthorized()) return@get
+
+            val query = call.request.queryParameters["q"]?.trim()?.lowercase().orEmpty()
+            val today = LocalDate.now(ZoneId.of("Europe/Istanbul"))
+
+            val list = dbQuery {
+                UsersTable.selectAll()
+                    .toList()
+                    .filter { row ->
+                        query.isBlank() ||
+                            row[UsersTable.name].lowercase().contains(query) ||
+                            row[UsersTable.username].lowercase().contains(query) ||
+                            row[UsersTable.email].lowercase().contains(query) ||
+                            row[UsersTable.id].value.toString() == query
+                    }
+                    .map { computeUserStreakDto(it, today) }
+                    .sortedWith(
+                        compareByDescending<AdminUserStreakDto> { it.currentStreakDays }
+                            .thenByDescending { it.lastActiveDate ?: "" }
+                            .thenBy { it.userId }
+                    )
+            }
+            call.respond(HttpStatusCode.OK, list)
+        }
+
+        /**
+         * POST /admin/health/streaks/adjust
+         * Kullanıcının serisini hedef gün sayısına tamamlar, tek tarih ekler veya admin düzeltmelerini temizler.
+         */
+        post("/health/streaks/adjust") {
+            if (!call.ensureAdminAuthorized()) return@post
+
+            val req = try {
+                call.receive<AdminAdjustStreakRequest>()
+            } catch (e: Exception) {
+                call.respond(HttpStatusCode.BadRequest, "Geçersiz istek gövdesi: ${e.message}")
+                return@post
+            }
+
+            val today = LocalDate.now(ZoneId.of("Europe/Istanbul"))
+            val nowInstant = Instant.now()
+            val nowMs = System.currentTimeMillis()
+
+            val updated = dbQuery {
+                val userRow = UsersTable.selectAll().where { UsersTable.id eq req.userId }.singleOrNull()
+                    ?: return@dbQuery null
+
+                fun ensureAdminStreakDay(dateIso: String) {
+                    val existingNonDeleted = HealthFoodLogsTable.selectAll()
+                        .where {
+                            (HealthFoodLogsTable.userId eq req.userId) and
+                                (HealthFoodLogsTable.date eq dateIso) and
+                                (HealthFoodLogsTable.isDeleted eq false) and
+                                (HealthFoodLogsTable.totalCalories greater 0)
+                        }
+                        .count() > 0 ||
+                        HealthWorkoutsTable.selectAll()
+                            .where {
+                                (HealthWorkoutsTable.userId eq req.userId) and
+                                    (HealthWorkoutsTable.date eq dateIso) and
+                                    (HealthWorkoutsTable.isDeleted eq false) and
+                                    (HealthWorkoutsTable.durationMinutes greater 0)
+                            }
+                            .count() > 0 ||
+                        HealthWeightsTable.selectAll()
+                            .where {
+                                (HealthWeightsTable.userId eq req.userId) and
+                                    (HealthWeightsTable.date eq dateIso) and
+                                    (HealthWeightsTable.isDeleted eq false) and
+                                    (HealthWeightsTable.weightKg greater 0.0)
+                            }
+                            .count() > 0
+
+                    if (!existingNonDeleted) {
+                        val rowId = "astk_${req.userId}_${dateIso.replace("-", "")}"
+                        val exists = HealthFoodLogsTable.selectAll()
+                            .where { HealthFoodLogsTable.id eq rowId }
+                            .count() > 0
+                        if (exists) {
+                            HealthFoodLogsTable.update({ HealthFoodLogsTable.id eq rowId }) {
+                                it[isDeleted] = false
+                                it[totalCalories] = 1
+                                it[updatedAt] = nowMs
+                            }
+                        } else {
+                            HealthFoodLogsTable.insert {
+                                it[id] = rowId
+                                it[userId] = req.userId
+                                it[date] = dateIso
+                                it[rawText] = "🔥 Admin Seri Düzeltme"
+                                it[summary] = "Admin streak protection"
+                                it[totalCalories] = 1
+                                it[itemsJson] = "[]"
+                                it[createdAt] = nowInstant
+                                it[updatedAt] = nowMs
+                                it[isDeleted] = false
+                            }
+                        }
+                    }
+                }
+
+                if (req.clearAdminBackfills) {
+                    HealthFoodLogsTable.update({
+                        (HealthFoodLogsTable.userId eq req.userId) and
+                            (HealthFoodLogsTable.id like "astk_%")
+                    }) {
+                        it[isDeleted] = true
+                        it[updatedAt] = nowMs
+                    }
+                }
+
+                val singleDate = req.addDate?.trim()?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+                if (singleDate != null) {
+                    ensureAdminStreakDay(singleDate)
+                }
+
+                val targetDays = req.targetStreakDays?.coerceIn(0, 120)
+                if (targetDays != null && targetDays > 0) {
+                    for (offset in 0 until targetDays) {
+                        val dIso = today.minusDays(offset.toLong()).toString()
+                        ensureAdminStreakDay(dIso)
+                    }
+                }
+
+                computeUserStreakDto(userRow, today)
+            }
+
+            if (updated == null) {
+                call.respond(HttpStatusCode.NotFound, "Kullanıcı bulunamadı: ${req.userId}")
+                return@post
+            }
+            call.respond(HttpStatusCode.OK, updated)
+        }
+
+        // ════════════════════════════════════════════════════════════════════
+        // Neon / PostgreSQL Quick Commands & SQL Runner
+        // ════════════════════════════════════════════════════════════════════
+
+        val neonPresets = listOf(
+            AdminNeonPresetDto(
+                id = "db_overview",
+                title = "Tablo Satır Sayıları",
+                description = "Tüm ana Neon tablolarındaki toplam kayıt sayılarını gösterir.",
+                category = "READ",
+                sql = """
+                    SELECT 'users' AS tablo, COUNT(*) AS kayit FROM users
+                    UNION ALL SELECT 'health_food_logs', COUNT(*) FROM health_food_logs WHERE is_deleted = false
+                    UNION ALL SELECT 'health_workouts', COUNT(*) FROM health_workouts WHERE is_deleted = false
+                    UNION ALL SELECT 'health_weights', COUNT(*) FROM health_weights WHERE is_deleted = false
+                    UNION ALL SELECT 'health_challenges', COUNT(*) FROM health_challenges
+                    UNION ALL SELECT 'fcm_tokens', COUNT(*) FROM fcm_tokens
+                    UNION ALL SELECT 'subscriptions', COUNT(*) FROM subscriptions
+                    ORDER BY kayit DESC
+                """.trimIndent(),
+                isWrite = false
+            ),
+            AdminNeonPresetDto(
+                id = "recent_users",
+                title = "Son 25 Kullanıcı",
+                description = "En son kayıt olan 25 kullanıcı, rol ve premium durumları.",
+                category = "READ",
+                sql = """
+                    SELECT id, name, username, email, role, is_premium, created_at
+                    FROM users
+                    ORDER BY id DESC
+                    LIMIT 25
+                """.trimIndent(),
+                isWrite = false
+            ),
+            AdminNeonPresetDto(
+                id = "active_health_30d",
+                title = "Son 30 Gün Aktif Sağlık Kullanıcıları",
+                description = "Son 30 günde yemek/spor/kilo giren kullanıcılar ve son aktif tarihleri.",
+                category = "READ",
+                sql = """
+                    WITH acts AS (
+                        SELECT user_id, date FROM health_food_logs WHERE is_deleted = false AND total_calories > 0 AND date >= to_char(CURRENT_DATE - INTERVAL '30 days', 'YYYY-MM-DD')
+                        UNION
+                        SELECT user_id, date FROM health_workouts WHERE is_deleted = false AND duration_minutes > 0 AND date >= to_char(CURRENT_DATE - INTERVAL '30 days', 'YYYY-MM-DD')
+                        UNION
+                        SELECT user_id, date FROM health_weights WHERE is_deleted = false AND weight_kg > 0 AND date >= to_char(CURRENT_DATE - INTERVAL '30 days', 'YYYY-MM-DD')
+                    )
+                    SELECT u.id, u.name, u.username, COUNT(DISTINCT a.date) AS aktif_gun, MAX(a.date) AS son_tarih
+                    FROM acts a
+                    JOIN users u ON u.id = a.user_id
+                    GROUP BY u.id, u.name, u.username
+                    ORDER BY aktif_gun DESC, son_tarih DESC
+                    LIMIT 30
+                """.trimIndent(),
+                isWrite = false
+            ),
+            AdminNeonPresetDto(
+                id = "active_challenges",
+                title = "Aktif Challenge'lar",
+                description = "Devam eden challenge'lar ve katılımcı sayıları.",
+                category = "READ",
+                sql = """
+                    SELECT c.id, c.title, c.mode, c.type, c.status, c.start_date, COUNT(p.id) AS katilimci
+                    FROM health_challenges c
+                    LEFT JOIN health_challenge_participants p ON p.challenge_id = c.id
+                    GROUP BY c.id
+                    ORDER BY c.created_at DESC
+                    LIMIT 25
+                """.trimIndent(),
+                isWrite = false
+            ),
+            AdminNeonPresetDto(
+                id = "recent_workouts",
+                title = "Son 25 Spor Kaydı",
+                description = "Kullanıcıların en son eklediği antrenman kayıtları.",
+                category = "READ",
+                sql = """
+                    SELECT w.date, u.username, w.raw_text, w.duration_minutes AS dk, w.calories_burned AS kcal
+                    FROM health_workouts w
+                    JOIN users u ON u.id = w.user_id
+                    WHERE w.is_deleted = false
+                    ORDER BY w.updated_at DESC
+                    LIMIT 25
+                """.trimIndent(),
+                isWrite = false
+            ),
+            AdminNeonPresetDto(
+                id = "fcm_summary",
+                title = "Push Token Dağılımı",
+                description = "Platform bazlı kayıtlı FCM token sayıları.",
+                category = "READ",
+                sql = """
+                    SELECT platform, COUNT(*) AS token_sayisi, COUNT(DISTINCT user_id) AS tekil_kullanici
+                    FROM fcm_tokens
+                    GROUP BY platform
+                    ORDER BY token_sayisi DESC
+                """.trimIndent(),
+                isWrite = false
+            ),
+            AdminNeonPresetDto(
+                id = "cleanup_expired_tokens",
+                title = "Süresi Dolmuş Tokenları Temizle",
+                description = "Süresi geçmiş refresh_tokens kayıtlarını temizler (yazma işlemi).",
+                category = "MAINTENANCE",
+                sql = "DELETE FROM refresh_tokens WHERE expires_at < NOW()",
+                isWrite = true
+            )
+        )
+
+        get("/neon/presets") {
+            if (!call.ensureAdminAuthorized()) return@get
+            call.respond(HttpStatusCode.OK, neonPresets)
+        }
+
+        post("/neon/run") {
+            if (!call.ensureAdminAuthorized()) return@post
+
+            val req = try {
+                call.receive<AdminNeonQueryRequest>()
+            } catch (e: Exception) {
+                call.respond(HttpStatusCode.BadRequest, "Geçersiz istek gövdesi: ${e.message}")
+                return@post
+            }
+
+            val preset = req.presetId?.trim()?.takeIf { it.isNotBlank() }?.let { pid ->
+                neonPresets.firstOrNull { it.id == pid }
+            }
+            val rawSql = (preset?.sql ?: req.customSql)?.trim().orEmpty()
+            if (rawSql.isBlank()) {
+                call.respond(HttpStatusCode.BadRequest, "Çalıştırılacak SQL boş olamaz.")
+                return@post
+            }
+
+            val upper = rawSql.uppercase()
+            val forbidden = listOf("DROP DATABASE", "DROP SCHEMA", "TRUNCATE ")
+            if (forbidden.any { upper.contains(it) }) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    AdminNeonQueryResponse(
+                        success = false,
+                        executedSql = rawSql,
+                        error = "Güvenlik nedeniyle DROP DATABASE / DROP SCHEMA / TRUNCATE komutları engellendi."
+                    )
+                )
+                return@post
+            }
+
+            val isReadOnlySql = upper.startsWith("SELECT") ||
+                upper.startsWith("WITH") ||
+                upper.startsWith("EXPLAIN") ||
+                upper.startsWith("SHOW")
+
+            val allowWrite = req.allowWrite || (preset?.isWrite == true)
+            if (!isReadOnlySql && !allowWrite) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    AdminNeonQueryResponse(
+                        success = false,
+                        executedSql = rawSql,
+                        error = "Yazma sorgusu (INSERT/UPDATE/DELETE/ALTER) çalıştırmak için 'Yazma İzni' seçeneğini açmalısın."
+                    )
+                )
+                return@post
+            }
+
+            val startMs = System.currentTimeMillis()
+            val response = try {
+                dbQuery {
+                    val jdbcConn = TransactionManager.current().connection.connection as java.sql.Connection
+                    jdbcConn.createStatement().use { stmt ->
+                        stmt.maxRows = 200
+                        val hasResultSet = stmt.execute(rawSql)
+                        if (hasResultSet) {
+                            stmt.resultSet.use { rs ->
+                                val meta = rs.metaData
+                                val colCount = meta.columnCount
+                                val cols = (1..colCount).map { meta.getColumnLabel(it) }
+                                val rows = mutableListOf<List<String>>()
+                                while (rs.next()) {
+                                    rows.add((1..colCount).map { rs.getObject(it)?.toString() ?: "NULL" })
+                                }
+                                AdminNeonQueryResponse(
+                                    success = true,
+                                    columns = cols,
+                                    rows = rows,
+                                    affectedRows = rows.size,
+                                    durationMs = System.currentTimeMillis() - startMs,
+                                    executedSql = rawSql
+                                )
+                            }
+                        } else {
+                            val affected = stmt.updateCount.coerceAtLeast(0)
+                            AdminNeonQueryResponse(
+                                success = true,
+                                columns = listOf("Sonuç"),
+                                rows = listOf(listOf("$affected satır etkilendi")),
+                                affectedRows = affected,
+                                durationMs = System.currentTimeMillis() - startMs,
+                                executedSql = rawSql
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                AdminNeonQueryResponse(
+                    success = false,
+                    durationMs = System.currentTimeMillis() - startMs,
+                    executedSql = rawSql,
+                    error = e.message ?: "SQL çalıştırma hatası"
+                )
+            }
+
+            call.respond(HttpStatusCode.OK, response)
         }
     }
 }

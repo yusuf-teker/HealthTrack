@@ -185,7 +185,11 @@ object HealthAiService {
 
                 GÖREV:
                 1. dishName: Fotoğraftaki ana yemeğin kısa, net ve doğal Türkçe adı (Örn: "Kremalı Mantarlı Tavuk", "Izgara Köfte & Pilav", "Sebzeli Omlet").
-                2. items: Fotoğraftaki yemeği ve tabaktaki tüm yan ürünleri oluşturan HER BİR MALZEMEYİ / YİYECEĞİ tek tek ayrıştır (en az 2, en fazla 10 malzeme).
+                2. GÖRSEL ÖLÇEK VE PORSİYON TAHMİNİ:
+                   - Fotoğraftaki ölçek ipuçlarını (tabak/pizza kutusu çapı, dilim sayısı, çatal/bıçak/bardak/el oranı, hamur/et kalınlığı, tabak doluluğu) dikkatlice incele ve gerçekçi toplam gramaj tahmin et.
+                   - Bütün bir pizza (örn. 6-8 dilim orta boy ~500-650g, büyük boy ~750-950g) veya büyük restoran porsiyonlarını gereksiz yere küçük (~300-400g) olarak hafife alma; küçük porsiyonları da şişirme.
+                   - Kullanıcı notunda boyut veya tüketilen miktar (örn. "büyük boy", "yarısını yedim", "3 dilim") belirtilmişse tüm malzeme gramajlarını buna göre ayarla.
+                3. items: Fotoğraftaki yemeği ve tabaktaki tüm yan ürünleri oluşturan HER BİR MALZEMEYİ / YİYECEĞİ tek tek ayrıştır (en az 2, en fazla 10 malzeme).
                    - Örneğin kremalı mantarlı tavuk tabağı için tek satır yazmak yerine: "Tavuk Göğsü" ("120g"), "Mantar" ("100g"), "Sıvı Krema" ("50g"), "Zeytinyağı / Tereyağı" ("10g") şeklinde içindeki malzemeleri ayrı ayrı çıkar! Tabakta pilav, salata, ekmek gibi yan ürünler varsa onları da ayrı öğe olarak ekle.
                    - Görünür sos, krema, peynir veya pişirme yağını gerçekçi tahmini gramajla mutlaka dahil et.
                    - Her öğe için:
@@ -197,9 +201,9 @@ object HealthAiService {
                      - fatG: Yağ (gram, ondalıklı sayı)
                      - fiberG: Lif (gram, ondalıklı sayı)
                      - micronutrients: Öne çıkan 1-3 vitamin/mineral (name, amount, unit: "mg" veya "µg")
-                3. totalCalories: items listesindeki tüm malzemelerin kalori toplamı (tam sayı, kesin toplam).
-                4. summary: Yemeğin besin dengesini ve tahmini porsiyonunu özetleyen 1-2 cümlelik samimi Türkçe yorum.
-                5. disclaimer: "$DEFAULT_FOOD_DISCLAIMER_TR"
+                4. totalCalories: items listesindeki tüm malzemelerin kalori toplamı (tam sayı, kesin toplam).
+                5. summary: Yemeğin besin dengesini ve tahmini porsiyonunu özetleyen 1-2 cümlelik samimi Türkçe yorum.
+                6. disclaimer: "$DEFAULT_FOOD_DISCLAIMER_TR"
 
                 SADECE geçerli bir JSON objesi döndür:
                 {
@@ -256,7 +260,11 @@ object HealthAiService {
 
                 TASK:
                 1. dishName: Short, clear dish name for the meal shown in the photo (e.g., "Creamy Mushroom Chicken", "Grilled Salmon & Rice", "Veggie Omelette").
-                2. items: Decompose the visible dish and any side items into EVERY individual ingredient/component (2 to 10 items).
+                2. VISUAL SCALE & PORTION ESTIMATION:
+                   - Carefully evaluate visual scale cues in the photo (plate/pizza box diameter, slice count, cutlery/glass/hand proportions, crust/meat thickness, portion depth) to estimate realistic total gram weights.
+                   - Do NOT underestimate whole multi-slice dishes (e.g., a whole 6-8 slice medium pizza is typically ~500-650g, large ~750-950g) or large restaurant platters as small ~300-400g servings, and do not inflate small portions.
+                   - If the user note specifies size or consumed amount (e.g., "large size", "ate half", "3 slices"), strictly adjust all ingredient gram weights accordingly.
+                3. items: Decompose the visible dish and any side items into EVERY individual ingredient/component (2 to 10 items).
                    - For example, for creamy mushroom chicken, do NOT return a single combined item — split it into "Chicken Breast" ("120g"), "Mushrooms" ("100g"), "Heavy Cream" ("50g"), "Olive Oil / Butter" ("10g"), plus any visible sides like "Steamed Rice" ("120g").
                    - Include realistic estimates for visible sauces, cream, cheese, dressings, or cooking oil.
                    - For each item provide:
@@ -265,9 +273,9 @@ object HealthAiService {
                      - calories: Realistic calories for that gram weight (integer, consistent with Protein*4 + Carbs*4 + Fat*9)
                      - proteinG, carbsG, fatG, fiberG: Realistic macro estimates in grams (decimal)
                      - micronutrients: 1-3 notable vitamins/minerals (name, amount, unit: "mg" or "µg")
-                3. totalCalories: Exact integer sum of calories across all items.
-                4. summary: Concise 1-2 sentence nutrition summary strictly in English.
-                5. disclaimer: "$DEFAULT_FOOD_DISCLAIMER_EN"
+                4. totalCalories: Exact integer sum of calories across all items.
+                5. summary: Concise 1-2 sentence nutrition summary strictly in English.
+                6. disclaimer: "$DEFAULT_FOOD_DISCLAIMER_EN"
 
                 Return ONLY a valid JSON object matching { "dishName", "summary", "totalCalories", "items", "disclaimer" }.
                 """.trimIndent()

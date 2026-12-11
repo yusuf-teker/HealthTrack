@@ -50,6 +50,60 @@ class UserProfilePreferences(private val settings: Settings = Settings()) {
 
     fun isProfileConfigured(): Boolean = getWeight() > 0.0
 
+    // ── Custom Body Circumference Measurements (cm, 0.0 = unset) ─────────
+
+    fun getChestCm(): Double = settings.getDouble(KEY_BODY_CHEST_CM, 0.0)
+    fun setChestCm(cm: Double) = settings.putDouble(KEY_BODY_CHEST_CM, cm)
+
+    fun getWaistCm(): Double = settings.getDouble(KEY_BODY_WAIST_CM, 0.0)
+    fun setWaistCm(cm: Double) = settings.putDouble(KEY_BODY_WAIST_CM, cm)
+
+    fun getHipCm(): Double = settings.getDouble(KEY_BODY_HIP_CM, 0.0)
+    fun setHipCm(cm: Double) = settings.putDouble(KEY_BODY_HIP_CM, cm)
+
+    fun getArmCm(): Double = settings.getDouble(KEY_BODY_ARM_CM, 0.0)
+    fun setArmCm(cm: Double) = settings.putDouble(KEY_BODY_ARM_CM, cm)
+
+    fun getThighCm(): Double = settings.getDouble(KEY_BODY_THIGH_CM, 0.0)
+    fun setThighCm(cm: Double) = settings.putDouble(KEY_BODY_THIGH_CM, cm)
+
+    fun getCalfCm(): Double = settings.getDouble(KEY_BODY_CALF_CM, 0.0)
+    fun setCalfCm(cm: Double) = settings.putDouble(KEY_BODY_CALF_CM, cm)
+
+    fun getMeasurementRefWeightKg(): Double = settings.getDouble(KEY_BODY_MEASUREMENT_REF_WEIGHT, 0.0)
+    fun setMeasurementRefWeightKg(kg: Double) = settings.putDouble(KEY_BODY_MEASUREMENT_REF_WEIGHT, kg)
+
+    fun getMeasurementRefHeightCm(): Double = settings.getDouble(KEY_BODY_MEASUREMENT_REF_HEIGHT, 0.0)
+    fun setMeasurementRefHeightCm(cm: Double) = settings.putDouble(KEY_BODY_MEASUREMENT_REF_HEIGHT, cm)
+
+    fun getCustomAvgWaterLiters(): Double? =
+        settings.getDoubleOrNull(KEY_BODY_CUSTOM_AVG_WATER_L)?.takeIf { it >= 0.0 }
+
+    fun setCustomAvgWaterLiters(liters: Double) =
+        settings.putDouble(KEY_BODY_CUSTOM_AVG_WATER_L, liters)
+
+    fun getCustomAvgProteinGrams(): Double? =
+        settings.getDoubleOrNull(KEY_BODY_CUSTOM_AVG_PROTEIN_G)?.takeIf { it >= 0.0 }
+
+    fun setCustomAvgProteinGrams(grams: Double) =
+        settings.putDouble(KEY_BODY_CUSTOM_AVG_PROTEIN_G, grams)
+
+    fun clearCustomAvgWaterProtein() {
+        settings.remove(KEY_BODY_CUSTOM_AVG_WATER_L)
+        settings.remove(KEY_BODY_CUSTOM_AVG_PROTEIN_G)
+    }
+
+    fun clearBodyMeasurements() {
+        settings.remove(KEY_BODY_CHEST_CM)
+        settings.remove(KEY_BODY_WAIST_CM)
+        settings.remove(KEY_BODY_HIP_CM)
+        settings.remove(KEY_BODY_ARM_CM)
+        settings.remove(KEY_BODY_THIGH_CM)
+        settings.remove(KEY_BODY_CALF_CM)
+        settings.remove(KEY_BODY_MEASUREMENT_REF_WEIGHT)
+        settings.remove(KEY_BODY_MEASUREMENT_REF_HEIGHT)
+    }
+
     // ── Weekly WhatsApp Report Preferences ───────────────────────────────
 
     fun getWhatsAppNumber(): String = settings.getString(KEY_WHATSAPP_NUMBER, "")
@@ -93,6 +147,8 @@ class UserProfilePreferences(private val settings: Settings = Settings()) {
         settings.remove(KEY_WHATSAPP_NUMBER)
         settings.remove(KEY_LAST_AUTO_WEEK_MONDAY)
         settings.remove(KEY_CUSTOM_GEMINI_API_KEY)
+        clearBodyMeasurements()
+        clearCustomAvgWaterProtein()
     }
 
     companion object {
@@ -106,5 +162,15 @@ class UserProfilePreferences(private val settings: Settings = Settings()) {
         private const val KEY_AUTO_WEEKLY_WHATSAPP = "ht_auto_weekly_whatsapp"
         private const val KEY_LAST_AUTO_WEEK_MONDAY = "ht_last_auto_week_monday"
         private const val KEY_CUSTOM_GEMINI_API_KEY = "ht_custom_gemini_api_key"
+        private const val KEY_BODY_CHEST_CM = "ht_body_chest_cm"
+        private const val KEY_BODY_WAIST_CM = "ht_body_waist_cm"
+        private const val KEY_BODY_HIP_CM = "ht_body_hip_cm"
+        private const val KEY_BODY_ARM_CM = "ht_body_arm_cm"
+        private const val KEY_BODY_THIGH_CM = "ht_body_thigh_cm"
+        private const val KEY_BODY_CALF_CM = "ht_body_calf_cm"
+        private const val KEY_BODY_MEASUREMENT_REF_WEIGHT = "ht_body_meas_ref_weight"
+        private const val KEY_BODY_MEASUREMENT_REF_HEIGHT = "ht_body_meas_ref_height"
+        private const val KEY_BODY_CUSTOM_AVG_WATER_L = "ht_body_custom_avg_water_l"
+        private const val KEY_BODY_CUSTOM_AVG_PROTEIN_G = "ht_body_custom_avg_protein_g"
     }
 }

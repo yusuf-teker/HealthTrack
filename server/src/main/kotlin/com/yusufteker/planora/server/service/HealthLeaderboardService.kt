@@ -137,7 +137,7 @@ object HealthLeaderboardService {
         }
         val startIso = startDate.toString()
         val endIso = endDate.toString()
-        val streakLookbackIso = targetDate.minusDays(45).toString()
+        val streakLookbackIso = targetDate.minusDays(180).toString()
         val targetIso = targetDate.toString()
 
         return dbQuery {

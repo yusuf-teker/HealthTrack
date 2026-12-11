@@ -7,11 +7,13 @@ import com.yusufteker.healthtrack.core.model.MealSlotType
 import com.yusufteker.healthtrack.core.model.Micronutrient
 import com.yusufteker.healthtrack.core.model.WorkoutLog
 import com.yusufteker.healthtrack.core.network.FoodAiResultDto
+import com.yusufteker.healthtrack.feature.food.presentation.components.DEFAULT_PORTION_SCALE_PRESETS
 import com.yusufteker.healthtrack.feature.food.presentation.components.deriveDefaultDishName
 import com.yusufteker.healthtrack.feature.food.presentation.components.deriveDishTitle
 import com.yusufteker.healthtrack.feature.food.presentation.components.mergeFoodItemsIntoSingleDish
 import com.yusufteker.healthtrack.feature.food.presentation.components.parsePortionSpec
 import com.yusufteker.healthtrack.feature.food.presentation.components.scaleFoodItemByAmount
+import com.yusufteker.healthtrack.feature.food.presentation.components.scalePortionAmountText
 import com.yusufteker.healthtrack.feature.food.presentation.components.smartPortionStep
 import com.yusufteker.healthtrack.feature.food.presentation.components.stepPortionAmount
 import com.yusufteker.healthtrack.feature.workout.presentation.components.WorkoutAutocompleteSource
@@ -236,5 +238,31 @@ class WorkoutAutocompleteAndDishMergeTest {
         // Every catalog entry must point to a real R2 WebP asset path
         assertTrue(IngredientIconCatalog.items.size >= 125)
         assertTrue(IngredientIconCatalog.items.values.all { it.r2RelativePath.startsWith("ingredients/") && it.r2RelativePath.endsWith(".webp") })
+    }
+
+    @Test
+    fun portionScalePresetsScaleWeightsAndResetLosslessly() {
+        val doughSpec = parsePortionSpec("200g")
+        val cheeseSpec = parsePortionSpec("100g")
+        val oliveOilSpec = parsePortionSpec("6g")
+        val sliceSpec = parsePortionSpec("2 Dilim")
+
+        val large = DEFAULT_PORTION_SCALE_PRESETS.first { it.id == "large" }
+        val xl = DEFAULT_PORTION_SCALE_PRESETS.first { it.id == "xl" }
+        val half = DEFAULT_PORTION_SCALE_PRESETS.first { it.id == "half" }
+        val normal = DEFAULT_PORTION_SCALE_PRESETS.first { it.id == "normal" }
+
+        assertEquals("270", scalePortionAmountText(doughSpec, large.factor))
+        assertEquals("135", scalePortionAmountText(cheeseSpec, large.factor))
+        assertEquals("8.1", scalePortionAmountText(oliveOilSpec, large.factor))
+        assertEquals("2.7", scalePortionAmountText(sliceSpec, large.factor))
+
+        assertEquals("350", scalePortionAmountText(doughSpec, xl.factor))
+        assertEquals("100", scalePortionAmountText(doughSpec, half.factor))
+        assertEquals("200", scalePortionAmountText(doughSpec, normal.factor))
+
+        // Verify unparseable portion returns null safely
+        val unknownSpec = parsePortionSpec("Bir tutam")
+        assertEquals(null, scalePortionAmountText(unknownSpec, large.factor))
     }
 }

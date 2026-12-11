@@ -15,6 +15,7 @@ import com.yusufteker.healthtrack.core.sync.HealthReportAiGenerator
 import com.yusufteker.healthtrack.core.sync.SyncEngine
 import com.yusufteker.healthtrack.feature.analytics.presentation.AnalyticsViewModel
 import com.yusufteker.healthtrack.feature.auth.presentation.AuthViewModel
+import com.yusufteker.healthtrack.feature.body.presentation.BodyViewModel
 import com.yusufteker.healthtrack.feature.challenge.presentation.ChallengeViewModel
 import com.yusufteker.healthtrack.feature.food.presentation.FoodViewModel
 import com.yusufteker.healthtrack.feature.gamification.presentation.GamificationViewModel
@@ -78,6 +79,12 @@ val featureModule = module {
             tokenStorage = get<TokenStorage>(),
             syncEngine = get<SyncEngine>(),
             deviceHealthSyncManager = get<DeviceHealthSyncManager>()
+        )
+    }
+    viewModel {
+        BodyViewModel(
+            database = get<HealthDatabase>(),
+            tokenStorage = get<TokenStorage>()
         )
     }
     viewModel {

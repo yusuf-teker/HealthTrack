@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.yusufteker.healthtrack.core.model.*
 import com.yusufteker.healthtrack.core.utils.currentTimeMillis
 import com.yusufteker.healthtrack.core.utils.getTodayIso
@@ -956,11 +957,29 @@ private fun ChallengeDetailDayCell(
                     )
                 }
                 hasViewablePhoto -> {
-                    Box(modifier = Modifier.size(30.dp)) {
+                    var thumbState by remember(day.photoUrl) {
+                        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (thumbState !is AsyncImagePainter.State.Success) {
+                            Icon(
+                                imageVector = Icons.Rounded.PhotoCamera,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                         AsyncImage(
                             model = day.photoUrl,
                             contentDescription = str("Antrenman fotoğrafı", "Workout proof photo"),
                             contentScale = ContentScale.Crop,
+                            onState = { thumbState = it },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(8.dp))
@@ -1112,6 +1131,19 @@ private fun ChallengeProofPhotoDialog(
                     }
                 }
 
+                var photoRetryNonce by remember(day.photoUrl) { mutableStateOf(0) }
+                var fullPhotoState by remember(day.photoUrl, photoRetryNonce) {
+                    mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+                }
+                val photoModel = remember(day.photoUrl, photoRetryNonce) {
+                    val base = day.photoUrl
+                    if (base.isNullOrBlank() || photoRetryNonce == 0) {
+                        base
+                    } else {
+                        val sep = if (base.contains("?")) "&" else "?"
+                        "${base}${sep}retry=$photoRetryNonce"
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1121,11 +1153,43 @@ private fun ChallengeProofPhotoDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     AsyncImage(
-                        model = day.photoUrl,
+                        model = photoModel,
                         contentDescription = str("Antrenman kanıt fotoğrafı", "Workout proof photo"),
                         contentScale = ContentScale.Crop,
+                        onState = { fullPhotoState = it },
                         modifier = Modifier.fillMaxSize()
                     )
+                    when (fullPhotoState) {
+                        is AsyncImagePainter.State.Loading -> {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                strokeWidth = 2.5.dp
+                            )
+                        }
+                        is AsyncImagePainter.State.Error -> {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(16.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhotoCamera,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Text(
+                                    text = str("Fotoğraf yüklenemedi", "Could not load photo"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedButton(onClick = { photoRetryNonce++ }) {
+                                    Text(str("Tekrar Dene", "Retry"))
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = if (day.isQualified) {

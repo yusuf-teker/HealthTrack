@@ -25,7 +25,14 @@ import {
   ChevronRight,
   UserCheck,
   UserX,
-  X
+  X,
+  Tag,
+  Plus,
+  Edit3,
+  Store,
+  Clock,
+  Terminal,
+  Play
 } from 'lucide-react';
 
 export default function AdminView() {
@@ -63,13 +70,103 @@ export default function AdminView() {
   const [loadingConfigs, setLoadingConfigs] = useState(false);
   const [savingConfigAppId, setSavingConfigAppId] = useState(null);
   const [configFeedback, setConfigFeedback] = useState(null);
+  const [versionAppFilter, setVersionAppFilter] = useState('ALL'); // 'ALL', 'healthtrack', 'planora'
+
+  // Subscription Plans / Pricing State
+  const [subscriptionPlans, setSubscriptionPlans] = useState([]);
+  const [loadingPlans, setLoadingPlans] = useState(false);
+  const [planAppFilter, setPlanAppFilter] = useState('ALL'); // 'ALL', 'healthtrack', 'planora'
+  const [planFeedback, setPlanFeedback] = useState(null);
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [isNewPlan, setIsNewPlan] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
+
+  // Streaks & Neon SQL State
+  const [streaksList, setStreaksList] = useState([]);
+  const [streaksQuery, setStreaksQuery] = useState('');
+  const [loadingStreaks, setLoadingStreaks] = useState(false);
+  const [streakFeedback, setStreakFeedback] = useState(null);
+  const [streakTargetInputs, setStreakTargetInputs] = useState({});
+  const [streakDateInputs, setStreakDateInputs] = useState({});
+  const [adjustingStreakUid, setAdjustingStreakUid] = useState(null);
+
+  const [neonPresets, setNeonPresets] = useState([]);
+  const [customSql, setCustomSql] = useState('');
+  const [allowNeonWrite, setAllowNeonWrite] = useState(false);
+  const [runningNeon, setRunningNeon] = useState(false);
+  const [neonResult, setNeonResult] = useState(null);
 
   // Load Initial Data
   useEffect(() => {
     loadStats();
     loadUsers();
     loadAppConfigs();
+    loadSubscriptionPlans();
+    loadStreaks('');
+    loadNeonPresets();
   }, [token, adminSecret]);
+
+  const loadStreaks = async (q = streaksQuery) => {
+    setLoadingStreaks(true);
+    try {
+      const data = await api.getAdminHealthStreaks(token, q, adminSecret);
+      setStreaksList(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Streaks load error:', err);
+    } finally {
+      setLoadingStreaks(false);
+    }
+  };
+
+  const loadNeonPresets = async () => {
+    try {
+      const data = await api.getAdminNeonPresets(token, adminSecret);
+      setNeonPresets(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Neon presets load error:', err);
+    }
+  };
+
+  const handleAdjustStreak = async (userId, payload) => {
+    setAdjustingStreakUid(userId);
+    setStreakFeedback(null);
+    try {
+      const updated = await api.adjustAdminHealthStreak(token, { userId, ...payload }, adminSecret);
+      setStreaksList(prev => prev.map(u => (u.userId === userId ? updated : u)));
+      setStreakFeedback({
+        ok: true,
+        message: `${updated.name} (@${updated.username}) serisi güncellendi → 🔥 ${updated.currentStreakDays} gün`
+      });
+    } catch (err) {
+      setStreakFeedback({ ok: false, message: err.message || 'Seri güncellenemedi.' });
+    } finally {
+      setAdjustingStreakUid(null);
+    }
+  };
+
+  const handleRunNeon = async ({ presetId = null, sql = null, isWrite = false }) => {
+    setRunningNeon(true);
+    setNeonResult(null);
+    try {
+      const res = await api.runAdminNeonQuery(
+        token,
+        {
+          presetId,
+          customSql: presetId ? null : (sql ?? customSql),
+          allowWrite: isWrite || allowNeonWrite
+        },
+        adminSecret
+      );
+      setNeonResult(res);
+      if (res?.executedSql && !customSql) {
+        setCustomSql(res.executedSql);
+      }
+    } catch (err) {
+      setNeonResult({ success: false, error: err.message || 'Sorgu çalıştırılamadı.' });
+    } finally {
+      setRunningNeon(false);
+    }
+  };
 
   const loadAppConfigs = async () => {
     setLoadingConfigs(true);
@@ -106,6 +203,154 @@ export default function AdminView() {
       });
     } finally {
       setSavingConfigAppId(null);
+    }
+  };
+
+  const loadSubscriptionPlans = async () => {
+    setLoadingPlans(true);
+    try {
+      const data = await api.getAdminSubscriptionPlans(token, '', adminSecret);
+      setSubscriptionPlans(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Subscription plans load error:', err);
+    } finally {
+      setLoadingPlans(false);
+    }
+  };
+
+  const handleOpenNewPlan = (defaultAppId = 'healthtrack') => {
+    setIsNewPlan(true);
+    setEditingPlan({
+      id: `${defaultAppId}_premium_custom_${Date.now().toString().slice(-4)}`,
+      appId: defaultAppId,
+      name: '',
+      priceText: '',
+      priceAmount: 0,
+      currency: '₺',
+      period: 'MONTHLY',
+      discountPercentage: 0,
+      isPopular: false,
+      description: '',
+      originalPriceText: '',
+      isLimitedTimeOffer: false,
+      offerBadgeText: '',
+      storeOfferId: '',
+      isActive: true,
+      sortOrder: subscriptionPlans.filter((p) => p.appId === defaultAppId).length,
+    });
+  };
+
+  const handleOpenEditPlan = (plan) => {
+    setIsNewPlan(false);
+    setEditingPlan({
+      ...plan,
+      originalPriceText: plan.originalPriceText || '',
+      offerBadgeText: plan.offerBadgeText || '',
+      storeOfferId: plan.storeOfferId || '',
+      description: plan.description || '',
+    });
+  };
+
+  const handleSavePlan = async (e) => {
+    e.preventDefault();
+    if (!editingPlan?.id?.trim() || !editingPlan?.name?.trim() || !editingPlan?.priceText?.trim()) {
+      setPlanFeedback({
+        type: 'error',
+        message: t('Plan ID, Adı ve Fiyat Metni zorunludur.', 'Plan ID, Name, and Price Text are required.'),
+      });
+      return;
+    }
+    setSavingPlan(true);
+    setPlanFeedback(null);
+    try {
+      const payload = {
+        appId: editingPlan.appId,
+        name: editingPlan.name,
+        priceText: editingPlan.priceText,
+        priceAmount: Number(editingPlan.priceAmount) || 0,
+        currency: editingPlan.currency || '₺',
+        period: editingPlan.period || 'MONTHLY',
+        discountPercentage: Number(editingPlan.discountPercentage) || 0,
+        isPopular: Boolean(editingPlan.isPopular),
+        description: editingPlan.description || '',
+        originalPriceText: editingPlan.originalPriceText?.trim() || null,
+        isLimitedTimeOffer: Boolean(editingPlan.isLimitedTimeOffer),
+        offerBadgeText: editingPlan.offerBadgeText?.trim() || null,
+        storeOfferId: editingPlan.storeOfferId?.trim() || null,
+        isActive: Boolean(editingPlan.isActive),
+        sortOrder: Number(editingPlan.sortOrder) || 0,
+      };
+      const saved = await api.upsertAdminSubscriptionPlan(token, editingPlan.id.trim(), payload, adminSecret);
+      setSubscriptionPlans((prev) => {
+        const exists = prev.some((p) => p.id === saved.id);
+        return exists ? prev.map((p) => (p.id === saved.id ? saved : p)) : [...prev, saved];
+      });
+      setPlanFeedback({
+        type: 'success',
+        message: `${saved.name} (${saved.id}) ${t('kaydedildi.', 'saved.')}`,
+      });
+      setEditingPlan(null);
+    } catch (err) {
+      setPlanFeedback({
+        type: 'error',
+        message: err.message || t('Plan kaydedilemedi.', 'Failed to save plan.'),
+      });
+    } finally {
+      setSavingPlan(false);
+    }
+  };
+
+  const handleTogglePlanActive = async (plan) => {
+    setPlanFeedback(null);
+    try {
+      const updated = await api.upsertAdminSubscriptionPlan(
+        token,
+        plan.id,
+        {
+          appId: plan.appId,
+          name: plan.name,
+          priceText: plan.priceText,
+          priceAmount: plan.priceAmount,
+          currency: plan.currency,
+          period: plan.period,
+          discountPercentage: plan.discountPercentage,
+          isPopular: plan.isPopular,
+          description: plan.description,
+          originalPriceText: plan.originalPriceText || null,
+          isLimitedTimeOffer: plan.isLimitedTimeOffer,
+          offerBadgeText: plan.offerBadgeText || null,
+          storeOfferId: plan.storeOfferId || null,
+          isActive: !plan.isActive,
+          sortOrder: plan.sortOrder,
+        },
+        adminSecret
+      );
+      setSubscriptionPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    } catch (err) {
+      setPlanFeedback({
+        type: 'error',
+        message: err.message || t('Plan durumu güncellenemedi.', 'Failed to toggle plan status.'),
+      });
+    }
+  };
+
+  const handleDeletePlan = async (plan) => {
+    if (!window.confirm(`${plan.name} (${plan.id}) ${t('planını silmek istediğine emin misin?', 'plan will be deleted. Are you sure?')}`)) {
+      return;
+    }
+    setPlanFeedback(null);
+    try {
+      await api.deleteAdminSubscriptionPlan(token, plan.id, adminSecret);
+      setSubscriptionPlans((prev) => prev.filter((p) => p.id !== plan.id));
+      setPlanFeedback({
+        type: 'success',
+        message: `${plan.name} ${t('silindi.', 'deleted.')}`,
+      });
+    } catch (err) {
+      setPlanFeedback({
+        type: 'error',
+        message: err.message || t('Plan silinemedi.', 'Failed to delete plan.'),
+      });
     }
   };
 
@@ -321,7 +566,7 @@ export default function AdminView() {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
         <button
           onClick={() => setActiveTab('push')}
           className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
@@ -347,6 +592,42 @@ export default function AdminView() {
         </button>
 
         <button
+          onClick={() => setActiveTab('versions')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            activeTab === 'versions'
+              ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shadow-sm'
+              : 'text-gray-400 hover:text-white hover:bg-white/5'
+          }`}
+        >
+          <Smartphone className="w-3.5 h-3.5" />
+          <span>{t('Force Update & Mağaza Sürümleri', 'Force Update & Store Versions')}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('pricing')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            activeTab === 'pricing'
+              ? 'bg-violet-500/20 text-violet-300 border border-violet-500/30 shadow-sm'
+              : 'text-gray-400 hover:text-white hover:bg-white/5'
+          }`}
+        >
+          <Tag className="w-3.5 h-3.5" />
+          <span>{t('Fiyatlandırma & Planlar', 'Pricing & Plans')} ({subscriptionPlans.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('streaks')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            activeTab === 'streaks'
+              ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30 shadow-sm'
+              : 'text-gray-400 hover:text-white hover:bg-white/5'
+          }`}
+        >
+          <Flame className="w-3.5 h-3.5" />
+          <span>{t('Seri & Neon Komutları', 'Streaks & Neon SQL')}</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('system')}
           className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
             activeTab === 'system'
@@ -356,18 +637,6 @@ export default function AdminView() {
         >
           <Database className="w-3.5 h-3.5" />
           <span>{t('Sistem & Neon DB Telemetrisi', 'System & Neon DB Telemetry')}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('versions')}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
-            activeTab === 'versions'
-              ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shadow-sm'
-              : 'text-gray-400 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <Smartphone className="w-3.5 h-3.5" />
-          <span>{t('Force Update & Versiyon', 'Force Update & Versions')}</span>
         </button>
       </div>
 
@@ -1005,27 +1274,51 @@ export default function AdminView() {
         </div>
       )}
 
-      {/* TAB 4: FORCE UPDATE & VERSION MANAGEMENT */}
+      {/* TAB 4: FORCE UPDATE & STORE VERSIONS */}
       {activeTab === 'versions' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-indigo-400" />
-                <span>{t('Force Update & Uzaktan Versiyon Yönetimi', 'Force Update & Remote Version Management')}</span>
+                <span>{t('Force Update & Mağaza Sürüm Yönetimi', 'Force Update & Store Version Management')}</span>
               </h2>
               <p className="text-xs text-gray-400 mt-1">
-                {t('Minimum desteklenen sürümü yükselterek eski sürümleri zorunlu güncellemeye yönlendirebilirsiniz.', 'Increase the minimum supported version to prompt older app versions with a forced update.')}
+                {t(
+                  'Her uygulama için minimum zorunlu sürüm, en güncel sürüm ve mağaza yönlendirmelerini yönetin.',
+                  'Manage minimum required version, latest version, and store links for each application.'
+                )}
               </p>
             </div>
-            <button
-              onClick={loadAppConfigs}
-              disabled={loadingConfigs}
-              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-300 flex items-center gap-1.5 border border-white/10"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingConfigs ? 'animate-spin' : ''}`} />
-              <span>{t('Yenile', 'Refresh')}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center bg-white/5 border border-white/10 rounded-xl p-1 text-xs">
+                {[
+                  { id: 'ALL', label: t('Tümü', 'All') },
+                  { id: 'healthtrack', label: 'HealthTrack' },
+                  { id: 'planora', label: 'Planora' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => setVersionAppFilter(opt.id)}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                      versionAppFilter === opt.id
+                        ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-500/40'
+                        : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={loadAppConfigs}
+                disabled={loadingConfigs}
+                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-300 flex items-center gap-1.5 border border-white/10"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingConfigs ? 'animate-spin' : ''}`} />
+                <span>{t('Yenile', 'Refresh')}</span>
+              </button>
+            </div>
           </div>
 
           {configFeedback && (
@@ -1045,131 +1338,910 @@ export default function AdminView() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {appConfigs.map((cfg) => {
-              const isHealth = cfg.appId === 'healthtrack';
-              return (
-                <div
-                  key={cfg.appId}
-                  className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                          isHealth
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                            : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                        }`}
-                      >
-                        {isHealth ? 'HealthTrack' : 'Planora'}
-                      </span>
-                      <span className="text-xs text-gray-500 font-mono">
-                        /api/app-config?app={cfg.appId}
-                      </span>
-                    </div>
-                  </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            {appConfigs
+              .filter((cfg) => versionAppFilter === 'ALL' || cfg.appId === versionAppFilter)
+              .map((cfg) => {
+                const isHealth = cfg.appId === 'healthtrack';
+                const stores = isHealth
+                  ? [
+                      { name: 'Huawei AppGallery', live: true, url: cfg.storeUrlAndroid },
+                      { name: 'Google Play', live: false, url: cfg.storeUrlAndroid },
+                      { name: 'App Store', live: false, url: cfg.storeUrlIos },
+                    ]
+                  : [
+                      { name: 'Google Play', live: true, url: cfg.storeUrlAndroid },
+                      { name: 'App Store', live: false, url: cfg.storeUrlIos },
+                      { name: 'Huawei AppGallery', live: false, url: cfg.storeUrlAndroid },
+                    ];
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-gray-400 mb-1">
-                        {t('Minimum Zorunlu Sürüm', 'Minimum Required Version')}
-                      </label>
-                      <input
-                        type="text"
-                        value={cfg.minSupportedVersion || ''}
-                        onChange={(e) =>
-                          handleAppConfigFieldChange(cfg.appId, 'minSupportedVersion', e.target.value)
-                        }
-                        placeholder="1.0.0"
-                        className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-gray-400 mb-1">
-                        {t('En Güncel Sürüm (Opsiyonel Uyarı)', 'Latest Version (Optional Prompt)')}
-                      </label>
-                      <input
-                        type="text"
-                        value={cfg.latestVersion || ''}
-                        onChange={(e) =>
-                          handleAppConfigFieldChange(cfg.appId, 'latestVersion', e.target.value)
-                        }
-                        placeholder="1.1.0"
-                        className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-gray-400 mb-1">
-                        Android Store URL
-                      </label>
-                      <input
-                        type="text"
-                        value={cfg.storeUrlAndroid || ''}
-                        onChange={(e) =>
-                          handleAppConfigFieldChange(cfg.appId, 'storeUrlAndroid', e.target.value)
-                        }
-                        placeholder="https://play.google.com/store/apps/details?id=..."
-                        className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-gray-400 mb-1">
-                        iOS App Store URL
-                      </label>
-                      <input
-                        type="text"
-                        value={cfg.storeUrlIos || ''}
-                        onChange={(e) =>
-                          handleAppConfigFieldChange(cfg.appId, 'storeUrlIos', e.target.value)
-                        }
-                        placeholder="https://apps.apple.com/app/..."
-                        className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 mb-1">
-                      {t('Zorunlu Güncelleme Başlığı (TR)', 'Force Update Title (TR)')}
-                    </label>
-                    <input
-                      type="text"
-                      value={cfg.forceUpdateTitleTr || ''}
-                      onChange={(e) =>
-                        handleAppConfigFieldChange(cfg.appId, 'forceUpdateTitleTr', e.target.value)
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 mb-1">
-                      {t('Zorunlu Güncelleme Mesajı (TR)', 'Force Update Message (TR)')}
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={cfg.forceUpdateMessageTr || ''}
-                      onChange={(e) =>
-                        handleAppConfigFieldChange(cfg.appId, 'forceUpdateMessageTr', e.target.value)
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
-                    />
-                  </div>
-
-                  <button
-                    onClick={() => handleSaveAppConfig(cfg)}
-                    disabled={savingConfigAppId === cfg.appId}
-                    className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold transition-colors"
+                return (
+                  <div
+                    key={cfg.appId}
+                    className="glass-panel rounded-3xl p-6 border border-white/10 space-y-5"
                   >
-                    {savingConfigAppId === cfg.appId ? t('Kaydediliyor...', 'Saving...') : t('Ayarları Kaydet', 'Save Settings')}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`px-3 py-1 rounded-xl text-xs font-bold ${
+                            isHealth
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                              : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                          }`}
+                        >
+                          {isHealth ? 'HealthTrack' : 'Planora'}
+                        </span>
+                        <span className="text-[11px] text-gray-500 font-mono">
+                          /api/app-config?app={cfg.appId}
+                        </span>
+                      </div>
+                      {cfg.updatedAt && (
+                        <span className="text-[11px] text-gray-500 flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {new Date(cfg.updatedAt).toLocaleString(dateLocale)}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Store Distribution Overview */}
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {stores.map((st) => (
+                        <div
+                          key={st.name}
+                          className={`p-3 rounded-2xl border text-xs ${
+                            st.live
+                              ? 'bg-emerald-500/10 border-emerald-500/25'
+                              : 'bg-white/[0.03] border-white/10'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <Store className={`w-3.5 h-3.5 ${st.live ? 'text-emerald-400' : 'text-gray-500'}`} />
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                                st.live
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-white/5 text-gray-400'
+                              }`}
+                            >
+                              {st.live ? t('Yayında', 'Live') : t('Yakında', 'Soon')}
+                            </span>
+                          </div>
+                          <div className="font-semibold text-white truncate">{st.name}</div>
+                          <div className="text-[11px] text-gray-400 font-mono mt-0.5">
+                            {st.live ? `v${cfg.latestVersion || '1.0.0'}` : '—'}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          {t('Minimum Zorunlu Sürüm (Force)', 'Min Required Version (Force)')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.minSupportedVersion || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'minSupportedVersion', e.target.value)
+                          }
+                          placeholder="1.0.0"
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          {t('Son Yayınlanan Sürüm (Opsiyonel)', 'Latest Version (Optional)')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.latestVersion || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'latestVersion', e.target.value)
+                          }
+                          placeholder="1.1.0"
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          {isHealth ? 'Android / AppGallery Store URL' : 'Android / Play Store URL'}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.storeUrlAndroid || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'storeUrlAndroid', e.target.value)
+                          }
+                          placeholder={
+                            isHealth
+                              ? 'https://appgallery.huawei.com/app/...'
+                              : 'https://play.google.com/store/apps/details?id=...'
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          iOS App Store URL
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.storeUrlIos || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'storeUrlIos', e.target.value)
+                          }
+                          placeholder="https://apps.apple.com/app/..."
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          {t('Başlık (TR)', 'Title (TR)')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.forceUpdateTitleTr || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'forceUpdateTitleTr', e.target.value)
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          {t('Başlık (EN)', 'Title (EN)')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.forceUpdateTitleEn || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'forceUpdateTitleEn', e.target.value)
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          {t('Mesaj (TR)', 'Message (TR)')}
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={cfg.forceUpdateMessageTr || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'forceUpdateMessageTr', e.target.value)
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                          {t('Mesaj (EN)', 'Message (EN)')}
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={cfg.forceUpdateMessageEn || ''}
+                          onChange={(e) =>
+                            handleAppConfigFieldChange(cfg.appId, 'forceUpdateMessageEn', e.target.value)
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500/50"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => handleSaveAppConfig(cfg)}
+                      disabled={savingConfigAppId === cfg.appId}
+                      className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold transition-colors"
+                    >
+                      {savingConfigAppId === cfg.appId
+                        ? t('Kaydediliyor...', 'Saving...')
+                        : t('Ayarları Kaydet', 'Save Settings')}
+                    </button>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: PRICING & SUBSCRIPTION PLANS */}
+      {activeTab === 'pricing' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <Tag className="w-5 h-5 text-violet-400" />
+                <span>{t('Fiyatlandırma & Abonelik Planları', 'Pricing & Subscription Plans')}</span>
+              </h2>
+              <p className="text-xs text-gray-400 mt-1">
+                {t(
+                  'Planora ve HealthTrack için uzaktan fiyatlandırma, indirim rozetleri ve kampanya tekliflerini yönetin.',
+                  'Manage remote pricing, discount badges, and promotional offers for Planora and HealthTrack.'
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center bg-white/5 border border-white/10 rounded-xl p-1 text-xs">
+                {[
+                  { id: 'ALL', label: t('Tümü', 'All') },
+                  { id: 'healthtrack', label: 'HealthTrack' },
+                  { id: 'planora', label: 'Planora' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => setPlanAppFilter(opt.id)}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                      planAppFilter === opt.id
+                        ? 'bg-violet-500/25 text-violet-200 border border-violet-500/40'
+                        : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
                   </button>
+                ))}
+              </div>
+              <button
+                onClick={loadSubscriptionPlans}
+                disabled={loadingPlans}
+                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-300 flex items-center gap-1.5 border border-white/10"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingPlans ? 'animate-spin' : ''}`} />
+                <span>{t('Yenile', 'Refresh')}</span>
+              </button>
+              <button
+                onClick={() => handleOpenNewPlan(planAppFilter === 'planora' ? 'planora' : 'healthtrack')}
+                className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white flex items-center gap-1.5 shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('Yeni Plan Ekle', 'Add Plan')}</span>
+              </button>
+            </div>
+          </div>
+
+          {planFeedback && (
+            <div
+              className={`p-3.5 rounded-2xl border text-xs flex items-center gap-2 ${
+                planFeedback.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              }`}
+            >
+              {planFeedback.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              )}
+              <span>{planFeedback.message}</span>
+            </div>
+          )}
+
+          {loadingPlans && subscriptionPlans.length === 0 ? (
+            <div className="glass-panel rounded-3xl p-8 border border-white/10 text-center text-xs text-gray-400">
+              {t('Abonelik planları yükleniyor...', 'Loading subscription plans...')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {subscriptionPlans
+                .filter((p) => planAppFilter === 'ALL' || p.appId === planAppFilter)
+                .map((plan) => {
+                  const isHealth = plan.appId === 'healthtrack';
+                  return (
+                    <div
+                      key={plan.id}
+                      className={`glass-panel rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                        plan.isActive
+                          ? 'border-white/10'
+                          : 'border-white/5 opacity-60'
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                                isHealth
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                  : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                              }`}
+                            >
+                              {isHealth ? 'HealthTrack' : 'Planora'}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-white/5 text-gray-300 border border-white/10">
+                              {plan.period === 'ANNUAL' ? t('Yıllık', 'Annual') : t('Aylık', 'Monthly')}
+                            </span>
+                            {plan.isPopular && (
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                {t('Popüler', 'Popular')}
+                              </span>
+                            )}
+                            {plan.isLimitedTimeOffer && (
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                {plan.offerBadgeText || t('Fırsat', 'Offer')}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => handleTogglePlanActive(plan)}
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                              plan.isActive
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : 'bg-gray-500/15 text-gray-400 border-gray-500/30'
+                            }`}
+                          >
+                            {plan.isActive ? t('Aktif', 'Active') : t('Pasif', 'Inactive')}
+                          </button>
+                        </div>
+
+                        <div>
+                          <h3 className="text-sm font-bold text-white">{plan.name}</h3>
+                          <p className="text-[11px] text-gray-500 font-mono truncate">{plan.id}</p>
+                        </div>
+
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-xl font-extrabold text-white">{plan.priceText}</span>
+                          {plan.originalPriceText && (
+                            <span className="text-xs text-gray-500 line-through">{plan.originalPriceText}</span>
+                          )}
+                          {plan.discountPercentage > 0 && (
+                            <span className="text-[11px] font-bold text-emerald-400">
+                              -%{plan.discountPercentage}
+                            </span>
+                          )}
+                        </div>
+
+                        {plan.description && (
+                          <p className="text-xs text-gray-400 leading-relaxed">{plan.description}</p>
+                        )}
+
+                        {plan.storeOfferId && (
+                          <div className="text-[11px] text-gray-400 font-mono bg-white/5 px-2.5 py-1.5 rounded-xl border border-white/5">
+                            storeOfferId: {plan.storeOfferId}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-3 border-t border-white/10">
+                        <span className="text-[11px] text-gray-500">
+                          {t('Sıra:', 'Order:')} {plan.sortOrder}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleOpenEditPlan(plan)}
+                            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-200 flex items-center gap-1 border border-white/10"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>{t('Düzenle', 'Edit')}</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeletePlan(plan)}
+                            className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20"
+                            title={t('Sil', 'Delete')}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PLAN CREATE / EDIT MODAL */}
+      {editingPlan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="glass-panel w-full max-w-xl rounded-3xl border border-white/15 p-6 max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Tag className="w-4 h-4 text-violet-400" />
+                <span>{isNewPlan ? t('Yeni Abonelik Planı', 'New Subscription Plan') : t('Planı Düzenle', 'Edit Plan')}</span>
+              </h3>
+              <button
+                onClick={() => setEditingPlan(null)}
+                className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePlan} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">Plan ID</label>
+                  <input
+                    type="text"
+                    disabled={!isNewPlan}
+                    value={editingPlan.id}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, id: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono disabled:opacity-50"
+                  />
                 </div>
-              );
-            })}
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Uygulama', 'Application')}
+                  </label>
+                  <select
+                    value={editingPlan.appId}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, appId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121826] border border-white/10 text-xs text-white"
+                  >
+                    <option value="healthtrack">HealthTrack</option>
+                    <option value="planora">Planora</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Plan Adı', 'Plan Name')}
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPlan.name}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, name: e.target.value })}
+                    placeholder="Özel Yıllık Fırsat"
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Periyot', 'Period')}
+                  </label>
+                  <select
+                    value={editingPlan.period}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, period: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121826] border border-white/10 text-xs text-white"
+                  >
+                    <option value="MONTHLY">{t('Aylık (MONTHLY)', 'Monthly (MONTHLY)')}</option>
+                    <option value="ANNUAL">{t('Yıllık (ANNUAL)', 'Annual (ANNUAL)')}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Fiyat Metni', 'Price Text')}
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPlan.priceText}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, priceText: e.target.value })}
+                    placeholder="249.99 ₺ / Yıl"
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Sayısal Tutar', 'Numeric Amount')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editingPlan.priceAmount}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, priceAmount: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Para Birimi', 'Currency')}
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPlan.currency}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, currency: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Eski Fiyat (Opsiyonel)', 'Original Price')}
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPlan.originalPriceText}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, originalPriceText: e.target.value })}
+                    placeholder="299.99 ₺"
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('İndirim (%)', 'Discount (%)')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="99"
+                    value={editingPlan.discountPercentage}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, discountPercentage: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Sıra', 'Sort Order')}
+                  </label>
+                  <input
+                    type="number"
+                    value={editingPlan.sortOrder}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, sortOrder: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    {t('Fırsat Rozeti (Opsiyonel)', 'Offer Badge Text')}
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPlan.offerBadgeText}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, offerBadgeText: e.target.value })}
+                    placeholder="🔥 SINIRLI SÜRELİ FIRSAT"
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                    Store Offer ID
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPlan.storeOfferId}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, storeOfferId: e.target.value })}
+                    placeholder="limited_annual_offer"
+                    className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-400 mb-1">
+                  {t('Açıklama', 'Description')}
+                </label>
+                <textarea
+                  rows={2}
+                  value={editingPlan.description}
+                  onChange={(e) => setEditingPlan({ ...editingPlan, description: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-gray-300">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingPlan.isActive)}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, isActive: e.target.checked })}
+                    className="rounded border-white/20"
+                  />
+                  <span>{t('Aktif', 'Active')}</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingPlan.isPopular)}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, isPopular: e.target.checked })}
+                    className="rounded border-white/20"
+                  />
+                  <span>{t('Popüler', 'Popular')}</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingPlan.isLimitedTimeOffer)}
+                    onChange={(e) => setEditingPlan({ ...editingPlan, isLimitedTimeOffer: e.target.checked })}
+                    className="rounded border-white/20"
+                  />
+                  <span>{t('Sınırlı Süreli Fırsat', 'Limited Time Offer')}</span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPlan(null)}
+                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-300"
+                >
+                  {t('İptal', 'Cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPlan}
+                  className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-xs font-bold text-white"
+                >
+                  {savingPlan ? t('Kaydediliyor...', 'Saving...') : t('Planı Kaydet', 'Save Plan')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: STREAKS & NEON SQL COMMANDS */}
+      {activeTab === 'streaks' && (
+        <div className="space-y-6">
+          {/* Section 1: User Streak Inspector & Editor */}
+          <div className="bg-surface/60 border border-white/10 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Flame className="w-4 h-4 text-orange-400" />
+                  <span>{t('HealthTrack Seri (Streak) Yönetimi', 'HealthTrack Streak Manager')}</span>
+                </h2>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  {t(
+                    'Kullanıcıların güncel/en uzun serisini gör, eksik günü tamamla veya hedef seri gün sayısına eşitle.',
+                    'Inspect user streaks, backfill missing dates, or set a target streak count.'
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={streaksQuery}
+                    onChange={(e) => setStreaksQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && loadStreaks(streaksQuery)}
+                    placeholder={t('İsim, kullanıcı adı veya ID...', 'Name, username or ID...')}
+                    className="pl-8 pr-3 py-1.5 rounded-xl bg-black/30 border border-white/10 text-xs text-white focus:outline-none focus:border-orange-500/50"
+                  />
+                </div>
+                <button
+                  onClick={() => loadStreaks(streaksQuery)}
+                  disabled={loadingStreaks}
+                  className="px-3 py-1.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/30 text-xs font-semibold text-orange-200 flex items-center gap-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingStreaks ? 'animate-spin' : ''}`} />
+                  <span>{t('Yenile', 'Refresh')}</span>
+                </button>
+              </div>
+            </div>
+
+            {streakFeedback && (
+              <div
+                className={`px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2 ${
+                  streakFeedback.ok
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    : 'bg-red-500/15 text-red-300 border border-red-500/30'
+                }`}
+              >
+                {streakFeedback.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+                <span>{streakFeedback.message}</span>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/10 text-gray-400">
+                    <th className="py-2 pr-3">{t('Kullanıcı', 'User')}</th>
+                    <th className="py-2 px-3">{t('Güncel / En Uzun', 'Current / Best')}</th>
+                    <th className="py-2 px-3">{t('Son Aktif & Kayıtlar', 'Last Active & Logs')}</th>
+                    <th className="py-2 pl-3">{t('Hızlı Düzenle', 'Quick Adjust')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {streaksList.map((u) => {
+                    const busy = adjustingStreakUid === u.userId;
+                    const targetVal = streakTargetInputs[u.userId] ?? String(u.currentStreakDays || 7);
+                    const dateVal = streakDateInputs[u.userId] ?? '';
+                    return (
+                      <tr key={u.userId} className="hover:bg-white/[0.02]">
+                        <td className="py-2.5 pr-3">
+                          <div className="font-semibold text-white">
+                            #{u.userId} {u.name}
+                          </div>
+                          <div className="text-[11px] text-gray-400">@{u.username} • {u.email}</div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-orange-500/20 text-orange-300 font-bold">
+                            🔥 {u.currentStreakDays} {t('gün', 'd')}
+                          </span>
+                          <div className="text-[11px] text-gray-400 mt-1">
+                            {t('En uzun', 'Best')}: {u.longestStreakDays} {t('gün', 'd')}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-gray-300">
+                          <div>{t('Son', 'Last')}: <span className="font-mono text-white">{u.lastActiveDate || '-'}</span></div>
+                          <div className="text-[11px] text-gray-400 mt-0.5">
+                            🍽 {u.foodDaysCount} • 🏋️ {u.workoutDaysCount} • ⚖️ {u.weightDaysCount}
+                            {u.adminBackfillCount > 0 && (
+                              <span className="ml-1.5 text-amber-300">(+{u.adminBackfillCount} admin)</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pl-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <input
+                              type="number"
+                              min="1"
+                              max="120"
+                              value={targetVal}
+                              onChange={(e) =>
+                                setStreakTargetInputs(prev => ({ ...prev, [u.userId]: e.target.value }))
+                              }
+                              className="w-14 px-2 py-1 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                            />
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                handleAdjustStreak(u.userId, { targetStreakDays: parseInt(targetVal, 10) || 1 })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-[11px] font-semibold text-white"
+                            >
+                              {t('Seriyi Ayarla', 'Set Streak')}
+                            </button>
+                            <input
+                              type="date"
+                              value={dateVal}
+                              onChange={(e) =>
+                                setStreakDateInputs(prev => ({ ...prev, [u.userId]: e.target.value }))
+                              }
+                              className="px-2 py-1 rounded-lg bg-black/40 border border-white/15 text-[11px] text-white"
+                            />
+                            <button
+                              disabled={busy || !dateVal}
+                              onClick={() => handleAdjustStreak(u.userId, { addDate: dateVal })}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 disabled:opacity-40 text-[11px] font-semibold text-white"
+                            >
+                              {t('Gün Ekle', 'Add Day')}
+                            </button>
+                            {u.adminBackfillCount > 0 && (
+                              <button
+                                disabled={busy}
+                                onClick={() => handleAdjustStreak(u.userId, { clearAdminBackfills: true })}
+                                className="px-2 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-[11px] font-semibold text-red-300"
+                              >
+                                {t('Admin Düzeltme Sil', 'Clear Backfill')}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!loadingStreaks && streaksList.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="py-6 text-center text-gray-400">
+                        {t('Kullanıcı bulunamadı.', 'No users found.')}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Section 2: Neon DB Quick Commands & SQL Runner */}
+          <div className="bg-surface/60 border border-white/10 rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Terminal className="w-4 h-4 text-emerald-400" />
+                <span>{t('Neon DB Hızlı Komutlar & SQL Konsolu', 'Neon DB Quick Commands & SQL Console')}</span>
+              </h2>
+              <p className="text-xs text-gray-400 mt-0.5">
+                {t(
+                  'Elle Neon konsoluna girmeden tek tıkla hazır sorguları veya kendi SQL komutlarını çalıştır.',
+                  'Run ready-made presets or custom SQL queries directly against Neon PostgreSQL.'
+                )}
+              </p>
+            </div>
+
+            {/* Preset Chips */}
+            <div className="flex flex-wrap gap-2">
+              {neonPresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  disabled={runningNeon}
+                  onClick={() => {
+                    setCustomSql(preset.sql);
+                    handleRunNeon({ presetId: preset.id, isWrite: preset.isWrite });
+                  }}
+                  title={preset.description}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
+                    preset.isWrite
+                      ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30'
+                      : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'
+                  }`}
+                >
+                  <Play className="w-3 h-3" />
+                  <span>{preset.title}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Custom SQL Box */}
+            <div className="space-y-2">
+              <textarea
+                rows={5}
+                value={customSql}
+                onChange={(e) => setCustomSql(e.target.value)}
+                placeholder="SELECT id, username, email FROM users ORDER BY id DESC LIMIT 10;"
+                className="w-full p-3 rounded-xl bg-black/40 border border-white/10 font-mono text-xs text-emerald-200 focus:outline-none focus:border-emerald-500/50"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowNeonWrite}
+                    onChange={(e) => setAllowNeonWrite(e.target.checked)}
+                    className="rounded border-white/20"
+                  />
+                  <span>{t('Yazma İzni (INSERT / UPDATE / DELETE)', 'Allow Write (INSERT / UPDATE / DELETE)')}</span>
+                </label>
+                <button
+                  disabled={runningNeon || !customSql.trim()}
+                  onClick={() => handleRunNeon({ sql: customSql, isWrite: allowNeonWrite })}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{runningNeon ? t('Çalıştırılıyor...', 'Running...') : t('SQL Çalıştır', 'Run SQL')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Query Result Table */}
+            {neonResult && (
+              <div className="space-y-2">
+                {neonResult.error ? (
+                  <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300 font-mono">
+                    {neonResult.error}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="text-[11px] text-emerald-300 font-medium">
+                      ✓ {neonResult.affectedRows} {t('satır', 'rows')} • {neonResult.durationMs} ms
+                    </div>
+                    <div className="overflow-x-auto max-h-96 border border-white/10 rounded-xl">
+                      <table className="w-full text-left text-xs font-mono">
+                        <thead className="bg-black/50 text-gray-300 sticky top-0">
+                          <tr>
+                            {(neonResult.columns || []).map((col, idx) => (
+                              <th key={idx} className="px-3 py-2 border-b border-white/10 whitespace-nowrap">
+                                {col}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {(neonResult.rows || []).map((row, rIdx) => (
+                            <tr key={rIdx} className="hover:bg-white/[0.03]">
+                              {row.map((cell, cIdx) => (
+                                <td key={cIdx} className="px-3 py-1.5 text-gray-200 whitespace-nowrap">
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
